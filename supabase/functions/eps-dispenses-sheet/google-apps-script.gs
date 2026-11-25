@@ -7,7 +7,11 @@
  *   - des qu'une ligne est saisie ou corrigee dans le Sheet, il l'envoie dans la base ;
  *   - la colonne Eleve est une liste deroulante : on tape quelques lettres du nom OU du prenom,
  *     on choisit, et la classe et la date de naissance se remplissent toutes seules ;
- *   - un menu "Dispenses EPS" permet d'actualiser tout de suite, ou de supprimer une ligne.
+ *   - un menu "Dispenses EPS" permet d'actualiser tout de suite, ou de supprimer une ligne ;
+ *   - les photos de justificatif sont rangees dans le dossier Drive "Dispenses EPS - justificatifs"
+ *     (cree au premier passage dans le Drive du compte qui a installe les declencheurs). Une
+ *     dispense supprimee envoie sa photo a la corbeille du Drive. Ce dossier contient des
+ *     certificats medicaux : ne le partager qu'avec l'infirmerie.
  *
  * Avant la premiere utilisation, poser les deux reglages dans
  * Apps Script > Parametres du projet > Proprietes du script :
@@ -432,6 +436,97 @@ function actualiser() {
   var nbEleves = rafraichirListeEleves_();
   classeur_().toast(enCours.length + ' en cours · ' + passees.length + ' passée(s) · '
                     + nbEleves + ' élèves dans la liste', 'Actualisé', 4);
+
+  // Les photos passent apres le tableau, et a part : une panne de ce cote (Drive plein, droit
+  // refuse) ne doit jamais empecher le tableau des dispenses de se mettre a jour.
+  try { rangerJustificatifs_(); }
+  catch (e) { console.warn('Justificatifs : ' + e.message); }
+}
+
+/** Le dossier Drive des justificatifs, et l'onglet masque qui retient ce qui y est deja range. */
+var NOM_DOSSIER_JUSTIFICATIFS = 'Dispenses EPS - justificatifs';
+var ONGLET_JUSTIFICATIFS = 'Justificatifs (ne pas modifier)';
+
+function dossierJustificatifs_() {
+  var proprietes = PropertiesService.getScriptProperties();
+  var id = proprietes.getProperty('DOSSIER_JUSTIFICATIFS');
+  if (id) {
+    try {
+      var dossier = DriveApp.getFolderById(id);
+      if (!dossier.isTrashed()) return dossier;
+    } catch (e) { /* dossier supprime ou inaccessible : on en recree un */ }
+  }
+  var nouveau = DriveApp.createFolder(NOM_DOSSIER_JUSTIFICATIFS);
+  proprietes.setProperty('DOSSIER_JUSTIFICATIFS', nouveau.getId());
+  // Un nouveau dossier repart vide : ce qui etait range dans l'ancien est a refaire.
+  var ancien = classeur_().getSheetByName(ONGLET_JUSTIFICATIFS);
+  if (ancien && ancien.getLastRow() > 1) ancien.getRange(2, 1, ancien.getLastRow() - 1, 3).clearContent();
+  return nouveau;
+}
+
+function ongletJustificatifs_() {
+  var classeur = classeur_();
+  var onglet = classeur.getSheetByName(ONGLET_JUSTIFICATIFS);
+  if (!onglet) {
+    // En dernier : le premier onglet est celui de la saisie (feuille_), il doit le rester.
+    onglet = classeur.insertSheet(ONGLET_JUSTIFICATIFS, classeur.getNumSheets());
+    onglet.getRange(1, 1, 1, 3).setValues([['photo', 'fichier', 'dispense']]);
+    onglet.hideSheet();
+  }
+  return onglet;
+}
+
+function nomFichier_(p) {
+  var jour = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : '?'; };
+  var nom = [p.nom, p.classe].filter(function (x) { return x; }).join(' - ');
+  return (nom + ' - du ' + jour(p.debut) + ' au ' + jour(p.fin)).replace(/[\\/:*?"<>|]/g, '-')
+    + (p.type === 'image/png' ? '.png' : '.jpg');
+}
+
+/**
+ * Range les photos nouvelles dans le dossier, par paquets, et met a la corbeille celles dont la
+ * dispense a ete supprimee. Appele a chaque actualisation ; s'arrete avant la limite de temps
+ * d'un script Google, le reste part a l'actualisation suivante.
+ */
+function rangerJustificatifs_() {
+  var debut = Date.now();
+  var dossier = dossierJustificatifs_();
+  var onglet = ongletJustificatifs_();
+  var dernier = onglet.getLastRow();
+  var lignes = dernier > 1 ? onglet.getRange(2, 1, dernier - 1, 3).getValues() : [];
+  var ranges = {};
+  lignes.forEach(function (l) { if (l[0]) ranges[String(l[0])] = { fichier: String(l[1]), dispense: String(l[2]) }; });
+
+  var total = 0;
+  for (var tour = 0; tour < 10 && Date.now() - debut < 240000; tour++) {
+    var reponse = appeler_({ action: 'photos', deja: Object.keys(ranges), max: 8 });
+    var retirees = reponse.retirees || [];
+    // Garde-fou : si la passerelle dit soudain que la plupart des photos n'ont plus lieu d'etre,
+    // c'est plus probablement une panne qu'une vague de suppressions. On ne jette rien.
+    var nbRanges = Object.keys(ranges).length;
+    if (retirees.length > 10 && retirees.length > nbRanges / 2) {
+      console.warn('Justificatifs : ' + retirees.length + ' photos à retirer sur ' + nbRanges + ', rien n’est mis à la corbeille');
+      retirees = [];
+    }
+    retirees.forEach(function (id) {
+      var r = ranges[id];
+      if (r && r.fichier) { try { DriveApp.getFileById(r.fichier).setTrashed(true); } catch (e) { /* deja retire a la main */ } }
+      delete ranges[id];
+    });
+    (reponse.photos || []).forEach(function (p) {
+      var blob = Utilities.newBlob(Utilities.base64Decode(p.base64), p.type, nomFichier_(p));
+      var fichier = dossier.createFile(blob);
+      ranges[p.id] = { fichier: fichier.getId(), dispense: p.dispense };
+      total++;
+    });
+    if (!reponse.reste || !(reponse.photos || []).length) break;
+  }
+
+  // L'onglet est reecrit en entier, comme les tableaux : il dit exactement ce qui est range.
+  if (dernier > 1) onglet.getRange(2, 1, dernier - 1, 3).clearContent();
+  var valeurs = Object.keys(ranges).map(function (id) { return [id, ranges[id].fichier, ranges[id].dispense]; });
+  if (valeurs.length) onglet.getRange(2, 1, valeurs.length, 3).setValues(valeurs);
+  if (total) classeur_().toast(total + ' photo(s) rangée(s) dans « ' + NOM_DOSSIER_JUSTIFICATIFS + ' »', 'Justificatifs', 4);
 }
 
 /**
