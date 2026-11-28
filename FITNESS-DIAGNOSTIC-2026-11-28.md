@@ -1,5 +1,7 @@
 # Vérification des séances de condition physique
 
+Mise à jour du 28 novembre : le bloc de contrôle et son téléchargement ont été retirés de l'interface à la demande de l'utilisateur après l'examen du diagnostic. La protection contre l'écrasement des lignes illisibles et la conservation des zéros restent actives. La description ci-dessous conserve la trace du contrôle temporaire.
+
 Le signalement concerne une séance du 21 septembre dont plusieurs mesures ne sont plus visibles. La cause réelle n'est pas encore établie : aucune lecture de la base du compte de l'utilisateur ni restauration n'a été effectuée pendant le développement.
 
 Une séance enregistrée affiche désormais sa date et un bouton « Vérifier les résultats enregistrés ». Ce contrôle lit la séance et ses résultats sur le serveur, y compris les lignes marquées supprimées. Il compare les nombres de lignes et de fiches complètes avec la copie chargée, signale les identifiants d'élèves sans correspondance et les contenus illisibles. Il ne modifie ni les saisies en cours, ni la base, ni les anciennes lignes.
