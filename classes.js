@@ -142,6 +142,11 @@ function toggleClasseAccordeon(force) {
   const el = document.getElementById("classeSelecteurOverlay");
   if (!el) return;
   const ouvrir = typeof force === "boolean" ? force : !el.classList.contains("open");
+  if (ouvrir) el.querySelectorAll('[data-class-choice]').forEach(b => {
+    const active = b.dataset.classChoice === String(classeOuverteId);
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
   el.classList.toggle("open", ouvrir);
 }
 
@@ -581,6 +586,8 @@ async function loadImports(options = {}) {
       const puce = document.createElement("button");
       puce.type = "button";
       puce.className = "classePuce" + (r.id === classeOuverteId ? " active" : "");
+      puce.dataset.classChoice = r.id;
+      puce.setAttribute('aria-pressed', String(r.id === classeOuverteId));
       // L'annee scolaire est la meme pour toutes les classes : affichee sur chaque puce, elle
       // doublait leur largeur et rejetait les dernieres classes hors de l'ecran. Elle reste
       // lisible en survol, et le tableau de bord de la classe la rappelle.
