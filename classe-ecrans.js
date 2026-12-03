@@ -16,7 +16,9 @@
 
 /** Le creneau retenu parmi les cours de la semaine : il choisit le cycle suivi. */
 let ecCreneauChoisi = null;
-let ecFiltreEvaluations = "À reprendre";
+let ecFiltreEvaluations = "Toutes";
+let ecPeriodeEvaluations = 0; // 0 : toutes les périodes, indépendant de la période du tableau de bord.
+let ecClassePeriodesEvaluations = null;
 let ecFiltreDispenses = "En cours";
 let ecFiltreEleves = "TOUS";
 let ecRechercheEleves = "";
@@ -983,9 +985,41 @@ function ecImprimerListe() {
 
 // ---- Evaluations / Tests ----------------------------------------------------------------
 
+function ecPeriodesEvaluation(e, cycle) {
+  const explicite = Number(e.period_number || cycle?.period_number || String(cycle?.priority_objective || '').match(/^planning-period-(\d+)$/)?.[1]);
+  if (explicite > 0) return [explicite];
+  const slots = new Set(dashboardSlots.map(s => s.id));
+  const periodes = [...new Set(dashboardActivities.filter(a => !a.deleted && slots.has(a.slot_id)
+    && cyclePourPeriode(a, Number(a.period_number))?.id === cycle?.id).map(a => Number(a.period_number)).filter(p => p > 0))];
+  if (periodes.length === 1) return periodes;
+  if (Number.isFinite(Number(e.date_epoch_millis)) && Number(e.date_epoch_millis) > 0) {
+    const jour = new Date(Number(e.date_epoch_millis)).toLocaleDateString('sv-SE');
+    for (let p = 1; p <= planningPeriodCount(dashboardClass.row.grade); p++) {
+      const bornes = bornesPeriode(dashboardClass.row.grade, p);
+      if (bornes && bornes.debut <= jour && bornes.fin >= jour && (!periodes.length || periodes.includes(p))) return [p];
+    }
+  }
+  return periodes;
+}
+
+function ecEvaluationsToutesPeriodes() {
+  const cycles = new Map(dashboardCycles.filter(c => !c.deleted).map(c => [c.id, c]));
+  const evaluations = dashboardEvaluations.filter(e => !e.deleted && cycles.has(e.cycle_id)).map(e => {
+    const cycle = cycles.get(e.cycle_id);
+    return {...e, cycle, activite:cycle.apsa_name || '', periodes:ecPeriodesEvaluation(e, cycle)};
+  }).filter(e => !ecPeriodeEvaluations || e.periodes.includes(ecPeriodeEvaluations));
+  const tests = dashboardTests.filter(t => !t.deleted && (!ecPeriodeEvaluations || (Number(t.period_number) || 1) === ecPeriodeEvaluations));
+  return {evaluations, tests, cycle:ecCoursRetenu().cycle};
+}
+
 function ecDessinerEvaluations(panel) {
   const { label } = dashboardClass;
-  const { evaluations, tests, cycle } = ecEvaluationsSuivies();
+  const key = `${session?.user_id}:${dashboardClass.row.id}`;
+  if (ecClassePeriodesEvaluations !== key) { ecClassePeriodesEvaluations = key; ecPeriodeEvaluations = 0; }
+  const nombrePeriodes = planningPeriodCount(dashboardClass.row.grade);
+  if (ecPeriodeEvaluations > nombrePeriodes) ecPeriodeEvaluations = 0;
+  const { evaluations, tests, cycle } = ecEvaluationsToutesPeriodes();
+  const libellePeriode = ecPeriodeEvaluations ? `Période ${ecPeriodeEvaluations}` : 'Toutes les périodes';
   const nombreResultatsTest = id => new Set(ecResultatsTests
     .filter(r => r.session_id === id && EpsStudentResults.complete(r)).map(r => r.student_id)).size;
   const eleves = dashboardStudents.length;
@@ -998,6 +1032,7 @@ function ecDessinerEvaluations(panel) {
       titre: e.label || "Évaluation",
       type: e.type === "FINALE" ? "Finale" : "Ponctuelle",
       activite: e.activite || "",
+      periodes: e.periodes,
       evalues,
       complet: EpsAssessmentStatus.completed(dashboardClass.row.id, 'evaluation', e.id, eleves > 0 && evalues >= eleves),
       couleur: "#2E7CC4",
@@ -1015,6 +1050,7 @@ function ecDessinerEvaluations(panel) {
       titre: t.test_name || "Test EPS",
       type: "Test EPS",
       activite: "Créé depuis les outils",
+      periodes: [Number(t.period_number) || 1],
       evalues,
       complet: EpsAssessmentStatus.completed(dashboardClass.row.id, 'test', t.id, eleves > 0 && evalues >= eleves),
       couleur: "#7356B8",
@@ -1041,7 +1077,7 @@ function ecDessinerEvaluations(panel) {
       <button type="button" class="ec-evaluation-cible" ${ouvrirAttribut}>
         <span class="ec-evaluation-identite">
           <span class="ec-evaluation-titre"><b>${ecTexte(c.titre)}</b><em>${ecTexte(c.type)}</em>${!c.complet && c === cartes.find(x => !x.complet) ? '<em class="reprendre">À reprendre</em>' : ""}</span>
-          <small>${c.complet ? 'Terminée · ' : ''}${ecTexte(c.activite)}${c.dateTexte ? ` · ${ecTexte(c.dateTexte)}` : ""}</small>
+          <small>${c.periodes.length ? c.periodes.map(p => `P${p}`).join(' / ') : 'Période non renseignée'} · ${c.complet ? 'Terminée · ' : ''}${ecTexte(c.activite)}${c.dateTexte ? ` · ${ecTexte(c.dateTexte)}` : ""}</small>
         </span>
         <span class="ec-evaluation-progression">
           <span><small>Élèves évalués</small><strong class="${c.complet ? "vert" : ""}">${progression}</strong></span>
@@ -1058,8 +1094,8 @@ function ecDessinerEvaluations(panel) {
   const dessinerListe = () => {
     if (!cartes.length) return `<div class="ec-eval-vide">
       <i aria-hidden="true">✓</i>
-      <b>${ecFiltreEvaluations === "Tests" ? "Aucun test pour cette période" : ecFiltreEvaluations === "Terminées" ? "Aucune évaluation terminée" : ecFiltreEvaluations === "À reprendre" ? "Aucune évaluation à reprendre" : "Aucune évaluation pour cette période"}</b>
-      <span>${ecFiltreEvaluations === "Tests" ? "Les tests enregistrés depuis les outils apparaîtront ici automatiquement." : ecFiltreEvaluations === "À reprendre" ? "Toutes les évaluations de cette période sont terminées." : "Créez votre première évaluation pour commencer le suivi de la classe."}</span>
+      <b>${ecFiltreEvaluations === "Tests" ? "Aucun test pour ce filtre" : ecFiltreEvaluations === "Terminées" ? "Aucune évaluation terminée" : ecFiltreEvaluations === "À reprendre" ? "Aucune évaluation à reprendre" : "Aucune évaluation pour ce filtre"}</b>
+      <span>${ecFiltreEvaluations === "Tests" ? "Les tests enregistrés depuis les outils apparaîtront ici automatiquement." : ecFiltreEvaluations === "À reprendre" ? "Aucune évaluation à poursuivre dans cette sélection." : "Choisissez une autre période ou créez une évaluation."}</span>
       ${ecFiltreEvaluations === "Tests" ? '<button type="button" id="ecPremierTest">Créer un test EPS</button>' : ['À reprendre','Terminées'].includes(ecFiltreEvaluations) ? "" : '<button type="button" id="ecPremiereEvaluation">Créer la première évaluation</button>'}
     </div>`;
     if (ecFiltreEvaluations !== "Toutes") return cartes.map(dessinerCarte).join("");
@@ -1076,7 +1112,7 @@ function ecDessinerEvaluations(panel) {
 
   panel.innerHTML = `<section class="ec-ecran ec-ecran-evaluations">
     ${ecBandeau(`${label} · Évaluations / Tests`, {
-      sous: cycle ? `${cycle.apsa_name} · période ${dashboardPeriod}` : `Période ${dashboardPeriod}`,
+      sous: libellePeriode,
       actions: actionsPrincipales
     })}
     <div class="ec-corps">
@@ -1087,6 +1123,9 @@ function ecDessinerEvaluations(panel) {
       </div>
       <section class="ec-evaluations-carte" aria-labelledby="ecEvaluationsTitre">
         <div class="ec-evaluations-entete"><h3 id="ecEvaluationsTitre">Évaluations</h3><small>Triées par date récente</small></div>
+        <div class="ec-eval-periodes" role="group" aria-label="Période des évaluations">
+          ${[[0, 'Toutes les périodes'], ...Array.from({length:nombrePeriodes}, (_, i) => [i + 1, `P${i + 1}`])].map(([p, texte]) => `<button type="button" class="ec-pastille${p === ecPeriodeEvaluations ? ' actif' : ''}" data-ec-eval-periode="${p}" aria-pressed="${p === ecPeriodeEvaluations}">${texte}</button>`).join('')}
+        </div>
         ${EpsAssessmentStatus.error(dashboardClass.row.id) ? `<p role="status">${ecTexte(EpsAssessmentStatus.error(dashboardClass.row.id))}</p>` : ''}
         ${ecPastilles("ec-filtre-eval", [["À reprendre", `À reprendre · ${aPoursuivre}`], ["Toutes", `Toutes · ${toutesCartes.length}`], ["Terminées", `Terminées · ${terminees}`], ["Tests", "Tests"], ["Ponctuelles", "Ponctuelles"], ["Finales", "Finales"]], ecFiltreEvaluations)}
         <div class="ec-liste ec-evaluations-liste">${dessinerListe()}</div>
@@ -1099,14 +1138,19 @@ function ecDessinerEvaluations(panel) {
     </div></section>`;
 
   panel.querySelector("[data-ec-retour]").onclick = () => ecAller("bord");
+  panel.querySelectorAll('[data-ec-eval-periode]').forEach(b => b.onclick = () => { ecPeriodeEvaluations = Number(b.dataset.ecEvalPeriode); renderClassDashboard(); });
   panel.querySelectorAll("[data-ec-filtre-eval]").forEach(b => b.onclick = () => { ecFiltreEvaluations = b.dataset.ecFiltreEval; renderClassDashboard(); });
-  const choisirEvaluation = () => ecActions("Nouvelle évaluation", cycle ? `${cycle.apsa_name} · période ${dashboardPeriod}` : `Période ${dashboardPeriod}`, [
-    { libelle: "Évaluation ponctuelle · suivre les progrès", action: () => ouvrirEvaluationDepuisClasse(cycle, "PONCTUELLE") },
-    { libelle: "Évaluation finale · bilan du cycle", action: () => ouvrirEvaluationDepuisClasse(cycle, "FINALE") }
-  ]);
+  const choisirEvaluation = () => {
+    if (ecPeriodeEvaluations) dashboardPeriod = ecPeriodeEvaluations;
+    const cycleCreation = ecCoursRetenu().cycle;
+    ecActions("Nouvelle évaluation", cycleCreation ? `${cycleCreation.apsa_name} · période ${dashboardPeriod}` : `Période ${dashboardPeriod}`, [
+      { libelle: "Évaluation ponctuelle · suivre les progrès", action: () => ouvrirEvaluationDepuisClasse(cycleCreation, "PONCTUELLE") },
+      { libelle: "Évaluation finale · bilan du cycle", action: () => ouvrirEvaluationDepuisClasse(cycleCreation, "FINALE") }
+    ]);
+  };
   document.getElementById("ecNouvelleEvaluation").onclick = choisirEvaluation;
   document.getElementById("ecPremiereEvaluation")?.addEventListener("click", choisirEvaluation);
-  const creerTest = () => ecCreerNouveauTest();
+  const creerTest = () => { if (ecPeriodeEvaluations) dashboardPeriod = ecPeriodeEvaluations; return ecCreerNouveauTest(); };
   document.getElementById("ecNouveauTest").onclick = creerTest;
   document.getElementById("ecPremierTest")?.addEventListener("click", creerTest);
   document.getElementById("ecActionsEvaluations").onclick = () => ecActions("Actions", `${label} · période ${dashboardPeriod}`, [
@@ -1120,9 +1164,9 @@ function ecDessinerEvaluations(panel) {
   });
   panel.querySelectorAll("[data-ec-menu-grid]").forEach(b => {
     const e = evaluations.find(x => String(x.id) === String(b.dataset.ecMenuGrid));
-    b.onclick = () => ecActions(e?.label || "Évaluation", `Période ${dashboardPeriod}`, [
+    b.onclick = () => ecActions(e?.label || "Évaluation", e.periodes.map(p => `P${p}`).join(' / ') || 'Période non renseignée', [
       { libelle: "Ouvrir l’évaluation", action: () => { if (e?.cycle) ouvrirTableauDeNotes(e.cycle, e.type, e.id); } },
-      ...EpsAssessmentStatus.actions('evaluation', e, dashboardClass.row.id, dashboardPeriod, cartesEvaluations.find(c => c.id === String(e.id))?.complet, () => renderClassDashboard()),
+      ...EpsAssessmentStatus.actions('evaluation', e, dashboardClass.row.id, e.periodes[0] || dashboardPeriod, cartesEvaluations.find(c => c.id === String(e.id))?.complet, () => renderClassDashboard()),
       { libelle: "Dupliquer vers une classe", action: () => ecChoisirClassePourCopie(e) }
     ]);
   });
@@ -1132,7 +1176,7 @@ function ecDessinerEvaluations(panel) {
     b.onclick = ouvrir;
     if (b.classList.contains("ec-evaluation-cible")) ecAppuiLong(b, () => ecActions(test?.test_name || "Test EPS", `Période ${Number(test?.period_number) || dashboardPeriod}`, [
       { libelle: "Ouvrir et modifier", action: ouvrir },
-      ...EpsAssessmentStatus.actions('test', test, dashboardClass.row.id, dashboardPeriod, cartesTests.find(c => c.id === String(test.id))?.complet, () => renderClassDashboard()),
+      ...EpsAssessmentStatus.actions('test', test, dashboardClass.row.id, Number(test.period_number) || 1, cartesTests.find(c => c.id === String(test.id))?.complet, () => renderClassDashboard()),
       { libelle: "Supprimer", danger: true, action: () => ecSupprimerTest(test) }
     ]));
   });
@@ -1141,7 +1185,7 @@ function ecDessinerEvaluations(panel) {
     const ouvrir = () => ecOuvrirTestEnFenetre(test);
     b.onclick = () => ecActions(test?.test_name || "Test EPS", `Période ${Number(test?.period_number) || dashboardPeriod}`, [
       { libelle: "Ouvrir et modifier", action: ouvrir },
-      ...EpsAssessmentStatus.actions('test', test, dashboardClass.row.id, dashboardPeriod, cartesTests.find(c => c.id === String(test.id))?.complet, () => renderClassDashboard()),
+      ...EpsAssessmentStatus.actions('test', test, dashboardClass.row.id, Number(test.period_number) || 1, cartesTests.find(c => c.id === String(test.id))?.complet, () => renderClassDashboard()),
       { libelle: "Supprimer", danger: true, action: () => ecSupprimerTest(test) }
     ]);
   });
@@ -1182,11 +1226,11 @@ async function ecRetirerEleveDeClasse(studentId, bouton) {
 async function ecChargerEvaluationsEquipes(panel) {
   const host=panel.querySelector('#ecTeamEvaluationResults');
   if(!host)return;
-  const classId=dashboardClass.row.id,period=Number(dashboardPeriod);
+  const classId=dashboardClass.row.id,period=ecPeriodeEvaluations;
   try {
     const all=await TeamEvaluation.rows('team_evaluations',`class_id=eq.${encodeURIComponent(classId)}&order=created_at.desc`);
     if(!host.isConnected)return;
-    const list=all.filter(e=>Number(e.scores_json?._meta?.period || 1)===period);
+    const list=all.filter(e=>!e.deleted && (!period || Number(e.scores_json?._meta?.period || 1)===period));
     const stats=panel.querySelectorAll('.ec-eval-stat b');
     const complete=list.filter(e=>TeamEvaluation.isComplete(e)).length;
     if(stats.length===3){stats[0].textContent=Number(stats[0].textContent)+list.length;stats[1].textContent=Number(stats[1].textContent)+complete;stats[2].textContent=Number(stats[2].textContent)+list.length-complete;}
@@ -1197,7 +1241,7 @@ async function ecChargerEvaluationsEquipes(panel) {
       return `<article class="ec-evaluation ec-evaluation-ligne ec-evaluation-equipes ${terminee ? 'est-terminee' : 'est-a-reprendre'}">
         <button type="button" class="ec-evaluation-cible" data-team-result="${ecTexte(e.id)}">
           <span class="ec-evaluation-identite"><span class="ec-evaluation-titre"><b>${ecTexte(e.title)}</b><em>Ponctuelle</em><em>Par équipes</em></span>
-          <small>Évaluation par équipes · ${ecDateCourte(e.created_at)}</small></span>
+          <small>P${Number(e.scores_json?._meta?.period || 1)} · Évaluation par équipes · ${ecDateCourte(e.created_at)}</small></span>
           <span class="ec-evaluation-progression"><span><small>État</small><strong class="${terminee ? 'vert' : ''}">${terminee ? 'Terminée' : 'À poursuivre'}</strong></span>${ecJauge(terminee ? 1 : 0, '#2E7CC4')}</span>
         </button>
         <span class="ec-evaluation-commandes"><button type="button" class="${terminee ? 'secondary' : 'primaire'}" data-team-result="${ecTexte(e.id)}">${terminee ? 'Consulter' : 'Reprendre'}</button></span>
@@ -1213,7 +1257,7 @@ async function ecOuvrirEvaluationEquipe(evaluation) {
   try {
     let groups=evaluation.scores_json?._meta?.groups;
     if(!groups){groups=[];const members=await TeamEvaluation.rows('saved_team_members',`saved_team_id=eq.${encodeURIComponent(evaluation.saved_team_id)}`);members.forEach(m=>(groups[m.team_index]??=[]).push(ecEleve(m.student_id)||{id:m.student_id,first_name:'Élève'}));}
-    const composition={id:evaluation.saved_team_id,class_id:evaluation.class_id,name:evaluation.scores_json?._meta?.compositionName || 'Équipes enregistrées',period_number:dashboardPeriod};
+    const composition={id:evaluation.saved_team_id,class_id:evaluation.class_id,name:evaluation.scores_json?._meta?.compositionName || 'Équipes enregistrées',period_number:Number(evaluation.scores_json?._meta?.period || 1)};
     TeamEvaluation.editor(host,composition,groups,evaluation,()=>{fermerDetailClasse();ecAller('evaluations');});
   }catch(e){host.textContent=e.message;}
 }
