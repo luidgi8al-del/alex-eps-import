@@ -36,10 +36,12 @@
  }
  async function classTests(tests,classId){
   const rows=await lireTable('eps_saved_tool_works',`eps_saved_tool_works?class_id=eq.${classId}&select=*`,{avecSupprimes:true,ou:w=>String(w.class_id)===String(classId)});
-  const works=rows.filter(r=>r.user_id===session.user_id&&['multi-free','bac-climb','bac-grid','running-observation'].includes(type(r.type))),ids=new Set(works.map(r=>r.id));
-  return [...tests.filter(t=>!ids.has(t.id)),...works.filter(r=>!r.deleted).map(r=>({id:r.id,user_id:r.user_id,class_id:r.class_id,period_number:r.period_number,test_name:type(r.type)==='running-observation'?'3 × 500 m · Observation':type(r.type)==='bac-grid'?((root.EpsBacRubrics?.[row(r).payload.activity]?.label||'Bac EPS')+' · Bac AFL1 /12'):type(r.type)==='bac-climb'?'Escalade · AFL1 /12':'Multi-chrono',class_label:r.title,created_at:Date.parse(r.created_at),updated_at:r.updated_at,deleted:false,_toolWork:r}))];
+  const works=rows.filter(r=>r.user_id===session.user_id&&['multi-free','bac-climb','bac-grid','running-observation','volley-evaluation','basket-evaluation'].includes(type(r.type))),ids=new Set(works.map(r=>r.id));
+  return [...tests.filter(t=>!ids.has(t.id)),...works.filter(r=>!r.deleted).map(r=>({id:r.id,user_id:r.user_id,class_id:r.class_id,period_number:r.period_number,test_name:['volley-evaluation','basket-evaluation'].includes(type(r.type))?(type(r.type)==='volley-evaluation'?'Volley-ball · Évaluation /20':'Basket-ball · Évaluation /20'):type(r.type)==='running-observation'?'3 × 500 m · Observation':type(r.type)==='bac-grid'?((root.EpsBacRubrics?.[row(r).payload.activity]?.label||'Bac EPS')+' · Bac AFL1 /12'):type(r.type)==='bac-climb'?'Escalade · AFL1 /12':'Multi-chrono',class_label:r.title,created_at:Date.parse(r.created_at),updated_at:r.updated_at,deleted:false,_toolWork:r}))];
  }
  function completed(test,students){
+  if(['volley-evaluation','basket-evaluation'].includes(type(test?._toolWork?.type))){try{const p=row(test._toolWork).payload;return students.filter(s=>root.EpsTeamSportModel.total(p.criteria,p.values?.[s.id]).complete).length}catch{return 0}}
+
   if(type(test?._toolWork?.type)==='running-observation'){try{const p=row(test._toolWork).payload;return students.filter(s=>Array.from({length:root.EpsRunningObservation.config(p).count},(_,i)=>i).every(i=>root.EpsRunningObservation.complete(p.values?.[s.id]?.runs?.[i]))).length}catch{return 0}}
   if(type(test?._toolWork?.type)==='bac-grid'){try{const p=row(test._toolWork).payload,spec=root.EpsBacRubrics?.[p.activity];return students.filter(s=>root.EpsBacGridsModel.total(spec,p.values?.[s.id])!=null).length}catch{return 0}}
   if(type(test?._toolWork?.type)!=='bac-climb')return null;

@@ -27,7 +27,7 @@
   if(record){const rows=await lireTable('eps_test_results',`eps_test_results?session_id=eq.${record.id}&deleted=eq.false&select=*`,{ou:r=>r.session_id===record.id&&!r.deleted});rows.forEach(r=>runningResultRecords[r.student_id]=r);}
   if(globalThis.RunningBac&&p.bac)Object.assign(RunningBac.state,p.bac);EpsToolSave.reset();paintRunningSeriesTest(EpsTests.TESTS.TROIS_500);lastSignature='';capture();
  }
- const renderers={observer:()=>renderObserverWeb,tournament:()=>renderTournamentWeb,rotations:()=>renderRotationsWeb,acrosport:()=>renderAcrosportWeb,'climb-observation':()=>renderClimbObservationWeb,'climb-test':()=>renderClimbTestWeb,'bac-grid':()=>renderBacGridWeb,'bac-climb':()=>renderBacClimbWeb,'running-observation':()=>renderRunningObservationWeb};
+ const renderers={'volley-evaluation':()=>renderTeamSportEvaluationWeb,'basket-evaluation':()=>renderTeamSportEvaluationWeb,observer:()=>renderObserverWeb,tournament:()=>renderTournamentWeb,rotations:()=>renderRotationsWeb,acrosport:()=>renderAcrosportWeb,'climb-observation':()=>renderClimbObservationWeb,'climb-test':()=>renderClimbTestWeb,'bac-grid':()=>renderBacGridWeb,'bac-climb':()=>renderBacClimbWeb,'running-observation':()=>renderRunningObservationWeb};
  async function offer(host,{beforeOpen}={}){
   const seq=(offerSequences.get(host)||0)+1;offerSequences.set(host,seq);
   const account=owner(),slot=host.querySelector('.tools-resume-slot');if(!slot)return;

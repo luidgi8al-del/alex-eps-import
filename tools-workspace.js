@@ -8,6 +8,8 @@
     ["teams","Équipes","Former et équilibrer les équipes","👥","Organiser",["Sports collectifs","Raquettes","Gymnastique","Escalade"]],
     ["tournament","Tournois","Rencontres, scores et classement","🏆","Organiser",["Sports collectifs","Raquettes"]],
     ["score","Tableau de score","Suivre une rencontre","🏅","Terrain",["Sports collectifs","Raquettes"]],
+    ["volley-evaluation","Évaluation Volley-ball","Service /5 · Passe /5 · Collectif /10","🏐","Évaluer",["Sports collectifs"]],
+    ["basket-evaluation","Évaluation Basket-ball","Dribble /5 · Passe /5 · Shoot /5 · Collectif /5","🏀","Évaluer",["Sports collectifs"]],
     ["rotations","Rotations","Ateliers et changements de groupes","🔄","Organiser",["Gymnastique","Escalade","Athlétisme"]],
     ["observer","Observateur","Compter et analyser les actions","👁️","Observer",["Sports collectifs","Raquettes"]],
     ["climb-observation","Observation Escalade","Placement des pieds, bras tendus, équilibre","🧗","Observer",["Escalade"]],
