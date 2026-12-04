@@ -7,7 +7,7 @@ self.EPS_OFFLINE_ASSETS = [
   "./as-downloads.js",
   "./as-downloads.js?v=20261103-as-downloads-1",
   "./aslvh.js",
-  "./aslvh.js?v=20261104-accents-1",
+  "./aslvh.js?v=20261204-attendance-email-1",
   "./assessment-status.js",
   "./assessment-status.js?v=20261120-status-1",
   "./assets/lvh.jpeg",

@@ -3694,10 +3694,55 @@ async function ouvrirBilanCreneau(slot) {
 
 // ---- UNSS > Appel : choisir un groupe, cocher present/absent, enregistrer une seance ----
 
+/** Un appel enregistré localement n'est pas encore une autorisation d'envoyer ses absences. */
+async function verifierAppelAvantEmails(sessionId) {
+  const owner = session?.user_id;
+  const verifierCompte = () => { if (!owner || session?.user_id !== owner) throw new Error('Le compte a changé. Rouvrez l’appel avant l’envoi.'); };
+  verifierCompte();
+  if (navigator.onLine === false) throw new Error('Une connexion est nécessaire pour confirmer l’appel avant l’envoi. Aucun e-mail envoyé.');
+  const selection = r => String(r.session_id) === String(sessionId) && !r.deleted;
+  const lirePresences = async () => modeHorsConnexion && tableSuivie('unss_attendance')
+    ? (await modeHorsConnexion.lire('unss_attendance', {ou:selection})).rows.filter(selection)
+    : unssPresences.filter(selection);
+  const signature = rows => JSON.stringify(rows.map(r => [String(r.id), String(r.student_id), r.present]).sort((a,b) => a[0].localeCompare(b[0])));
+  const attendues = structuredClone(await lirePresences());
+  verifierCompte();
+  if (!attendues.length || attendues.some(r => typeof r.present !== 'boolean') || new Set(attendues.map(r => String(r.student_id))).size !== attendues.length) {
+    throw new Error('L’appel doit être rechargé et vérifié avant l’envoi. Aucun e-mail envoyé.');
+  }
+  if (modeHorsConnexion && tableSuivie('unss_attendance')) {
+    // Une synchronisation déjà engagée peut avoir pris son lot avant la dernière correction.
+    await modeHorsConnexion.synchroniser();
+    verifierCompte();
+    await modeHorsConnexion.synchroniser();
+    verifierCompte();
+  }
+  const base = `${SUPABASE_URL}/rest/v1/`;
+  const [appel, presences, messages] = await Promise.all([
+    apiFetchAll(base + `unss_sessions?id=eq.${encodeURIComponent(sessionId)}&deleted=eq.false&select=id,user_id`),
+    apiFetchAll(base + `unss_attendance?session_id=eq.${encodeURIComponent(sessionId)}&deleted=eq.false&select=id,student_id,present,user_id,session_id`),
+    apiFetchAll(base + `unss_absence_email_queue?session_id=eq.${encodeURIComponent(sessionId)}&status=in.(pending,failed)&select=attendance_id`)
+  ]);
+  verifierCompte();
+  if (!appel.ok || !presences.ok || !messages.ok) throw new Error('Impossible de confirmer l’appel sur le serveur. Aucun e-mail envoyé. Réessayez avec du réseau.');
+  const ids = new Set(attendues.map(r => String(r.id)));
+  if (!appel.rows.some(r => String(r.id) === String(sessionId) && r.user_id === owner)
+    || presences.rows.some(r => r.user_id !== owner || String(r.session_id) !== String(sessionId))
+    || signature(attendues) !== signature(presences.rows)
+    || messages.rows.some(m => !ids.has(String(m.attendance_id)))) {
+    throw new Error('Les corrections de l’appel ne sont pas encore confirmées sur le serveur. Aucun e-mail envoyé. Réessayez après synchronisation.');
+  }
+  if (signature(attendues) !== signature(await lirePresences())) throw new Error('L’appel a été modifié pendant la vérification. Réenregistrez-le avant l’envoi.');
+  verifierCompte();
+}
+
 async function envoyerEmailsParentsAbsents(sessionId, bouton, resultat) {
+  if (bouton.disabled) return false;
   bouton.disabled = true;
-  resultat.textContent = "Envoi en cours…";
+  resultat.textContent = "Synchronisation et vérification des présences…";
   try {
+    await verifierAppelAvantEmails(sessionId);
+    resultat.textContent = "Présences confirmées · envoi en cours…";
     const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-absence-email`, {
       method: "POST", body: JSON.stringify({ sessionId })
     });
