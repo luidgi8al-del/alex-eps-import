@@ -499,7 +499,7 @@ function ecDessinerTableauDeBord(panel) {
 
 function ecDatesSuiviClasse() {
   const datesCycle = (ecCoursRetenu().seance?.dates || []).map(normaliserDateSuiviClasse);
-  const datesEnregistrees = suiviClasse.map(x => normaliserDateSuiviClasse(x.date));
+  const datesEnregistrees = EpsClassFollowupRules.observations(suiviClasse).map(x => normaliserDateSuiviClasse(x.date));
   const dateCourante = normaliserDateSuiviClasse(ecCoursRetenu().seance?.date || dateLocaleSeance());
   return [...new Set([...datesCycle, ...datesEnregistrees, dateCourante].filter(Boolean))].sort();
 }
@@ -510,11 +510,18 @@ function ecLibelleDateSuivi(iso) {
 }
 
 function ecNombreMotifSuivi(studentId, motif) {
-  return suiviClasse.filter(x => String(x.studentId) === String(studentId) && x.motifs.includes(motif)).length;
+  return EpsClassFollowupRules.remaining(suiviClasse, studentId, motif).length;
+}
+
+function ecAlertesSuiviClasse(){return EpsClassFollowupRules.alerts(suiviClasse,ecDatesSuiviClasse());}
+function ecEtatObservationSuivi(observation,alertes=ecAlertesSuiviClasse()){
+  if(alertes.some(a=>a.studentId===String(observation.studentId)&&a.flaggedIds.includes(String(observation.id))))return 'À traiter';
+  const motifs=observation.motifs.filter(m=>m!=='REGLES');
+  return motifs.length&&motifs.every(m=>EpsClassFollowupRules.handled(suiviClasse,observation.studentId,m).has(String(observation.id)))?'Traité':'';
 }
 
 function ecOuvrirChoixSuivi(eleve, date) {
-  const existante = suiviClasse.find(x => String(x.studentId) === String(eleve.id) && x.date === date);
+  const existante = suiviClasse.find(x => x.type !== 'traitement' && String(x.studentId) === String(eleve.id) && x.date === date);
   const avant = [...(existante?.motifs || [])];
   let voile = document.getElementById("ecDialogue");
   if (!voile) { voile = document.createElement("div"); voile.id = "ecDialogue"; voile.className = "searchOverlay"; document.body.appendChild(voile); }
@@ -523,10 +530,10 @@ function ecOuvrirChoixSuivi(eleve, date) {
     <p class="ec-aide">Cochez ce qui a été observé pendant cette séance. Décochez tout pour effacer cette case.</p>
     <div class="ec-suivi-choix">${Object.entries(EC_SUIVI_MOTIFS).filter(([id]) => id !== 'REGLES' || String(eleve.sex || '').toUpperCase().startsWith('F') || avant.includes(id)).map(([id, libelle]) => {
       const nombre = id === 'REGLES' ? 0 : ecNombreMotifSuivi(eleve.id, id);
-      return `<label><input type="checkbox" value="${id}"${avant.includes(id) ? " checked" : ""}><span><b>${ecTexte(libelle)}</b>${nombre ? `<small>Déjà observé ${nombre} fois</small>` : ""}</span></label>`;
+      return `<label><input type="checkbox" value="${id}"${avant.includes(id) ? " checked" : ""}><span><b>${ecTexte(libelle)}</b>${nombre ? `<small>${nombre} observation(s) non traitée(s)</small>` : ""}</span></label>`;
     }).join("")}</div>
     <div class="ec-dialogue-actions"><button type="button" class="secondary" id="ecSuiviAnnuler">Annuler</button><button type="button" id="ecSuiviValider">Valider</button></div>
-    <div class="error" id="ecSuiviErreur"></div></div>`;
+    <div class="error" role="alert" id="ecSuiviErreur"></div></div>`;
   voile.classList.add("open");
   const fermer = () => { voile.classList.remove("open"); voile.innerHTML = ""; };
   document.getElementById("ecSuiviFermer").onclick = fermer;
@@ -536,10 +543,10 @@ function ecOuvrirChoixSuivi(eleve, date) {
     const bouton = e.currentTarget;
     const motifs = [...voile.querySelectorAll('.ec-suivi-choix input:checked')].map(x => x.value);
     const ajoutes = motifs.filter(m => !avant.includes(m));
-    const repetitions = ajoutes.filter(m => m !== 'REGLES' && ecNombreMotifSuivi(eleve.id, m) >= 1);
     bouton.disabled = true;
     try {
       await enregistrerCelluleSuiviClasse(eleve.id, date, motifs);
+      const repetitions=ecAlertesSuiviClasse().filter(a=>a.studentId===String(eleve.id)&&ajoutes.includes(a.motif)).map(a=>a.motif);
       fermer();
       renderClassDashboard();
       if (repetitions.length) ecAfficherAlerteSuivi(eleve, repetitions);
@@ -554,33 +561,54 @@ function ecAfficherAlerteSuivi(eleve, motifs) {
   let voile = document.getElementById("ecDialogue");
   if (!voile) { voile = document.createElement("div"); voile.id = "ecDialogue"; voile.className = "searchOverlay"; document.body.appendChild(voile); }
   const details = motifs.map(id => {
-    const nombre = ecNombreMotifSuivi(eleve.id, id);
-    return `<li><b>${ecTexte(EC_SUIVI_MOTIFS[id] || id)}</b> · ${nombre}e observation</li>`;
+    return `<li><b>${ecTexte(EC_SUIVI_MOTIFS[id] || id)}</b> · deux séances consécutives <button type="button" data-ec-traiter-motif="${ecTexte(id)}">Traiter</button></li>`;
   }).join("");
-  voile.innerHTML = `<div class="searchSheet ec-dialogue ec-suivi-alerte" role="alertdialog" aria-modal="true"><i>!</i><h3>Observation répétée</h3><p>${ecTexte(ecNomEleve(eleve))} atteint au moins deux observations pour le même motif.</p><ul>${details}</ul><button type="button" id="ecSuiviAlerteOk">J’ai compris</button></div>`;
+  voile.innerHTML = `<div class="searchSheet ec-dialogue ec-suivi-alerte" role="alertdialog" aria-modal="true"><i>!</i><h3>Alerte à traiter</h3><p>${ecTexte(ecNomEleve(eleve))} : même motif pendant deux séances consécutives.</p><ul>${details}</ul><button type="button" id="ecSuiviAlerteOk">Plus tard</button></div>`;
   voile.classList.add("open");
   const fermer = () => { voile.classList.remove("open"); voile.innerHTML = ""; };
   document.getElementById("ecSuiviAlerteOk").onclick = fermer;
+  voile.querySelectorAll('[data-ec-traiter-motif]').forEach(b=>b.onclick=()=>ecTraiterAlerteSuivi(eleve,b.dataset.ecTraiterMotif));
   voile.onclick = e => { if (e.target === voile) fermer(); };
+}
+
+function ecTraiterAlerteSuivi(eleve,motif){
+  const alerte=ecAlertesSuiviClasse().find(a=>a.studentId===String(eleve.id)&&a.motif===motif);
+  if(!alerte)return;
+  const owner=session?.user_id,classId=dashboardClass.row.id;
+  let voile=document.getElementById('ecDialogue');if(!voile){voile=document.createElement('div');voile.id='ecDialogue';voile.className='searchOverlay';document.body.append(voile);}
+  voile.innerHTML=`<div class="searchSheet ec-dialogue" role="dialog" aria-modal="true" aria-labelledby="ecTraitementTitre"><h3 id="ecTraitementTitre">Traiter l’alerte</h3><p><b>${ecTexte(ecNomEleve(eleve))} · ${ecTexte(EC_SUIVI_MOTIFS[motif])}</b></p><p>Les observations restent conservées. Seul le compteur de ce motif repart à zéro.</p><label for="ecTraitementAction">Action menée (facultatif)</label><textarea id="ecTraitementAction" maxlength="500" rows="3" placeholder="Ex. : rappel fait à l’élève…"></textarea><div class="ec-dialogue-actions"><button type="button" class="secondary" id="ecTraitementAnnuler">Annuler</button><button type="button" id="ecTraitementValider">Marquer comme traité</button></div><p role="status" id="ecTraitementErreur"></p></div>`;
+  voile.classList.add('open');
+  const fermer=()=>{voile.classList.remove('open');voile.innerHTML='';};
+  document.getElementById('ecTraitementAnnuler').onclick=fermer;voile.onclick=e=>{if(e.target===voile)fermer();};
+  document.getElementById('ecTraitementValider').onclick=async()=>{
+    if(session?.user_id!==owner||dashboardClass?.row?.id!==classId){document.getElementById('ecTraitementErreur').textContent='La classe ou le compte a changé. Fermez cette fenêtre.';return;}
+    const action=document.getElementById('ecTraitementAction').value;voile.querySelectorAll('button,textarea').forEach(e=>e.disabled=true);voile.onclick=null;
+    try{await enregistrerTraitementSuiviClasse(eleve.id,motif,alerte.observationIds,action);fermer();renderClassDashboard();}
+    catch(e){if(session?.user_id===owner&&dashboardClass?.row?.id===classId){document.getElementById('ecTraitementErreur').textContent=e.message;voile.querySelectorAll('button,textarea').forEach(e=>e.disabled=false);}}
+  };
 }
 
 function ecDessinerSuiviClasse(panel) {
   const dates = ecDatesSuiviClasse();
   const dateCible = normaliserDateSuiviClasse(ecCoursRetenu().seance?.date || dateLocaleSeance());
   const eleves = [...dashboardStudents].sort((a, b) => ecNomEleve(a).localeCompare(ecNomEleve(b), "fr"));
-  const repetitions = new Set();
-  suiviClasse.forEach(o => o.motifs.forEach(m => { if (m !== 'REGLES' && ecNombreMotifSuivi(o.studentId, m) >= 2) repetitions.add(`${o.studentId}:${m}`); }));
+  const alertes=ecAlertesSuiviClasse();
+  const traitements=suiviClasse.filter(x=>x.type==='traitement'&&!x.deleted).sort((a,b)=>String(b.traiteLe).localeCompare(String(a.traiteLe)));
   panel.innerHTML = `<section class="ec-ecran">${ecBandeau(`${dashboardClass.label} · Suivi de classe`, { sous: "Un tableau permanent, séance après séance" })}<div class="ec-corps">
-    <div class="ec-suivi-legende"><span>Cliquez sur une case pour saisir une observation.</span><b>${repetitions.size} répétition${repetitions.size > 1 ? "s" : ""} signalée${repetitions.size > 1 ? "s" : ""}</b></div>
+    <div class="ec-suivi-legende"><span>Cliquez sur une case pour saisir une observation.</span><b>${alertes.length} alerte${alertes.length > 1 ? 's' : ''} à traiter</b></div>
+    ${alertes.length?`<section class="ec-suivi-alertes" aria-label="Alertes à traiter">${alertes.map((a,i)=>`<div><span><b>${ecTexte(ecNomEleve(ecEleve(a.studentId)||{first_name:'Élève'}))}</b><small>${ecTexte(EC_SUIVI_MOTIFS[a.motif]||a.motif)} · deux séances consécutives</small></span><button type="button" data-ec-traiter-alerte="${i}">Traiter</button></div>`).join('')}</section>`:''}
     <div class="ec-suivi-table-wrap"><table class="ec-suivi-table"><thead><tr><th>Élèves</th>${dates.map(d => `<th class="${d === dateCible ? "aujourdhui" : ""}">${ecLibelleDateSuivi(d)}</th>`).join("")}</tr></thead><tbody>${eleves.map(e => `<tr><th><button type="button" data-ec-dossier-suivi="${ecTexte(e.id)}">${ecTexte(ecNomEleve(e))}</button></th>${dates.map(date => {
-      const cellule = suiviClasse.find(x => String(x.studentId) === String(e.id) && x.date === date);
+      const cellule = suiviClasse.find(x => x.type !== 'traitement' && String(x.studentId) === String(e.id) && x.date === date);
       const motifs = cellule?.motifs || [];
-      const repetee = motifs.some(m => m !== 'REGLES' && ecNombreMotifSuivi(e.id, m) >= 2);
-      return `<td><button type="button" class="ec-suivi-cellule${motifs.length ? " remplie" : ""}${repetee ? " repetee" : ""}" data-ec-suivi-eleve="${ecTexte(e.id)}" data-ec-suivi-date="${date}" aria-label="Suivi de ${ecTexte(ecNomEleve(e))} le ${date}">${motifs.length ? `<b>${motifs.length}</b><small>${motifs.map(m => ecTexte(EC_SUIVI_MOTIFS[m] || m)).join(" · ")}</small>${repetee ? '<i>!</i>' : ''}` : '<span>+</span>'}</button></td>`;
+      const repetee = cellule&&alertes.some(a=>a.flaggedIds.includes(String(cellule.id)));
+      const traitee = cellule&&ecEtatObservationSuivi(cellule,alertes)==='Traité';
+      return `<td><button type="button" class="ec-suivi-cellule${motifs.length ? " remplie" : ""}${repetee ? " repetee" : ""}${traitee?' traitee':''}" data-ec-suivi-eleve="${ecTexte(e.id)}" data-ec-suivi-date="${date}" aria-label="Suivi de ${ecTexte(ecNomEleve(e))} le ${date}${traitee?' · traité':''}">${motifs.length ? `<b>${motifs.length}</b><small>${motifs.map(m => ecTexte(EC_SUIVI_MOTIFS[m] || m)).join(" · ")}</small>${repetee ? '<i>!</i>' : ''}${traitee?'<small>Traité ✓</small>':''}` : '<span>+</span>'}</button></td>`;
     }).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="ec-aide">La colonne des élèves reste visible lorsque vous faites défiler les dates horizontalement. Une alerte apparaît lorsqu’un même motif est enregistré une deuxième fois, sauf pour le motif « Règles ».</p>
+    <p class="ec-aide">Deux séances consécutives avec le même motif déclenchent une alerte à traiter. « Règles » reste hors de ce compteur : sa saisie est limitée à 10 jours calendaires consécutifs renseignés.</p>
+    ${traitements.length?`<details class="ec-suivi-historique"><summary>Historique des traitements · ${traitements.length}</summary>${traitements.map(t=>`<article><b>${ecTexte(ecNomEleve(ecEleve(t.studentId)||{first_name:'Élève'}))} · ${ecTexte(EC_SUIVI_MOTIFS[t.motif]||t.motif)}</b><small>Traité le ${ecTexte(new Date(t.traiteLe).toLocaleString('fr-FR'))} · compteur remis à zéro</small>${t.action?`<p>${ecTexte(t.action)}</p>`:''}</article>`).join('')}</details>`:''}
   </div></section>`;
   panel.querySelector("[data-ec-retour]").onclick = () => ecAller("bord");
+  panel.querySelectorAll('[data-ec-traiter-alerte]').forEach(b=>b.onclick=()=>{const a=alertes[Number(b.dataset.ecTraiterAlerte)],eleve=ecEleve(a.studentId);if(eleve)ecTraiterAlerteSuivi(eleve,a.motif);});
   panel.querySelectorAll("[data-ec-dossier-suivi]").forEach(b => b.onclick = () => ouvrirDossierEleve(b.dataset.ecDossierSuivi));
   panel.querySelectorAll("[data-ec-suivi-eleve]").forEach(b => b.onclick = () => {
     const eleve = dashboardStudents.find(e => String(e.id) === String(b.dataset.ecSuiviEleve));

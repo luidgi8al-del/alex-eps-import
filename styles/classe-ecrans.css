@@ -9,6 +9,15 @@
 .ec-eval-periodes button[aria-pressed="true"]::before { content:none; }
 .ec-suivi-choix input { flex:0 0 21px; }
 .ec-suivi-choix span { min-width:0; overflow-wrap:anywhere; }
+.ec-suivi-alertes { display:grid; gap:8px; margin-bottom:14px; }
+.ec-suivi-alertes>div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; background:#fff4e4; border-radius:12px; }
+.ec-suivi-alertes span { min-width:0; overflow-wrap:anywhere; }
+.ec-suivi-alertes small,.ec-suivi-historique small { display:block; }
+.ec-suivi-alertes button { flex-shrink:0; min-height:44px; margin:0; }
+.ec-suivi-cellule.traitee { border-color:#82b7a0; background:#edf7f1; }
+.ec-suivi-historique { margin-top:16px; }
+.ec-suivi-historique summary { min-height:44px; padding:10px 0; cursor:pointer; font-weight:700; }
+.ec-suivi-historique article { background:#fff; padding:12px; border-bottom:1px solid #d7e3ec; overflow-wrap:anywhere; }
 .ec-visuel-navigation button { min-height:44px; margin:0; padding:10px 14px; border:1px solid #dce7f1; background:#fff; color:#185FA5; border-radius:12px; }
 .ec-visuel-navigation button[aria-current="page"] { background:#E6F1FB; border-color:#2E7CC4; }
 .ec-visuel-seance { display:flex; justify-content:flex-end; }

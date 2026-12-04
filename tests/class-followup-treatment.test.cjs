@@ -1,0 +1,18 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const context={};vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'..','class-followup-rules.js'),'utf8'),context);const rules=context.EpsClassFollowupRules;
+const row=(id,date,motifs=['TENUE_OUBLIEE'],studentId='a')=>({id,date,motifs,studentId});
+let rows=[row('1','2026-11-20'),row('2','2026-12-04')];
+assert.equal(rules.alerts(rows,['2026-11-20','2026-11-27','2026-12-04']).length,0,'a clean scheduled session breaks consecutiveness');
+rows=[row('1','2026-11-27'),row('2','2026-12-04')];assert.equal(rules.alerts(rows).length,1);
+const treated={id:'t',type:'traitement',studentId:'a',motif:'TENUE_OUBLIEE',motifs:[],date:'2026-12-04',observationIds:['1','2']};rows.push(treated);
+assert.equal(rules.alerts(rows).length,0);assert.equal(rules.observations(rows).length,2);assert.equal(rules.remaining(rows,'a','TENUE_OUBLIEE').length,0);
+rows.push(row('3','2026-12-11'));assert.equal(rules.alerts(rows).length,0);rows.push(row('4','2026-12-18'));assert.equal(rules.alerts(rows).length,1);assert.equal(rules.alerts(rows)[0].observationIds.length,2);
+rows.push(row('b1','2026-12-11',['TENUE_OUBLIEE'],'b'),row('b2','2026-12-18',['TENUE_OUBLIEE'],'b'),row('c1','2026-12-11',['CHEWING_GUM']),row('c2','2026-12-18',['CHEWING_GUM']));assert.equal(rules.alerts(rows).length,3,'treatment must not reset another student or motif');
+assert.equal(rules.alerts([row('x','2026-12-04',['REGLES']),row('y','2026-12-05',['REGLES'])]).length,0);
+assert.equal(rules.alerts([row('x','2026-12-04'),row('y','2026-12-04')]).length,0,'duplicate same-day rows do not create two sessions');
+const days=Array.from({length:10},(_,i)=>new Date(Date.UTC(2026,10,24+i)).toISOString().slice(0,10));const health=days.map((d,i)=>row('r'+i,d,['REGLES']));
+assert.equal(rules.healthRun(health,'a',days[9]).count,10);assert.equal(rules.healthRun(health,'a','2026-12-04').count,11);assert.equal(rules.healthRun(health,'a','2026-12-05').count,1,'missing calendar day is not inferred');
+assert.equal(rules.healthRun(health.filter(r=>r.date!=='2026-11-29').concat(row('next','2026-12-04',['REGLES'])),'a','2026-11-29').count,11,'backdated bridge must also be blocked');
+assert.equal(rules.healthRun(health,'b','2026-12-04').count,1);assert.throws(()=>rules.healthRun(health,'a','2026-02-30'));
+assert.equal(rules.alerts(rows.concat({...treated,id:'deleted-treatment',deleted:true})).length,3);
+console.log('PASS follow-up rules: consecutive sessions, clean breaks, same-day duplicates, treatment checkpoints and isolation, history retained, health 10/11 calendar days and backdated bridges');
