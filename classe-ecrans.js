@@ -42,7 +42,8 @@ const EC_SUIVI_MOTIFS = {
   TELEPHONE: "Téléphone",
   MATERIEL_OUBLIE: "Matériel oublié",
   TENUE_OUBLIEE: "Tenue oubliée ou inadaptée",
-  COMPORTEMENT: "Comportement inadapté"
+  COMPORTEMENT: "Comportement inadapté",
+  REGLES: "Règles"
 };
 
 const EC_VUES = ["bord", "eleves", "suivi", "evaluations", "recap", "documents", "dispenses", "groupes"];
@@ -520,8 +521,8 @@ function ecOuvrirChoixSuivi(eleve, date) {
   voile.innerHTML = `<div class="searchSheet ec-dialogue ec-suivi-dialogue" role="dialog" aria-modal="true">
     <header class="ec-actions-tete"><div><h3>${ecTexte(ecNomEleve(eleve))}</h3><small>Séance du ${ecTexte(ecJour(date))}</small></div><button type="button" class="ec-fermer-rond" id="ecSuiviFermer">×</button></header>
     <p class="ec-aide">Cochez ce qui a été observé pendant cette séance. Décochez tout pour effacer cette case.</p>
-    <div class="ec-suivi-choix">${Object.entries(EC_SUIVI_MOTIFS).map(([id, libelle]) => {
-      const nombre = ecNombreMotifSuivi(eleve.id, id);
+    <div class="ec-suivi-choix">${Object.entries(EC_SUIVI_MOTIFS).filter(([id]) => id !== 'REGLES' || String(eleve.sex || '').toUpperCase().startsWith('F') || avant.includes(id)).map(([id, libelle]) => {
+      const nombre = id === 'REGLES' ? 0 : ecNombreMotifSuivi(eleve.id, id);
       return `<label><input type="checkbox" value="${id}"${avant.includes(id) ? " checked" : ""}><span><b>${ecTexte(libelle)}</b>${nombre ? `<small>Déjà observé ${nombre} fois</small>` : ""}</span></label>`;
     }).join("")}</div>
     <div class="ec-dialogue-actions"><button type="button" class="secondary" id="ecSuiviAnnuler">Annuler</button><button type="button" id="ecSuiviValider">Valider</button></div>
@@ -535,7 +536,7 @@ function ecOuvrirChoixSuivi(eleve, date) {
     const bouton = e.currentTarget;
     const motifs = [...voile.querySelectorAll('.ec-suivi-choix input:checked')].map(x => x.value);
     const ajoutes = motifs.filter(m => !avant.includes(m));
-    const repetitions = ajoutes.filter(m => ecNombreMotifSuivi(eleve.id, m) >= 1);
+    const repetitions = ajoutes.filter(m => m !== 'REGLES' && ecNombreMotifSuivi(eleve.id, m) >= 1);
     bouton.disabled = true;
     try {
       await enregistrerCelluleSuiviClasse(eleve.id, date, motifs);
@@ -568,16 +569,16 @@ function ecDessinerSuiviClasse(panel) {
   const dateCible = normaliserDateSuiviClasse(ecCoursRetenu().seance?.date || dateLocaleSeance());
   const eleves = [...dashboardStudents].sort((a, b) => ecNomEleve(a).localeCompare(ecNomEleve(b), "fr"));
   const repetitions = new Set();
-  suiviClasse.forEach(o => o.motifs.forEach(m => { if (ecNombreMotifSuivi(o.studentId, m) >= 2) repetitions.add(`${o.studentId}:${m}`); }));
+  suiviClasse.forEach(o => o.motifs.forEach(m => { if (m !== 'REGLES' && ecNombreMotifSuivi(o.studentId, m) >= 2) repetitions.add(`${o.studentId}:${m}`); }));
   panel.innerHTML = `<section class="ec-ecran">${ecBandeau(`${dashboardClass.label} · Suivi de classe`, { sous: "Un tableau permanent, séance après séance" })}<div class="ec-corps">
     <div class="ec-suivi-legende"><span>Cliquez sur une case pour saisir une observation.</span><b>${repetitions.size} répétition${repetitions.size > 1 ? "s" : ""} signalée${repetitions.size > 1 ? "s" : ""}</b></div>
     <div class="ec-suivi-table-wrap"><table class="ec-suivi-table"><thead><tr><th>Élèves</th>${dates.map(d => `<th class="${d === dateCible ? "aujourdhui" : ""}">${ecLibelleDateSuivi(d)}</th>`).join("")}</tr></thead><tbody>${eleves.map(e => `<tr><th><button type="button" data-ec-dossier-suivi="${ecTexte(e.id)}">${ecTexte(ecNomEleve(e))}</button></th>${dates.map(date => {
       const cellule = suiviClasse.find(x => String(x.studentId) === String(e.id) && x.date === date);
       const motifs = cellule?.motifs || [];
-      const repetee = motifs.some(m => ecNombreMotifSuivi(e.id, m) >= 2);
+      const repetee = motifs.some(m => m !== 'REGLES' && ecNombreMotifSuivi(e.id, m) >= 2);
       return `<td><button type="button" class="ec-suivi-cellule${motifs.length ? " remplie" : ""}${repetee ? " repetee" : ""}" data-ec-suivi-eleve="${ecTexte(e.id)}" data-ec-suivi-date="${date}" aria-label="Suivi de ${ecTexte(ecNomEleve(e))} le ${date}">${motifs.length ? `<b>${motifs.length}</b><small>${motifs.map(m => ecTexte(EC_SUIVI_MOTIFS[m] || m)).join(" · ")}</small>${repetee ? '<i>!</i>' : ''}` : '<span>+</span>'}</button></td>`;
     }).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="ec-aide">La colonne des élèves reste visible lorsque vous faites défiler les dates horizontalement. Une alerte apparaît lorsqu’un même motif est enregistré une deuxième fois.</p>
+    <p class="ec-aide">La colonne des élèves reste visible lorsque vous faites défiler les dates horizontalement. Une alerte apparaît lorsqu’un même motif est enregistré une deuxième fois, sauf pour le motif « Règles ».</p>
   </div></section>`;
   panel.querySelector("[data-ec-retour]").onclick = () => ecAller("bord");
   panel.querySelectorAll("[data-ec-dossier-suivi]").forEach(b => b.onclick = () => ouvrirDossierEleve(b.dataset.ecDossierSuivi));

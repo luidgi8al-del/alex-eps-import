@@ -7,6 +7,8 @@
 .ec-eval-periodes { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
 .ec-eval-periodes button { min-height:44px; margin:0; }
 .ec-eval-periodes button[aria-pressed="true"]::before { content:none; }
+.ec-suivi-choix input { flex:0 0 21px; }
+.ec-suivi-choix span { min-width:0; overflow-wrap:anywhere; }
 .ec-visuel-navigation button { min-height:44px; margin:0; padding:10px 14px; border:1px solid #dce7f1; background:#fff; color:#185FA5; border-radius:12px; }
 .ec-visuel-navigation button[aria-current="page"] { background:#E6F1FB; border-color:#2E7CC4; }
 .ec-visuel-seance { display:flex; justify-content:flex-end; }
