@@ -1,13 +1,19 @@
 /* Présentation seulement : les écrans, saisies et droits restent ceux de la classe. */
 (function () {
-  const choices = ["ACTUEL", "CLAIR", "EVALUATIONS"];
+  const choices = ["COMPACT", "ACTUEL", "CLAIR", "EVALUATIONS"];
   function classVisual() {
-    const value = loadPrefs().classVisual;
-    return choices.includes(value) ? value : "ACTUEL";
+    const prefs = loadPrefs();
+    if (prefs.classCardsVersion !== 1) {
+      try { savePrefs({...prefs,classCardsVersion:1,classVisual:'COMPACT'}); } catch {}
+      return 'COMPACT';
+    }
+    return choices.includes(prefs.classVisual) ? prefs.classVisual : "COMPACT";
   }
   function appliquerVisuelClasse(panel) {
     const visual = classVisual();
-    panel.classList.toggle("ec-visuel-clair", visual !== "ACTUEL");
+    panel.classList.toggle('ec-mode-compact',visual==='COMPACT');
+    panel.classList.toggle("ec-visuel-clair", ["CLAIR","EVALUATIONS"].includes(visual));
+    if(visual==='COMPACT')return;
     if (visual === "ACTUEL") return;
     const screen = panel.querySelector(".ec-ecran");
     if (!screen) return;

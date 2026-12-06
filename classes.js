@@ -591,7 +591,10 @@ async function loadImports(options = {}) {
       // L'annee scolaire est la meme pour toutes les classes : affichee sur chaque puce, elle
       // doublait leur largeur et rejetait les dernieres classes hors de l'ecran. Elle reste
       // lisible en survol, et le tableau de bord de la classe la rappelle.
-      puce.textContent = label;
+      const morceaux=String(planningClassLabel(r)).split(' — ');
+      const titre=document.createElement('strong');titre.textContent=morceaux.shift();
+      const detail=document.createElement('small');detail.textContent=morceaux.join(' — ');detail.dataset.classCount=r.id;
+      puce.setAttribute('aria-label',String(planningClassLabel(r)));puce.append(titre,detail);
       const annee = planningText(r.school_year || "");
       if (annee) puce.title = `${label} — ${annee}`;
       puce.addEventListener("click", () => {
@@ -608,6 +611,13 @@ async function loadImports(options = {}) {
     barre.appendChild(boutonNouvelleClasse());
     listEl.innerHTML = "";
     listEl.appendChild(barre);
+    // Les effectifs sont relus sans retarder l'ouverture de la classe ; aucun nombre n'est inventé.
+    (async()=>{try{
+      const eleves=await (options.readRows||lireTable)('students','students?deleted=eq.false&select=id,class_id',{ou:e=>!e.deleted});
+      if(!isCurrent()||!barre.isConnected)return;
+      const comptes=new Map();eleves.filter(e=>!e.deleted).forEach(e=>comptes.set(String(e.class_id),(comptes.get(String(e.class_id))||0)+1));
+      barre.querySelectorAll('[data-class-count]').forEach(el=>{const suffixe=el.textContent,n=comptes.get(String(el.dataset.classCount))||0;el.textContent=`${n} élève${n>1?'s':''}${suffixe?' · '+suffixe:''}`;});
+    }catch{}})();
     // La recherche choisit ensuite l'identifiant exact, sans ouvrir d'abord la première classe.
     if (options.skipAutoOpen) return rows;
     // Toujours une classe ouverte : sans cela, le bandeau bleu qui sert d'entete et de bouton

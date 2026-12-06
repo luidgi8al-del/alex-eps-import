@@ -380,6 +380,7 @@ function ecAller(vue) {
 // ---- Tableau de bord --------------------------------------------------------------------
 
 function ecDessinerTableauDeBord(panel) {
+  if(typeof classVisual==='function'&&classVisual()==='COMPACT')return ecDessinerClasseCartes(panel);
   const { row, label } = dashboardClass;
   const { cours, choisi, cycle, seance } = ecCoursRetenu();
   const { evaluations, tests } = ecEvaluationsSuivies();

@@ -9,7 +9,7 @@ for(const mode of ['desktop','mobile','pwa']){
  if(mode==='pwa')await c.addInitScript(()=>{const m=matchMedia;window.matchMedia=q=>q==='(display-mode: standalone)'?{matches:true,addEventListener(){},removeEventListener(){}}:m(q)});
  const p=await c.newPage(),errors=[];p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);console.log(mode,'loaded');
  await p.evaluate(async()=>{await openSettings();document.getElementById('visualSection').open=true});
- await p.locator('#visualTab-class').click();await p.locator('[data-class-visual="CLAIR"]').click();
+ await p.locator('[data-settings-category=visual]').click();await p.evaluate(()=>document.getElementById('visualSection').open=true);await p.locator('#visualTab-class').click();await p.locator('[data-class-visual="CLAIR"]').click();
  assert.equal(await p.evaluate(()=>loadPrefs().classVisual),'CLAIR');assert.equal(await p.locator('[data-class-visual="CLAIR"]').getAttribute('aria-pressed'),'true');
  await p.locator('#visualTab-weather').click();assert.equal(await p.locator('#settingsWeatherForm').isVisible(),true);await p.locator('#toggleHomeWeatherBtn').click();await p.waitForFunction(()=>document.getElementById('visualWeatherPanel')?.hidden===false);assert.equal(await p.locator('#visualSection').getAttribute('open'),'');
  await p.locator('#visualTab-home').click();assert.equal(await p.locator('#basicVisualBtn').isVisible(),true);console.log(mode,'settings OK');
