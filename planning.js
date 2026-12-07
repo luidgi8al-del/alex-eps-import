@@ -2173,7 +2173,7 @@ async function openPlanningEditSlotPanel(slot) {
       // meme que pour le reste. Une modification concurrente devient un conflit a trancher au
       // lieu d'un message d'echec, et une saisie sans reseau attend au lieu d'etre refusee.
       await enregistrerLigne("period_activities", plan.id
-        ? { ...plan, ...body, id: plan.id, user_id: session.user_id, slot_id: slot.id, period_number: parseInt(period, 10) }
+        ? { ...body, id: plan.id, user_id: session.user_id, slot_id: slot.id, period_number: parseInt(period, 10) }
         : { ...body, id: crypto.randomUUID(), user_id: session.user_id, slot_id: slot.id, period_number: parseInt(period, 10) });
     }
     panel.style.display = "none";

@@ -3,6 +3,7 @@ import { prepareOperation } from "./outbox.js";
 import { transaction, generationLocale } from "../storage/database.js";
 import { STORES } from "../core/constants.js";
 import { changedFieldsBetween } from "./merge.js";
+import { normalizeRecordShape } from './record-shape.js';
 function requireSameAccount(generation) {
   if (generationLocale() !== generation) throw Error("Le compte a changé pendant l’enregistrement. Revenez sur le compte de la saisie puis réessayez.");
 }
@@ -17,6 +18,7 @@ async function commitLocalEdit(record, operation, generation) {
   return { changed: true, record, operation };
 }
 export async function saveOfflineEdit({ entity, id, data, authorId, deviceId, originalData }) {
+  data = normalizeRecordShape(entity, data);
   const generation = generationLocale();
   const current = await readLocalRecord(entity, id);
   requireSameAccount(generation);
@@ -32,7 +34,7 @@ export async function saveOfflineEdit({ entity, id, data, authorId, deviceId, or
   // Le formulaire peut avoir été ouvert avant le téléchargement local, ou être resté
   // ouvert pendant une synchronisation. Sa référence est la fiche réellement affichée,
   // jamais une copie vide ni une fiche reçue après le début de la saisie.
-  const baseData = originalData ?? current?.data ?? {};
+  const baseData = normalizeRecordShape(entity, originalData ?? current?.data ?? {});
   const baseVersion = originalData?.version ?? current?.version ?? 0;
   const changedFields = changedFieldsBetween(baseData, data);
   requireSameAccount(generation);

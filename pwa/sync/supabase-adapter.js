@@ -8,6 +8,7 @@
  */
 
 /** Une page de lecture. Au-dela, PostgREST tronque en silence : la pagination n'est pas optionnelle. */
+import { normalizeRecordShape } from './record-shape.js';
 const TAILLE_PAGE = 200;
 
 /** Ce que le serveur a repondu, ramene a une ligne lisible. */
@@ -182,7 +183,7 @@ export function createSupabaseAdapter({ url, anonKey, session, renouveler = null
       error.name = 'AccountMismatchError';
       throw error;
     }
-    const corps = { ...operation.data, id: operation.id, version: operation.baseVersion || undefined };
+    const corps = { ...normalizeRecordShape(operation.entity, operation.data), id: operation.id, version: operation.baseVersion || undefined };
     if (operation.action === "delete") { corps.deleted = true; corps.data = undefined; }
 
     // Toute ecriture date la ligne, y compris un effacement.

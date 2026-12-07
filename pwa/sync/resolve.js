@@ -5,6 +5,7 @@ import { enqueueOperation, countPendingOperations } from "./outbox.js";
 import { countConflicts, listConflicts, removeConflict } from "./conflicts.js";
 import { changedFieldsBetween, chooseConflictVersion } from "./merge.js";
 import { generationLocale, assertGeneration } from "../storage/database.js";
+import { normalizeRecordShape } from './record-shape.js';
 
 /**
  * Applique la decision prise sur un conflit et remet la version choisie en route.
@@ -120,9 +121,10 @@ export async function retryRejection(conflictId, generation = generationLocale()
   const refus = (await listConflicts()).find(item => item.conflictId === conflictId && item.kind === "refus");
   assertGeneration(generation);
   if (!refus) throw new Error("Refus introuvable : il a peut-être déjà été traité.");
-  const data = refus.entity === "evaluation_scores"
+  const data = normalizeRecordShape(refus.entity, refus.entity === "evaluation_scores"
     ? { ...refus.baseData, ...refus.serverData, ...refus.localData }
-    : refus.localData;
+    : refus.localData);
+  const baseData = normalizeRecordShape(refus.entity, refus.serverData || refus.baseData || null);
   if (refus.entity === "evaluation_scores") {
     for (const field of ["user_id", "criterion_id", "student_id"]) {
       if (!data[field]) throw new Error(`Impossible de relancer la note : ${field} manque dans les versions conservées.`);
@@ -137,10 +139,10 @@ export async function retryRejection(conflictId, generation = generationLocale()
   await enqueueOperation({
     entity: refus.entity, id: refus.id, action: deleted ? "delete" : "upsert",
     baseVersion: refus.serverVersion || refus.baseVersion || 0,
-    baseData: refus.serverData || refus.baseData || null,
+    baseData,
     data,
-    changedFields: refus.entity === "evaluation_scores"
-      ? changedFieldsBetween(refus.serverData || refus.baseData || {}, data)
+    changedFields: ["evaluation_scores", "period_activities"].includes(refus.entity)
+      ? changedFieldsBetween(baseData || {}, data)
       : refus.overlappingFields || Object.keys(refus.localData || {}),
     authorId: refus.localAuthorId
   }, generation);
