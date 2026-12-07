@@ -457,6 +457,7 @@ th { color:var(--text-secondary); font-weight: 600; font-size: 11px; text-transf
 
 /* Le bandeau de synchronisation devient un bouton quand il annonce un conflit. */
 .syncStatus.cliquable,.syncStatus.syncStatusHasConflicts{cursor:pointer}.syncStatus.cliquable .syncStatusLabel,.syncStatus.syncStatusHasConflicts .syncStatusLabel{text-decoration:underline}
+#conflictOverlay{z-index:10030}
 #conflictOverlay .searchSheet{max-width:min(960px,96vw)}
 #conflictPanel{display:grid;gap:14px}.conflitIntro{margin:0;padding:13px 15px;border-radius:14px;background:#edf6fd;color:#315b78;line-height:1.45}
 .conflit{padding:18px;border:1px solid #d9e6ee;border-radius:18px;background:#fff;box-shadow:0 6px 18px #173a570d}.conflit h3{margin:0 0 7px;color:#173a57}.conflitExplication,.conflitQuand{margin:5px 0;color:#5d778b;line-height:1.4}.conflitQuand{font-size:12px}

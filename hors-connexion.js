@@ -190,6 +190,7 @@ async function supprimerLigne(entite, id) {
  * Le voile est pose sur le corps du document : le bandeau est visible partout, la fenetre doit
  * l'etre aussi.
  */
+let conflitFocusRetour = null;
 function fenetreConflits() {
   let voile = document.getElementById("conflictOverlay");
   if (voile) return voile;
@@ -197,10 +198,10 @@ function fenetreConflits() {
   if (!panneau) return null;
 
   voile = document.createElement("div");
-  voile.className = "searchOverlay";
+  voile.className = "searchOverlay ui-modal-overlay";
   voile.id = "conflictOverlay";
-  voile.innerHTML = `<div class="searchSheet">
-    <div class="top" style="margin-bottom:6px"><h2 style="margin:0">Saisies à trancher</h2>
+  voile.innerHTML = `<div class="searchSheet" role="dialog" aria-modal="true" aria-labelledby="conflictTitle">
+    <div class="top" style="margin-bottom:6px"><h2 id="conflictTitle" style="margin:0">Saisies à trancher</h2>
       <button class="secondary" id="conflictClose" style="margin-top:0">Fermer</button></div></div>`;
   document.body.appendChild(voile);
   voile.querySelector(".searchSheet").appendChild(panneau);
@@ -212,10 +213,18 @@ function fenetreConflits() {
   return voile;
 }
 
-function fermerFenetreConflits() { document.getElementById("conflictOverlay")?.classList.remove("open"); }
+function fermerFenetreConflits() {
+  document.getElementById("conflictOverlay")?.classList.remove("open");
+  if (conflitFocusRetour?.isConnected && conflitFocusRetour.getClientRects().length) conflitFocusRetour.focus({ preventScroll: true });
+  conflitFocusRetour = null;
+}
 
 async function ouvrirFenetreConflits() {
-  fenetreConflits()?.classList.add("open");
+  const overlay = fenetreConflits();
+  if (!overlay) return;
+  if (!overlay.classList.contains('open')) conflitFocusRetour = document.activeElement;
+  overlay.classList.add("open");
+  overlay.querySelector('#conflictClose')?.focus({ preventScroll: true });
   try { await modeHorsConnexion?.rafraichirConflits(); } catch { /* le panneau dira ce qu'il sait */ }
 }
 
