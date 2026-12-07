@@ -4493,6 +4493,20 @@ async function openUnssDatePanel(event) {
   const travel = document.getElementById("asDateTravel");
   const toggleTravel = () => { document.getElementById("asDateTravelFields").style.display = travel.checked ? "grid" : "none"; document.getElementById("asDateNoTravelFields").style.display = travel.checked ? "none" : "grid"; };
   travel.onchange = toggleTravel; toggleTravel();
+  if (globalThis.AsAdministration) AsAdministration.mount(panel, { details, getSnapshot: () => {
+    const value = id => panel.querySelector('#'+id).value.trim();
+    const selected = [...panel.querySelectorAll('[data-date-teacher]:checked')];
+    return {
+      date:value('asDateValue'), label:value('asDateLabel'),
+      participants:elevesAs.filter(e => participantsSelectionnes.has(String(e.id))),
+      missingParticipants:[...participantsSelectionnes].some(id => !elevesAs.some(e => String(e.id) === id)),
+      details:{activity:value('asDateActivity'), accompanyingTeacher:selected.map(e => e.dataset.name).join('\n'),
+        exactLocation:value('asDateLocation'), travelRequired:travel.checked,
+        departureLocation:value('asDateDepartureLocation'), departureTime:value('asDateDeparture'), returnTime:value('asDateReturn'),
+        transportMethod:value('asDateTransport'), meetingTime:value('asDateMeeting'), endTime:value('asDateEnd'),
+        schoolNeeds:value('asDateSchoolNeeds'), asNeeds:value('asDateAsNeeds')}
+    };
+  }});
   document.getElementById("asDateClose").onclick = fermerFenetreUnss;
   document.getElementById("asDateCancel").onclick = fermerFenetreUnss;
   document.getElementById("asDateSave").onclick = async () => {
@@ -4520,7 +4534,8 @@ async function openUnssDatePanel(event) {
       departureLocation:valeur("asDateDepartureLocation"), departureTime:valeur("asDateDeparture"),
       returnTime:valeur("asDateReturn"), transportMethod:valeur("asDateTransport"),
       meetingTime:valeur("asDateMeeting"), endTime:valeur("asDateEnd"),
-      schoolNeeds:valeur("asDateSchoolNeeds"), asNeeds:valeur("asDateAsNeeds")
+      schoolNeeds:valeur("asDateSchoolNeeds"), asNeeds:valeur("asDateAsNeeds"),
+      administration:globalThis.AsAdministration ? AsAdministration.collect(panel) : details.administration || {}
     };
     const millis = new Date(date + "T12:00:00").getTime();
     const conflits = conflitsDateAs(millis, event?.id);

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const assets = new Set(['./index.html', './offline.html', './manifest.webmanifest']);
+if (fs.existsSync(path.join(root,'assets/as-administration/formulaire-sortie.docx'))) assets.add('./assets/as-administration/formulaire-sortie.docx');
 function scan(dir) {
   for (const entry of fs.readdirSync(path.join(root, dir), {withFileTypes:true})) {
     const name = path.posix.join(dir, entry.name);

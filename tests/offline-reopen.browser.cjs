@@ -28,6 +28,12 @@ const server=http.createServer((req,res)=>{let p=path.join(root,decodeURICompone
  assert.equal(await page.evaluate(()=>typeof EpsAssessmentStatus.changeDate),'function');
   assert.equal(await page.evaluate(()=>typeof EpsLvhCalendar.merge),'function');
   assert.equal(await page.evaluate(()=>EpsLvhCalendar.events.some(e=>e.id==='lvh-2026-2027-may21-code')),true);
+  const administrativeDocuments=await page.evaluate(async()=>{
+    const model=AsAdministrationDocuments.model({date:'2026-12-18',label:'Sortie hors connexion',details:{},participants:[{last_name:'Test',first_name:'Élève',division:'3e1'}]});
+    const word=await AsAdministrationDocuments.docx(model),pdf=await AsAdministrationDocuments.pdf(model);
+    return {word:word.size,pdf:pdf.size,offline:!navigator.onLine};
+  });
+  assert(administrativeDocuments.offline&&administrativeDocuments.word>1000&&administrativeDocuments.pdf>1000);
  const savedOffline=await page.evaluate(async()=>{
   await demarrerModeHorsConnexion();
   const source={id:'past-evaluation',user_id:session.user_id,cycle_id:'offline-cycle',type:'PONCTUELLE',label:'Séance passée',date_epoch_millis:Date.now()};

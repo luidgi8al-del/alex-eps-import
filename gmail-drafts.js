@@ -104,6 +104,7 @@
 
   async function createGmailDraft(delivery) {
     await ensureGmailProfessional();
+    if (delivery.expectedSenderEmail && connectedEmail !== delivery.expectedSenderEmail) throw Error("Le compte Gmail a changé. Vérifiez à nouveau l’adresse d’envoi avant de continuer.");
     const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
@@ -128,8 +129,9 @@
     return created;
   }
 
-  async function sendGmailDraft(draftId) {
+  async function sendGmailDraft(draftId, { expectedSenderEmail } = {}) {
     await ensureGmailProfessional();
+    if (expectedSenderEmail && connectedEmail !== expectedSenderEmail) throw Error("Le compte Gmail a changé. Le document reste en brouillon ; vérifiez le compte avant de l’envoyer.");
     const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts/send", {
       method: "POST",
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },

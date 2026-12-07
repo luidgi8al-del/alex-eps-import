@@ -1,0 +1,20 @@
+#asAdministrationOverlay{z-index:10040}
+#asAdministrationOverlay .as-admin-dialog{width:min(820px,100%);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#asAdministrationOverlay main{overflow-y:auto;min-height:0;display:grid;gap:18px}
+#asAdministrationOverlay label{display:grid;gap:6px;font-weight:700}
+#asAdministrationOverlay input,#asAdministrationOverlay select,#asAdministrationOverlay textarea{width:100%;min-width:0;margin:0;font-size:16px}
+#asAdministrationOverlay .as-admin-downloads{display:flex;gap:10px;flex-wrap:wrap}
+#asAdministrationOverlay button{min-height:44px;margin:0}
+#asAdministrationOverlay .as-admin-downloads button{flex:1}
+#asAdministrationOverlay .as-admin-mail{display:grid;gap:12px;padding-top:18px;border-top:1px solid #dce7ef;min-width:0}
+#asAdministrationOverlay p{margin:0;overflow-wrap:anywhere}
+#asAdministrationOverlay [data-admin-recipients]{resize:none;overflow:hidden}
+#asAdministrationOverlay .as-admin-confirm{display:flex;align-items:flex-start;gap:10px}
+#asAdministrationOverlay input[type=checkbox]{width:22px;height:22px;flex:0 0 22px}
+#asAdministrationOverlay .as-admin-preview{border:1px solid #dce7ef;padding:12px;border-radius:12px}
+#asAdministrationOverlay dl{margin:12px 0;display:grid;grid-template-columns:135px minmax(0,1fr);gap:10px}
+#asAdministrationOverlay dt{font-weight:700}
+#asAdministrationOverlay dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.as-admin-fields [data-admin-create]{width:100%;margin:12px 0 0;min-height:46px}
+.as-admin-fields .as-travel-toggle input{width:22px;flex:0 0 22px;height:22px}
+@media(max-width:500px){#asAdministrationOverlay dl{grid-template-columns:1fr;gap:5px}#asAdministrationOverlay dd{margin-bottom:10px}#asAdministrationOverlay .as-admin-downloads{flex-direction:column}}
