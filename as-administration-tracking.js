@@ -6,7 +6,12 @@
   const day=value=>{const d=new Date(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value+'T12:00:00':Number(value)||value);return Number.isNaN(+d)?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
   const hash=value=>{let h=14695981039346656037n;for(const c of JSON.stringify(value)){h^=BigInt(c.charCodeAt(0));h=BigInt.asUintN(64,h*1099511628211n);}return h.toString(16);};
   function snapshot(event,students=[]){const details=typeof lireDetailsDateAs==='function'?lireDetailsDateAs(event.comment):{};const ids=(details.participantStudentIds||[]).map(String);return{eventId:event.id,date:day(event.start_date_epoch_millis),label:event.label||'Sortie AS',details,participants:students.filter(s=>ids.includes(String(s.id))),missingParticipants:ids.some(id=>!students.some(s=>String(s.id)===id))};}
-  function signatures(s){const d=s.details||{};return{form:hash(AsAdministrationDocuments.model(s,'form').values),participants:hash([s.date,[...(d.participantStudentIds||s.participants?.map(p=>p.id)||[])].map(String).sort()])};}
+  function signatures(s){const d=s.details||{},values={...AsAdministrationDocuments.model(s,'form').values};
+    // Canonical values preserve receipts saved before the display wording changed.
+    // The separately tracked roster must not invalidate a form already sent without pupils.
+    values.location=[d.exactLocation,d.administration?.contact].filter(Boolean).join('\n')||'À compléter';
+    values.classes='La liste des participants sera transmise ultérieurement.';
+    return{form:hash(values),participants:hash([s.date,[...(d.participantStudentIds||s.participants?.map(p=>p.id)||[])].map(String).sort()])};}
   async function load(refresh=false){const owner=account(),store=entry();if(!owner)return false;if(store.pending)return store.pending;if(store.loaded&&!refresh)return true;
     store.pending=(async()=>{try{const rows=await lireTable('eps_saved_tool_works',`eps_saved_tool_works?type=eq.${TYPE}&user_id=eq.${encodeURIComponent(owner)}&deleted=eq.false&select=*`,{ou:r=>r.user_id===owner&&r.type===TYPE&&!r.deleted});if(account()!==owner)return false;
       store.rows=[];for(const row of rows.filter(r=>r.user_id===owner&&r.type===TYPE&&!r.deleted)){try{const p=typeof row.payload==='string'?JSON.parse(row.payload):row.payload;if(p?.version===1&&p.eventId&&['form','participants','both'].includes(p.kind)&&['gmail','manual'].includes(p.source))store.rows.push({...p,deliveryId:row.id});}catch{}}

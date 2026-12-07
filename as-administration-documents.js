@@ -20,12 +20,12 @@
     const classes = [...new Set(participants.map(p => p.division || p.school_class_label || p.class_label || 'Classe non renseignée'))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
     const transport = [admin.busRequired ? 'Bus nécessaire' : '',details.travelRequired ? details.transportMethod : ''].filter(Boolean).join(' — ');
     const values = {
-      location:[details.exactLocation,admin.contact].filter(Boolean).join('\n') || 'À compléter',
+      location:[details.exactLocation || 'Lieu à compléter',admin.contact?'Contact sur place : '+admin.contact:''].filter(Boolean).join('\n'),
       departure:dateLabel+(details.travelRequired ? details.departureTime ? ' à '+details.departureTime : ' — heure à compléter' : details.meetingTime ? ' à '+details.meetingTime+' (rendez-vous)' : ' — heure à compléter')+(details.departureLocation&&details.travelRequired?'\nLieu de départ : '+details.departureLocation:''),
       return:dateLabel+(details.travelRequired ? details.returnTime ? ' à '+details.returnTime : ' — heure à compléter' : details.endTime ? ' à '+details.endTime+' (fin)' : ' — heure à compléter'),
       responsible:admin.responsible || details.accompanyingTeacher || 'À compléter', phone:admin.phone || 'À compléter',
       context:[label,details.activity].filter(Boolean).join(' — '), objectives:admin.objectives || 'À compléter',
-      classes:content==='form'?'La liste des participants sera transmise ultérieurement.':classes.length ? `${classes.join(', ')}\n${participants.length} élève(s) — liste nominative jointe en annexe.` : 'Liste des participants à compléter',
+      classes:participants.length&&!snapshot.missingParticipants ? `${classes.join(', ')}\n${participants.length} élève(s) — Voir liste des participants${content==='form'?' (envoi séparé)':''}.` : 'La liste des participants sera transmise ultérieurement.',
       teachers:details.accompanyingTeacher || 'À compléter',
       expenses:[transport,admin.expenses].filter(Boolean).join('\n') || 'À compléter'
     };

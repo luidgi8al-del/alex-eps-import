@@ -67,8 +67,9 @@
       q('.as-admin-preview').hidden=kind()==='participants';
       try{const preview=docs.model(snapshot,kind());[...q('.as-admin-preview').querySelectorAll('dd')].forEach((el,i)=>el.textContent=Object.values(preview.values)[i]);}catch{}
       q('[data-admin-subject]').value=(kind()==='participants'?'Participants — sortie ASLVH — ':'Demande de sortie ASLVH — ')+m.label+' — '+m.date;
-      const phrase=kind()==='form'?'le formulaire de demande de sortie. La liste des participants sera transmise séparément':kind()==='participants'?'la liste des élèves participants':'le formulaire de demande de sortie et la liste des élèves participants';
-      q('[data-admin-message]').value='Bonjour,\n\nVeuillez trouver ci-joint '+phrase+' pour « '+m.label+' », le '+m.dateLabel+'.\n\nCordialement,\n'+(m.values.responsible==='À compléter'?'':m.values.responsible);
+      const phrase=kind()==='form'?'le formulaire de demande de sortie':kind()==='participants'?'la liste des élèves participants':'le formulaire de demande de sortie et la liste des élèves participants';
+      const note=kind()==='form'?(snapshot.participants?.length&&!snapshot.missingParticipants?'Voir la liste des participants, transmise séparément.':'La liste des participants sera transmise ultérieurement.'):'';
+      q('[data-admin-message]').value='Bonjour,\n\nVeuillez trouver ci-joint '+phrase+' pour « '+m.label+' », le '+m.dateLabel+'.'+(note?'\n\n'+note:'')+'\n\nCordialement,\n'+(m.values.responsible==='À compléter'?'':m.values.responsible);
       update();
     }
     q('[data-admin-content]').onchange=()=>{if(uncertain||pendingReceipt){result.textContent='Vérifiez d’abord le dernier envoi ou sauvegardez son suivi.';return;}chooseContent();};
@@ -130,6 +131,7 @@
       }catch(e){if(sendStarted)uncertain=true;if(current()){result.textContent=uncertain?'Envoi non confirmé. Vérifiez les messages envoyés dans Gmail avant de recommencer. '+e.message:e.message;q('[data-admin-gmail]').hidden=false;}}
       finally{lock(false);}
     };
+    if(snapshot.participants?.length&&!snapshot.missingParticipants)q('[data-admin-content]').value='both';
     chooseContent();showTracking();track.load(true).then(showTracking);q('[data-admin-close]').focus({preventScroll:true});
   }
   globalThis.AsAdministration={mount,collect,open};
