@@ -19,7 +19,8 @@
 .ec-mode-compact .ec-bandeau-bulles .ec-retour{box-shadow:none;background:transparent;border:0;color:#087fc9}
 .ec-mode-compact .ec-cards-head{max-width:860px;margin:0 auto;padding:18px 20px 0}
 .ec-mode-compact .ec-cards-back{display:block;width:fit-content;min-height:36px;background:none;border:0;padding:0;margin:0;color:#087fc9;font-size:15px;font-weight:600}
-.ec-mode-compact .ec-cards-title{display:grid;gap:10px;margin-top:12px;text-align:center}
+.ec-mode-compact .ec-cards-overview{display:grid;gap:18px;margin-top:12px;min-width:0}
+.ec-mode-compact .ec-cards-title{display:grid;gap:10px;min-width:0;text-align:center}
 .ec-mode-compact .ec-cards-title h2{font-size:26px;line-height:1.25;overflow-wrap:anywhere;margin:0}
 .ec-mode-compact .ec-cards-title>div{display:flex;gap:10px;justify-content:center;align-items:center;font-size:14px;color:#607d90}
 .ec-mode-compact .ec-cards-period{border-radius:7px;padding:3px 9px;background:#eaf4fc;color:#087fc9;font-weight:700}
@@ -42,5 +43,6 @@
 .ec-mode-compact .ec-cards-notes summary,.ec-mode-compact .ec-cards-options summary{font-size:15px;cursor:pointer;min-height:24px}
 .ec-mode-compact .ec-cards-options>div{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .ec-mode-compact .ec-cards-notes .ec-note{width:100%;text-align:left;overflow-wrap:anywhere;font-size:15px}
+@media(min-width:800px){.ec-mode-compact .ec-cards-overview{grid-template-columns:minmax(180px,.8fr) minmax(0,1.5fr);align-items:center;gap:24px}.ec-mode-compact .ec-cards-session{max-width:none;min-width:0}}
 @media(max-width:600px){.ec-mode-compact .ec-cards-head{padding:14px 15px 0}.ec-mode-compact .ec-cards-body{padding:16px 15px}.ec-mode-compact .ec-cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-mode-compact .ec-cards-title h2{font-size:24px}#classeSelecteurOverlay .searchSheet{padding:17px}#classeSelecteurOverlay .classePuce strong{font-size:21px}}
 @media(max-width:350px){#classeSelecteurOverlay .searchSheet{padding:12px}#classeSelecteurOverlay .classeBarre{gap:9px}#classeSelecteurOverlay .classePuce strong{font-size:19px}.ec-mode-compact .ec-cards-tile b{font-size:17px}.ec-mode-compact .ec-cards-grid{gap:9px}}

@@ -12,13 +12,13 @@
     const horaire=choisi?[libelleJour(JOURS_SEMAINE[choisi.jour]),choisi.creneau.start_time?String(choisi.creneau.start_time).slice(0,5):''].filter(Boolean).join(' · '):'Renseignez la programmation de cette période';
     const cartes=[['eleves','Élèves',ecPluriel(dashboardStudents.length,'élève')],['evaluations','Évaluations',ecPluriel(nbEval,'évaluation')],['suivi','Suivi de classe',`${alertes} à traiter`],['dispenses','Dispenses',`${dispenses} en cours`],['documents','Documents',`${documents} à rendre`],['groupes','Groupes',ecPluriel(groupes,'composition')]];
     panel.innerHTML=`<section class="ec-ecran ec-classe-compacte">
-      <header class="ec-cards-head"><button type="button" class="ec-cards-back" data-ec-retour>← Mes classes</button><div class="ec-cards-title"><h2>${ecTexte(label)}</h2><div><span>${ecPluriel(dashboardStudents.length,'élève')}</span><span class="ec-cards-period">P${dashboardPeriod}</span></div></div></header>
-      <div class="ec-corps ec-cards-body">
+      <header class="ec-cards-head"><button type="button" class="ec-cards-back" data-ec-retour>← Mes classes</button><div class="ec-cards-overview"><div class="ec-cards-title"><h2>${ecTexte(label)}</h2><div><span>${ecPluriel(dashboardStudents.length,'élève')}</span><span class="ec-cards-period">P${dashboardPeriod}</span></div></div>
         <section class="ec-cards-session"><strong>${ecTexte(activity)}</strong><small>${ecTexte(horaire)}${seance?` · Séance ${seance.numero} / ${seance.total}`:''}</small>
           ${cours.length>1?`<label class="ec-cards-course">Cours<select id="ecCardsCourse">${cours.map(c=>`<option value="${ecTexte(c.creneau.id)}" ${c.creneau.id===choisi?.creneau.id?'selected':''}>${ecTexte(libelleJour(JOURS_SEMAINE[c.jour]))} · ${ecTexte(c.creneau.start_time||'')} · ${ecTexte(c.activite.apsa_name)}</option>`).join('')}</select></label>`:''}
           <button type="button" id="ecPreparerSeance" class="ec-cards-start">${preparation?'Séance en cours':'Commencer la séance'}</button>
           ${preparation?`<small>${statuts.filter(s=>s==='present').length} présents · ${statuts.filter(s=>s!=='present').length} écartés des outils</small><button type="button" class="secondary" id="ecTerminerSeance">Terminer la séance</button>`:''}
-        </section>
+        </section></div></header>
+      <div class="ec-corps ec-cards-body">
         <nav class="ec-cards-grid" aria-label="Rubriques de la classe">${cartes.map(([vue,titre,detail])=>`<button type="button" class="ec-cards-tile" data-vue="${vue}">${icon(vue)}<b>${titre}</b><small>${ecTexte(detail)}</small></button>`).join('')}</nav>
         <div class="ec-cards-links"><button type="button" class="secondary" data-vue="cours">Cours du cycle</button><button type="button" class="secondary" data-vue="recap">Bilan de classe</button></div>
         <details class="ec-cards-notes"><summary>Bloc-notes · ${notesClasse.length}</summary><button type="button" class="secondary" id="ajoutNote">＋ Ajouter une note</button>${notesClasse.length?notesClasse.map(n=>`<button type="button" class="ec-note" data-ec-note="${ecTexte(n.id)}"><span>${ecTexte(n.content)}</span><small>${ecDateCourte(n.created_at)}</small></button>`).join(''):'<p>Aucune note pour cette classe.</p>'}</details>
