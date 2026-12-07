@@ -9,10 +9,11 @@
     if (additional.some(v => !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(v))) throw Error('Une adresse supplémentaire est invalide. Séparez les adresses par une virgule ou un point-virgule.');
     return [...new Set([...defaults,...(bus ? [busAddress] : []),...additional])];
   }
-  function model(snapshot) {
+  function model(snapshot, content='both') {
     const {date,label,details = {},participants = []} = snapshot, admin = details.administration || {};
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !label?.trim()) throw Error('Renseignez la date et l’intitulé de la sortie avant de créer le formulaire.');
-    if (snapshot.missingParticipants) throw Error('Certains participants enregistrés ne sont plus disponibles. Vérifiez la liste des élèves avant de générer le formulaire.');
+    if (!['form','participants','both'].includes(content)) throw Error('Choisissez le contenu du document.');
+    if (content!=='form'&&snapshot.missingParticipants) throw Error('Certains participants enregistrés ne sont plus disponibles. Vérifiez la liste des élèves avant de générer le formulaire.');
     const d = new Date(date+'T12:00:00');
     if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0,10) !== date) throw Error('La date de sortie est invalide.');
     const dateLabel = d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -24,11 +25,11 @@
       return:dateLabel+(details.travelRequired ? details.returnTime ? ' à '+details.returnTime : ' — heure à compléter' : details.endTime ? ' à '+details.endTime+' (fin)' : ' — heure à compléter'),
       responsible:admin.responsible || details.accompanyingTeacher || 'À compléter', phone:admin.phone || 'À compléter',
       context:[label,details.activity].filter(Boolean).join(' — '), objectives:admin.objectives || 'À compléter',
-      classes:classes.length ? `${classes.join(', ')}\n${participants.length} élève(s) — liste nominative jointe en annexe.` : 'Liste des participants à compléter',
+      classes:content==='form'?'La liste des participants sera transmise ultérieurement.':classes.length ? `${classes.join(', ')}\n${participants.length} élève(s) — liste nominative jointe en annexe.` : 'Liste des participants à compléter',
       teachers:details.accompanyingTeacher || 'À compléter',
       expenses:[transport,admin.expenses].filter(Boolean).join('\n') || 'À compléter'
     };
-    return {date,label,dateLabel,values,participants:participants.map(p=>({last_name:p.last_name||'',first_name:p.first_name||'',division:p.division||p.school_class_label||p.class_label||'Non renseignée'})),busRequired:!!admin.busRequired};
+    return {date,label,dateLabel,values,content,participants:content==='form'?[]:participants.map(p=>({last_name:p.last_name||'',first_name:p.first_name||'',division:p.division||p.school_class_label||p.class_label||'Non renseignée'})),busRequired:!!admin.busRequired};
   }
   function element(doc, name, text) { const e = doc.createElementNS(NS,'w:'+name); if(text !== undefined)e.textContent=text; return e; }
   function paragraph(doc,text,{bold=false,pageBreak=false}={}) {
@@ -51,9 +52,10 @@
       let after=t;for(const line of lines.slice(1)){const br=element(xml,'br'),next=element(xml,'t',line);next.setAttribute('xml:space','preserve');after.after(br,next);after=next;}
     }
     const body=xml.getElementsByTagNameNS(NS,'body')[0],section=[...body.children].find(e=>e.localName==='sectPr');
+    if(m.content==='participants')for(const node of [...body.children])if(node!==section)node.remove();
     const add=node=>body.insertBefore(node,section||null);
     if(m.participants.length){
-      add(paragraph(xml,'Élèves participants — '+m.label,{bold:true,pageBreak:true}));add(paragraph(xml,m.dateLabel));
+      add(paragraph(xml,'Élèves participants — '+m.label,{bold:true,pageBreak:m.content!=='participants'}));add(paragraph(xml,m.dateLabel));
       const table=element(xml,'tbl'),props=element(xml,'tblPr'),borders=element(xml,'tblBorders');
       for(const side of ['top','left','bottom','right','insideH','insideV']){const b=element(xml,side);b.setAttributeNS(NS,'w:val','single');b.setAttributeNS(NS,'w:sz','4');b.setAttributeNS(NS,'w:color','D9D9D9');borders.append(b);}props.append(borders);const layout=element(xml,'tblLayout');layout.setAttributeNS(NS,'w:type','fixed');const tw=element(xml,'tblW');tw.setAttributeNS(NS,'w:w','10700');tw.setAttributeNS(NS,'w:type','dxa');props.append(layout,tw);table.append(props);const widths=[4000,4000,2700],grid=element(xml,'tblGrid');for(const width of widths){const col=element(xml,'gridCol');col.setAttributeNS(NS,'w:w',String(width));grid.append(col);}table.append(grid);
       [['Nom','Prénom','Classe'],...m.participants.map(p=>[p.last_name,p.first_name,p.division])].forEach((cells,i)=>{const row=element(xml,'tr');if(i===0){const pr=element(xml,'trPr');pr.append(element(xml,'tblHeader'));row.append(pr);}cells.forEach((text,j)=>{const cell=element(xml,'tc'),cp=element(xml,'tcPr'),cw=element(xml,'tcW');cw.setAttributeNS(NS,'w:w',String(widths[j]));cw.setAttributeNS(NS,'w:type','dxa');cp.append(cw);cell.append(cp,paragraph(xml,text,{bold:i===0}));row.append(cell);});table.append(row);});add(table);add(paragraph(xml,''));
@@ -73,11 +75,11 @@
   }
   async function pdf(m) {
     if(!globalThis.PDFLib)throw Error('Le module PDF n’est pas chargé. Actualisez la page.');
-    const {PDFDocument,StandardFonts,rgb}=PDFLib,doc=await PDFDocument.load(await template('formulaire-sortie.pdf'));
-    const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),page=doc.getPage(0),overflow=[];
+    const {PDFDocument,StandardFonts,rgb}=PDFLib,doc=m.content==='participants'?await PDFDocument.create():await PDFDocument.load(await template('formulaire-sortie.pdf'));
+    const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),page=m.content==='participants'?null:doc.getPage(0),overflow=[];
     const boxes=[[99.02,129.14],[149.18,179.18],[199.22,229.34],[248.42,278.57],[298.61,328.61],[348.65,371.5],[418.85,454.27],[474.31,526.87],[546.91,576.91],[596.95,632.38]];
     try {
-      fields.forEach((field,i)=>{const [top,bottom]=boxes[i],x=i===5?252:218,width=560-x,lines=wrap(m.values[field],font,10,width),capacity=Math.max(1,Math.floor((bottom-top-4)/12));
+      if(page)fields.forEach((field,i)=>{const [top,bottom]=boxes[i],x=i===5?252:218,width=560-x,lines=wrap(m.values[field],font,10,width),capacity=Math.max(1,Math.floor((bottom-top-4)/12));
         if(lines.length>capacity){overflow.push([field,m.values[field]]);lines.splice(Math.max(0,capacity-1),lines.length,'Suite en annexe');}
         lines.forEach((text,n)=>page.drawText(text,{x,y:841.92-top-13-n*12,size:10,font,color:rgb(0,0,0)}));
       });
@@ -92,6 +94,6 @@
     } catch(error){if(/encode|WinAnsi/i.test(error.message))throw Error('Un caractère de cette fiche n’est pas pris en charge dans le PDF. Le téléchargement Word conserve le texte complet.');throw error;}
     return new Blob([await doc.save()],{type:'application/pdf'});
   }
-  function filename(m,format){return 'sortie-administration-'+m.date+'.'+format;}
+  function filename(m,format){return (m.content==='form'?'formulaire-administration-':m.content==='participants'?'participants-administration-':'sortie-administration-')+m.date+'.'+format;}
   globalThis.AsAdministrationDocuments={model,recipients,docx,pdf,filename,defaults:Object.freeze(defaults),busAddress};
 })();

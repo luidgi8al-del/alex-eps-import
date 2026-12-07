@@ -1,0 +1,27 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');let rows=[],failRead=false,failWrite=false;
+const ctx={session:{user_id:'prof-a'},Date,crypto:globalThis.crypto,lireDetailsDateAs:s=>JSON.parse(s),lireTable:async()=>{if(failRead)throw Error('unavailable');return rows;},enregistrerLigne:async(_,r)=>{if(failWrite)throw Error('refused');rows=rows.filter(v=>v.id!==r.id).concat(r);}};
+for(const file of ['as-administration-documents.js','as-administration-tracking.js'])vm.runInNewContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+const t=ctx.AsAdministrationTracking,event={id:'sortie-1',user_id:'prof-a',label:'Compétition',start_date_epoch_millis:+new Date('2027-01-20T12:00:00'),comment:JSON.stringify({exactLocation:'Gymnase',participantStudentIds:[],administration:{phone:'0600'}})};
+(async()=>{
+ assert.equal(t.status(t.snapshot(event)).known,false);assert.equal(await t.load(),true);
+ assert.equal(t.reminders([event],new Date('2027-01-04T12:00:00')).length,0);
+ assert.equal(t.reminders([event],new Date('2027-01-05T12:00:00')).length,1);
+ assert.equal(t.reminders([event],new Date('2027-01-09T12:00:00')).length,1);
+ assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,2);
+ const first=t.snapshot(event);await t.save(t.receipt(first,'form',{source:'gmail'}),'receipt-1');
+ assert(t.status(first).form);assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,1);
+ const selected={...event,comment:JSON.stringify({...JSON.parse(event.comment),participantStudentIds:['p1','p2']})};
+ assert(t.status(t.snapshot(selected)).form,'adding pupils must preserve prior form receipt');
+ await t.save(t.receipt(t.snapshot(selected),'participants',{source:'manual'}),'receipt-2');
+ assert.equal(t.reminders([selected],new Date('2027-01-10T12:00:00')).length,0);
+ const changed={...selected,comment:JSON.stringify({...JSON.parse(selected.comment),participantStudentIds:['p1']})};
+ assert(t.status(t.snapshot(changed)).form);assert.equal(t.status(t.snapshot(changed)).participants,null);
+ const moved={...selected,start_date_epoch_millis:+new Date('2027-01-21T12:00:00')};assert.equal(t.status(t.snapshot(moved)).form,null);assert.equal(t.status(t.snapshot(moved)).history.length,2);
+ assert.equal(t.reminders([event],new Date('2027-01-21T12:00:00')).length,0);
+ assert.equal(t.reminders([{...event,user_id:'someone-else'}],new Date('2027-01-10T12:00:00')).length,0);
+ failWrite=true;await assert.rejects(()=>t.save(t.receipt(first,'participants',{source:'gmail'}),'failed'),/refused/);assert.equal(t.status(first).participants,null);failWrite=false;
+ ctx.session.user_id='prof-b';await t.load(true);assert.equal(t.status(first).form,null);await assert.rejects(()=>t.save(t.receipt(first,'form',{source:'manual'}),'guard','prof-a'),/compte a changé/);
+ ctx.session.user_id='prof-a';failRead=true;assert.equal(await t.load(true),false);assert.equal(t.status(first).known,false);assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,0);
+ console.log('PASS independent receipts, J-15/J-10 boundaries, roster/date changes, past dates, ownership, failed reads/writes and account switch');
+})().catch(e=>{console.error(e);process.exitCode=1});

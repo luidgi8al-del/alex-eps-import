@@ -1,0 +1,40 @@
+/* Journal privé des envois : même stockage synchronisé que les autres métadonnées EPS. */
+(function(){
+  const TYPE='as-admin-delivery',stores=new Map();
+  const account=()=>typeof session!=='undefined'?session?.user_id:null;
+  const entry=()=>{const id=account();if(!stores.has(id))stores.set(id,{loaded:false,rows:[],pending:null,error:''});return stores.get(id);};
+  const day=value=>{const d=new Date(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value+'T12:00:00':Number(value)||value);return Number.isNaN(+d)?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+  const hash=value=>{let h=14695981039346656037n;for(const c of JSON.stringify(value)){h^=BigInt(c.charCodeAt(0));h=BigInt.asUintN(64,h*1099511628211n);}return h.toString(16);};
+  function snapshot(event,students=[]){const details=typeof lireDetailsDateAs==='function'?lireDetailsDateAs(event.comment):{};const ids=(details.participantStudentIds||[]).map(String);return{eventId:event.id,date:day(event.start_date_epoch_millis),label:event.label||'Sortie AS',details,participants:students.filter(s=>ids.includes(String(s.id))),missingParticipants:ids.some(id=>!students.some(s=>String(s.id)===id))};}
+  function signatures(s){const d=s.details||{};return{form:hash(AsAdministrationDocuments.model(s,'form').values),participants:hash([s.date,[...(d.participantStudentIds||s.participants?.map(p=>p.id)||[])].map(String).sort()])};}
+  async function load(refresh=false){const owner=account(),store=entry();if(!owner)return false;if(store.pending)return store.pending;if(store.loaded&&!refresh)return true;
+    store.pending=(async()=>{try{const rows=await lireTable('eps_saved_tool_works',`eps_saved_tool_works?type=eq.${TYPE}&user_id=eq.${encodeURIComponent(owner)}&deleted=eq.false&select=*`,{ou:r=>r.user_id===owner&&r.type===TYPE&&!r.deleted});if(account()!==owner)return false;
+      store.rows=[];for(const row of rows.filter(r=>r.user_id===owner&&r.type===TYPE&&!r.deleted)){try{const p=typeof row.payload==='string'?JSON.parse(row.payload):row.payload;if(p?.version===1&&p.eventId&&['form','participants','both'].includes(p.kind)&&['gmail','manual'].includes(p.source))store.rows.push({...p,deliveryId:row.id});}catch{}}
+      store.loaded=true;store.error='';return true;
+    }catch{store.loaded=false;store.error='Le suivi des envois ne peut pas être chargé pour le moment.';return false;}finally{store.pending=null;}})();return store.pending;
+  }
+  function status(s){const store=entry();if(!store.loaded)return{known:false,error:store.error,form:null,participants:null};const sig=signatures(s),rows=store.rows.filter(r=>r.eventId===s.eventId&&r.eventDate===s.date).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)));
+    return{known:true,form:rows.find(r=>['form','both'].includes(r.kind)&&r.formSignature===sig.form)||null,participants:rows.find(r=>['participants','both'].includes(r.kind)&&r.participantSignature===sig.participants)||null,history:store.rows.filter(r=>r.eventId===s.eventId).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
+  }
+  function receipt(s,kind,extra={}){if(!s.eventId)throw Error('Enregistrez la date AS avant de conserver son suivi.');const sig=signatures(s);return{version:1,eventId:String(s.eventId),eventDate:s.date,kind,formSignature:sig.form,participantSignature:sig.participants,sentAt:new Date().toISOString(),...extra};}
+  async function save(payload,id='as-admin-delivery-'+crypto.randomUUID(),expectedOwner=account()){
+    const owner=account();if(!owner||owner!==expectedOwner)throw Error('Le compte a changé. Revenez au compte de cet envoi pour conserver son suivi.');const now=new Date().toISOString();
+    await enregistrerLigne('eps_saved_tool_works',{id,user_id:owner,type:TYPE,title:'Suivi administratif AS',class_id:null,period_number:1,payload:JSON.stringify(payload),created_at:now,updated_at:now,deleted:false});
+    if(account()!==owner)throw Error('Le compte a changé pendant la sauvegarde du suivi.');const store=entry();store.rows=store.rows.filter(r=>r.deliveryId!==id);store.rows.push({...payload,deliveryId:id});store.loaded=true;if(globalThis.document)document.dispatchEvent(new CustomEvent('eps:as-admin-delivery'));return id;
+  }
+  function relevant(event){const d=typeof lireDetailsDateAs==='function'?lireDetailsDateAs(event.comment):{};return event.user_id===account()||(d.accompanyingTeacherIds||[]).map(String).includes(String(account()));}
+  function describe(s){
+    const state=status(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    if(!state.known)return '<p class="as-admin-status">'+esc(state.error||'Chargement du suivi de vos envois…')+'</p>';
+    const line=(kind,label)=>{const row=state[kind];return `<p class="as-admin-status ${row?'sent':'waiting'}">${row?'✓':'○'} ${label} : ${row?`${row.source==='manual'?'déclaré envoyé':'envoyé'} le ${esc(new Date(row.sentAt).toLocaleDateString('fr-FR'))}`:'à envoyer'}</p>`;};
+    const history=state.history?.length&&!state.form&&!state.participants?'<p class="muted">Un envoi antérieur est conservé ; les informations de la sortie ont changé depuis.</p>':'';
+    return '<div class="as-admin-statuses"><b>Vos envois à l’administration</b>'+line('form','Formulaire')+line('participants','Liste des participants')+history+'</div>';
+  }
+  function reminders(events,today=new Date()){
+    const current=day(today),ordinal=s=>Date.parse(s+'T00:00:00Z')/86400000,result=[];
+    for(const event of events.filter(e=>!e.deleted&&relevant(e))){const s=snapshot(event),days=ordinal(s.date)-ordinal(current);if(!Number.isFinite(days)||days<0)continue;const state=status(s);if(!state.known)continue;
+      for(const [kind,limit,sent] of [['form',15,state.form],['participants',10,state.participants]])if(days<=limit&&!sent)result.push({event,kind,days,deadline:day(new Date(Date.parse(s.date+'T12:00:00')-limit*86400000)),label:kind==='form'?'Formulaire administratif à envoyer':(s.details.participantStudentIds||[]).length?'Liste des participants à envoyer':'Liste des participants à préparer et envoyer'});
+    }return result.sort((a,b)=>a.days-b.days||(a.kind==='form'?-1:1));
+  }
+  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,relevant,day,TYPE,describe};
+})();

@@ -74,6 +74,7 @@
     const tab = b.dataset.mobileTab;
     if (tab === 'plus') { more(); return; }
     closeMore(false); showTab(tab); update();
+    if(tab==='unss'&&b.dataset.asReminder==='true')Promise.resolve(initUnssTab()).then(()=>showUnssTab('dates')).catch(()=>{});
   });
   document.getElementById('mobileMoreClose').onclick = () => closeMore();
   overlay.addEventListener('click', e => { if (e.target === overlay) closeMore(); });

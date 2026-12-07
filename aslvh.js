@@ -4374,6 +4374,7 @@ async function loadUnssDates() {
     { ou: e => !e.deleted,
       trier: (a, b) => Number(a.start_date_epoch_millis || 0) - Number(b.start_date_epoch_millis || 0) });
   unssDateEvents = unssCalendarEvents.filter(estVraieDateAs);
+  if(globalThis.AsAdministrationTracking)await AsAdministrationTracking.load(true);
 }
 
 /** Signale tout ce qui occupe déjà la journée, y compris les repères calculés du calendrier. */
@@ -4408,6 +4409,11 @@ function renderUnssDatesTab() {
   }).join("");
   wrap.innerHTML = `<div class="as-dates-page"><nav class="as-call-breadcrumb" aria-label="Fil d’Ariane"><span>ASLVH</span><i>›</i><b>Dates AS</b></nav><header class="as-dates-compact"><div><h1>Dates AS</h1><p>Rencontres, déplacements et besoins partagés avec l’application.</p></div><button id="asDateAdd">＋ Ajouter une date AS</button></header><section class="as-dates-summary ui-indicator-grid"><article class="ui-indicator"><i>📅</i><span><b>${aVenir.length}</b><small>À venir</small></span></article><article class="ui-indicator"><i>✓</i><span><b>${unssDateEvents.filter(e => dateAsComplete(lireDetailsDateAs(e.comment))).length}</b><small>Fiches complétées</small></span></article><article class="ui-indicator"><i>↻</i><span><b>${unssDateEvents.length}</b><small>Dates partagées</small></span></article></section><section class="as-dates-section"><div class="as-dates-heading"><div><span>PROCHAINES DATES</span><h2>Événements à préparer</h2></div></div>${aVenir.length ? `<div class="as-date-list">${cartes(aVenir)}</div>` : `<div class="as-call-empty">Aucune date AS à venir.</div>`}</section>${passees.length ? `<details class="as-dates-past ui-accordion"><summary>Dates passées (${passees.length})</summary><div class="as-date-list ui-accordion-body">${cartes(passees.reverse())}</div></details>` : ""}</div>`;
   document.getElementById("asDateAdd").onclick = () => openUnssDatePanel(null);
+  if(globalThis.AsAdministrationTracking){
+    const reminders=AsAdministrationTracking.reminders(unssDateEvents);
+    if(reminders.length){const section=document.createElement('section');section.className='as-admin-reminders';section.innerHTML='<b>À transmettre à l’administration</b><small>Rappels : formulaire à J−15 · participants à J−10. Suivi de vos envois.</small>'+reminders.map(r=>`<button type="button" data-as-date="${unssText(r.event.id)}">${unssText(r.event.label)} · ${r.days===0?"aujourd’hui":"dans "+r.days+" jours"}<br><b>${unssText(r.label)}</b></button>`).join('');wrap.querySelector('.as-dates-summary').after(section);}
+    wrap.querySelectorAll('.as-date-card').forEach(card=>{const event=unssDateEvents.find(e=>e.id===card.dataset.asDate);if(event&&AsAdministrationTracking.relevant(event)){const status=document.createElement('div');status.innerHTML=AsAdministrationTracking.describe(AsAdministrationTracking.snapshot(event,unssStudents));card.children[1].append(status);}});
+  }
   wrap.querySelectorAll("[data-as-date]").forEach(btn => btn.onclick = () => {
     const event = unssDateEvents.find(e => e.id === btn.dataset.asDate);
     if (event) openUnssDatePanel(event);
@@ -4497,10 +4503,11 @@ async function openUnssDatePanel(event) {
     const value = id => panel.querySelector('#'+id).value.trim();
     const selected = [...panel.querySelectorAll('[data-date-teacher]:checked')];
     return {
-      date:value('asDateValue'), label:value('asDateLabel'),
+      eventId:event?.id, date:value('asDateValue'), label:value('asDateLabel'),
+      saveBeforeSend:async()=>{const line=await saveDateAs({close:false,forAdministration:true});if(!line)throw Error(panel.querySelector('#asDateError').textContent||'Enregistrement de la date annulé.');return line.id;},
       participants:elevesAs.filter(e => participantsSelectionnes.has(String(e.id))),
       missingParticipants:[...participantsSelectionnes].some(id => !elevesAs.some(e => String(e.id) === id)),
-      details:{activity:value('asDateActivity'), accompanyingTeacher:selected.map(e => e.dataset.name).join('\n'),
+      details:{activity:value('asDateActivity'), participantStudentIds:[...participantsSelectionnes], accompanyingTeacher:selected.map(e => e.dataset.name).join('\n'),
         exactLocation:value('asDateLocation'), travelRequired:travel.checked,
         departureLocation:value('asDateDepartureLocation'), departureTime:value('asDateDeparture'), returnTime:value('asDateReturn'),
         transportMethod:value('asDateTransport'), meetingTime:value('asDateMeeting'), endTime:value('asDateEnd'),
@@ -4509,7 +4516,7 @@ async function openUnssDatePanel(event) {
   }});
   document.getElementById("asDateClose").onclick = fermerFenetreUnss;
   document.getElementById("asDateCancel").onclick = fermerFenetreUnss;
-  document.getElementById("asDateSave").onclick = async () => {
+  const saveDateAs = async ({close=true,forAdministration=false}={}) => {
     const error = document.getElementById("asDateError");
     const date = document.getElementById("asDateValue").value;
     const label = document.getElementById("asDateLabel").value.trim();
@@ -4518,7 +4525,7 @@ async function openUnssDatePanel(event) {
     const accompagnateurs = [...panel.querySelectorAll("[data-date-teacher]:checked")];
     const elementsManquants = [];
     if (!accompagnateurs.length) elementsManquants.push("aucun professeur accompagnateur");
-    if (!participantsSelectionnes.size) elementsManquants.push("aucun élève participant");
+    if (!participantsSelectionnes.size&&!forAdministration) elementsManquants.push("aucun élève participant");
     if (elementsManquants.length && !confirm(`Cette fiche comporte ${elementsManquants.join(" et ")}.\n\nL’enregistrer quand même ?`)) {
       error.textContent = "Complétez les accompagnateurs ou les participants avant d’enregistrer.";
       return;
@@ -4539,14 +4546,15 @@ async function openUnssDatePanel(event) {
     };
     const millis = new Date(date + "T12:00:00").getTime();
     const conflits = conflitsDateAs(millis, event?.id);
-    if (conflits.length && !confirm(`Conflit de calendrier le ${new Date(millis).toLocaleDateString("fr-FR")} :\n\n• ${conflits.join("\n• ")}\n\nEnregistrer quand même cette date AS ?`)) {
+    if (conflits.length && (!forAdministration || !event || date!==new Date(Number(event.start_date_epoch_millis)).toISOString().slice(0,10)) && !confirm(`Conflit de calendrier le ${new Date(millis).toLocaleDateString("fr-FR")} :\n\n• ${conflits.join("\n• ")}\n\nEnregistrer quand même cette date AS ?`)) {
       error.textContent = "Enregistrement annulé : choisissez une autre date ou confirmez le conflit.";
       return;
     }
     const ligne = Object.assign({}, event || {}, { id:event?.id || crypto.randomUUID(), user_id:event?.user_id || session.user_id, label, kind:"SORTIE", start_date_epoch_millis:millis, end_date_epoch_millis:millis, comment:ecrireDetailsDateAs(nouveauxDetails), deleted:false, updated_at:new Date().toISOString() });
-    try { await enregistrerLigne("institution_calendar_events", ligne); await loadUnssDates(); if (typeof loadInstitutionCalendar === "function") await loadInstitutionCalendar(); fermerFenetreUnss(); renderUnssDatesTab(); }
+    try { await enregistrerLigne("institution_calendar_events", ligne); event=ligne; await loadUnssDates(); if(close){if (typeof loadInstitutionCalendar === "function") await loadInstitutionCalendar(); fermerFenetreUnss(); renderUnssDatesTab();}return ligne; }
     catch (e) { error.textContent = e.message || "Enregistrement impossible."; }
   };
+  document.getElementById("asDateSave").onclick=()=>saveDateAs();
   document.getElementById("asDateDelete")?.addEventListener("click", async () => {
     if (!confirm(`Supprimer la date AS « ${event.label} » ?`)) return;
     await supprimerLigne("institution_calendar_events", event.id); await loadUnssDates(); if (typeof loadInstitutionCalendar === "function") await loadInstitutionCalendar(); fermerFenetreUnss(); renderUnssDatesTab();

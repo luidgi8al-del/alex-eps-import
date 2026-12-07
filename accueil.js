@@ -312,6 +312,13 @@ async function loadHomeModuleSummaries() {
     const next = datesAs.find(event => Number(event.end_date_epoch_millis || event.start_date_epoch_millis || 0) >= todayStart.getTime());
     homeSummaryText("homeAsSummary", next?.label || "Aucun événement prévu");
     homeSummaryText("homeAsMeta", next ? formatHomeEventDate(next.start_date_epoch_millis) : "Ajouter une date AS");
+    if(globalThis.AsAdministrationTracking){
+      await AsAdministrationTracking.load(true);
+      const reminders=AsAdministrationTracking.reminders(datesAs),first=reminders[0];
+      if(first){homeSummaryText('homeAsSummary',first.label);homeSummaryText('homeAsMeta',first.event.label+' · '+(first.days===0?'aujourd’hui':'dans '+first.days+' j'));}
+      const mobile=document.querySelector('#mobileHome .mobile-home-link[data-mobile-tab="unss"] small');
+      if(mobile){mobile.textContent=first?(first.kind==='form'?'Formulaire à envoyer':'Participants à envoyer')+' · J−'+first.days:'Inscriptions et activités';mobile.closest('button').dataset.asReminder=first?'true':'false';}
+    }
   } catch {
     homeSummaryText("homeAsSummary", "Événements indisponibles");
     homeSummaryText("homeAsMeta", "Ouvrir les dates AS");

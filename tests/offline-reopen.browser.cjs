@@ -39,12 +39,16 @@ const server=http.createServer((req,res)=>{let p=path.join(root,decodeURICompone
   const source={id:'past-evaluation',user_id:session.user_id,cycle_id:'offline-cycle',type:'PONCTUELLE',label:'Séance passée',date_epoch_millis:Date.now()};
   await EpsAssessmentStatus.changeDate('evaluation',source,'2026-09-01');
   await EpsAssessmentStatus.set('offline-class',1,'evaluation',source,true);
+  const administration={eventId:'offline-administration',date:'2027-01-20',label:'Sortie hors connexion',details:{participantStudentIds:[]}};
+  await AsAdministrationTracking.load(true);
+  await AsAdministrationTracking.save(AsAdministrationTracking.receipt(administration,'form',{source:'manual'}),'offline-admin-receipt');
   const records=await import('./pwa/storage/records.js'),pending=await import('./pwa/sync/outbox.js');
   return{date:EpsAssessmentStatus.day((await records.readLocalRecord('evaluations',source.id)).data.date_epoch_millis),finished:EpsAssessmentStatus.completed('offline-class','evaluation',source.id,false),queued:await pending.countPendingOperations()};
  });
  assert.equal(savedOffline.date,'2026-09-01');assert.equal(savedOffline.finished,true);assert(savedOffline.queued>=2);
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('body.mobile-simple #mobileHome:not([hidden])');
  assert.equal(await page.evaluate(async()=>{await demarrerModeHorsConnexion();await EpsAssessmentStatus.load('offline-class');return EpsAssessmentStatus.completed('offline-class','evaluation','past-evaluation',false)}),true);
+ assert.equal(await page.evaluate(async()=>{await AsAdministrationTracking.load(true);return !!AsAdministrationTracking.status({eventId:'offline-administration',date:'2027-01-20',label:'Sortie hors connexion',details:{participantStudentIds:[]}}).form;}),true);
  assert.equal(await page.evaluate(()=>RunningBilan.calculate([{id:'offline',date:1,status:'complete',score:6,perf:3,reg:3,average:200,gap:5,signature:'0:run'}]).score),10);
  await context.setOffline(false);assert.equal(await page.evaluate(async()=> (await fetch('/manifest.webmanifest')).ok),true);
  console.log('PASS actual desktop PWA service worker: all assets prepared, close/reopen and reload with network disabled, local score survives, network returns');

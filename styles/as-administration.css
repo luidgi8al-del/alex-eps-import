@@ -17,4 +17,10 @@
 #asAdministrationOverlay dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .as-admin-fields [data-admin-create]{width:100%;margin:12px 0 0;min-height:46px}
 .as-admin-fields .as-travel-toggle input{width:22px;flex:0 0 22px;height:22px}
+.as-admin-statuses{display:grid;gap:8px;padding:14px;border:1px solid #dce7ef;border-radius:12px;background:#f6faff;font-size:15px;overflow-wrap:anywhere}
+.as-admin-statuses p{margin:0}
+.as-admin-status.sent{color:#13704e}.as-admin-status.waiting{color:#8c5815}
+.as-admin-manual{border-top:1px solid #dce7ef;padding-top:14px}.as-admin-manual label{margin-top:12px}.as-admin-manual button{margin-top:12px!important}
+.as-admin-reminders{display:grid;gap:8px;padding:16px;background:#fff6e7;border:1px solid #f0d8ad;border-radius:16px;margin:16px 0}
+.as-admin-reminders button{text-align:left;white-space:normal;font-size:15px;background:white;color:#825214;border:1px solid #f0d8ad;padding:12px;margin:0;min-height:44px}
 @media(max-width:500px){#asAdministrationOverlay dl{grid-template-columns:1fr;gap:5px}#asAdministrationOverlay dd{margin-bottom:10px}#asAdministrationOverlay .as-admin-downloads{flex-direction:column}}
