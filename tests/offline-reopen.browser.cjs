@@ -26,6 +26,8 @@ const server=http.createServer((req,res)=>{let p=path.join(root,decodeURICompone
  assert.equal(await page.evaluate(()=>navigator.onLine),false);
  assert.equal(await page.evaluate(()=>typeof openRunningBilan),'function');
  assert.equal(await page.evaluate(()=>typeof EpsAssessmentStatus.changeDate),'function');
+  assert.equal(await page.evaluate(()=>typeof EpsLvhCalendar.merge),'function');
+  assert.equal(await page.evaluate(()=>EpsLvhCalendar.events.some(e=>e.id==='lvh-2026-2027-may21-code')),true);
  const savedOffline=await page.evaluate(async()=>{
   await demarrerModeHorsConnexion();
   const source={id:'past-evaluation',user_id:session.user_id,cycle_id:'offline-cycle',type:'PONCTUELLE',label:'Séance passée',date_epoch_millis:Date.now()};

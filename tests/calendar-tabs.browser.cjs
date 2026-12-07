@@ -44,7 +44,7 @@ const server = http.createServer((req, res) => {
     });
 
     assert.equal(await page.locator('[data-calendar-main]').count(), 2);
-    assert.equal(await page.locator('[data-calendar-important]').count(), 3);
+    assert.equal(await page.locator('[data-calendar-important]').count(), 4);
     assert.match(await page.locator('.calendar-tab-panel').innerText(), /Rappel des dates importantes/);
 
     await page.locator('[data-calendar-important="AS"]').click();

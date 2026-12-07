@@ -419,8 +419,10 @@ function groupesDatesImportantes() {
   return {
     EPS: { label: "EPS", dates: eps, vide: "Aucune date EPS enregistrée." },
     AS: { label: "AS", dates: saisisPar("SORTIE", e =>
-      !String(e.comment || "").startsWith("Calendrier établissement LVH")), vide: "Aucune date AS enregistrée." },
-    EXAMEN: { label: "Examen", dates: saisisPar("EXAMEN"), vide: "Aucune date d’examen enregistrée." }
+      e.referenceCategory === "AS" || !String(e.comment || "").startsWith("Calendrier établissement LVH")), vide: "Aucune date AS enregistrée." },
+    EXAMEN: { label: "Examen", dates: saisisPar("EXAMEN"), vide: "Aucune date d’examen enregistrée." },
+    ETABLISSEMENT: { label: "Établissement", dates: calendarEvents.filter(e => e.kind !== "BAC_EPS" && !(e.kind === "SORTIE" && (e.referenceCategory === "AS" || !String(e.comment || "").startsWith("Calendrier établissement LVH"))))
+      .sort((a,b) => a.start_date_epoch_millis-b.start_date_epoch_millis).map(e => ({ titre:e.label || "Sans titre", quand:calendarRange(e), event:e })), vide:"Aucune autre date d’établissement." }
   };
 }
 
@@ -445,6 +447,7 @@ async function loadInstitutionCalendar() {
     calendarEvents = await lireTable("institution_calendar_events",
       "institution_calendar_events?deleted=eq.false&select=*&order=start_date_epoch_millis.asc",
       { trier: (a, b) => Number(a.start_date_epoch_millis || 0) - Number(b.start_date_epoch_millis || 0) });
+    if (globalThis.EpsLvhCalendar) calendarEvents = EpsLvhCalendar.merge(calendarEvents);
     // Les epreuves du BAC se deduisent des periodes Terminale : il faut les avoir lues.
     await loadPeriodDates();
     renderInstitutionCalendar();
@@ -522,7 +525,7 @@ function calendarDateRows(groupe, deletable) {
       + (d.calcule ? '<span class="calendar-date-note">Calculée automatiquement</span>' : "")
       + (d.aConfirmer ? '<span class="calendar-date-note">À confirmer</span>' : "")
       + '<small>' + planningText(d.quand) + "</small></div>"
-      + (deletable && d.event ? '<button type="button" class="danger" data-del-event="' + planningText(d.event.id) + '">Supprimer</button>' : "")
+      + (deletable && d.event && !d.event.referenceCalendar ? '<button type="button" class="danger" data-del-event="' + planningText(d.event.id) + '">Supprimer</button>' : "")
       + "</article>"
   ).join("") + "</div>";
 }
@@ -533,7 +536,7 @@ function calendrierPanneauBas() {
     const actif = groupes[calendarImportantCategory] || groupes.EPS;
     return `<section class="card calendar-tab-panel">
       <h2>Rappel des dates importantes</h2>
-      <div class="muted">Choisissez EPS, AS ou Examen pour afficher uniquement les dates recherchées.</div>
+      <div class="muted">Choisissez EPS, AS, Examen ou Établissement pour retrouver les dates importantes.</div>
       ${calendarCategoryTabs(groupes, calendarImportantCategory, "data-calendar-important")}
       ${calendarDateRows(actif, false)}
     </section>`;
@@ -567,6 +570,7 @@ function renderInstitutionCalendar() {
   wrap.innerHTML = `<div class="card">
     <h2 style="margin:0">Planification établissement 2026-2027</h2>
     <div class="muted">Vue annuelle. Cliquez sur un jour pour ajouter ou modifier un événement.</div>
+    ${globalThis.EpsLvhCalendar ? '<div class="muted">Complété avec le calendrier LVH du 04/12/2026. Vos dates déjà enregistrées restent prioritaires.</div>' : ''}
     ${legendeCalendrier()}
     ${grilleCalendrier()}
   </div>
@@ -622,6 +626,13 @@ function ouvrirJourCalendrier(iso, eventId = null, ajouter = false) {
     return;
   }
   const saisi = eventId ? evenements.find(e => e.id === eventId) : ajouter ? null : evenements[0];
+  if (saisi?.referenceCalendar) {
+    panel.innerHTML = `<h2>${planningText(saisi.label)}</h2><p>${planningText(calendarRange(saisi))}</p><p class="muted">Calendrier établissement LVH — document du 04/12/2026. Cette date complète le calendrier sans modifier vos saisies AS ou BAC.</p><button type="button" id="jourAddAnotherBtn">Ajouter un autre événement ce jour</button><button type="button" class="secondary" id="jourCancelBtn">Fermer</button>`;
+    panel.style.display = "block";
+    panel.querySelector('#jourAddAnotherBtn').onclick = () => ouvrirJourCalendrier(iso, null, true);
+    panel.querySelector('#jourCancelBtn').onclick = () => panel.style.display = 'none';
+    return;
+  }
   const multiJours = saisi && saisi.start_date_epoch_millis !== saisi.end_date_epoch_millis;
   const fixe = CAL_FIXES[iso];
   const epreuve = datesCcfBac().find(e => e.lundi === iso || e.jeudi === iso);
