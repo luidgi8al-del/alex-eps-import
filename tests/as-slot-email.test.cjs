@@ -9,7 +9,7 @@ const edge = fs.readFileSync(path.join(root, 'supabase', 'functions', 'eps-as-sl
   'id="asEmail"', 'function ouvrirEmailCreneau(slot)', 'value="students"', 'value="parents"',
   'value="both"', 'value="parents_personalized"', 'Confirmation d’inscription', 'Séance annulée',
   'Message libre', 'asEmailAttachment', 'eps-as-slot-email', 'const bilan = await response.json()',
-  'id="asEmailRecipients"', 'Tous les parents', 'Tous les élèves et parents', 'showPicker', '{classe}',
+  'id="asEmailRecipients"', '<option value="parents_personalized">Parents', '<option value="both">Élèves et parents', 'showPicker', '{classe}',
   'function signatureProfesseurAS', 'return `M. ${nom}`', '{nom} {prenom}',
   'id="unssGlobalEmailBtn"', 'function ouvrirEmailGlobalLicencies', 'mode: "global_confirmations"', '{creneaux}',
   'id="asEmailReason"', 'recent_retained', 'id="asEmailRecentSince"', 'inscriptionDepuisIso', 'missing_certificate', 'missing_payment', 'host_available', 'recipientFilter, selectedStudentIds',

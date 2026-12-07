@@ -1997,6 +1997,8 @@ function personnaliserEmailAS(texte, eleve, creneaux) {
 
 async function ouvrirEmailGlobalLicencies(rows) {
   await assurerInscriptions();
+  // Une inscription dans plusieurs créneaux ne crée qu'un destinataire par élève.
+  rows = [...new Map(rows.filter(e => !e.deleted).map(e => [String(e.id), e])).values()];
   const idsRetenus = new Set(unssInscriptions.map(i => i.student_id));
   const etatGmailOuverture = typeof gmailDraftState === "function" ? gmailDraftState() : { connected: false, email: "" };
   const gmailProfessionnelActif = Boolean(etatGmailOuverture.connected && etatGmailOuverture.email);
@@ -2023,15 +2025,20 @@ async function ouvrirEmailGlobalLicencies(rows) {
       <details class="ui-accordion" id="asEmailRecipients"><summary><span>2. Destinataires</span><small id="asEmailAudienceChoice">À choisir</small></summary><div class="as-email-section ui-accordion-body">
         <p id="asEmailAutomaticRecipients" hidden></p>
         <label id="asEmailDestinationWrap">À qui envoyer ?<select id="asEmailDestination">
-          <option value="">Choisir les destinataires</option><option value="students">Tous les élèves</option><option value="parents_personalized">Tous les parents</option>
-          <option value="both">Tous les élèves et parents</option><option value="manual">Choisir les élèves manuellement</option><option value="recent_retained">Nouvelles inscriptions depuis une date</option>
+          <option value="">Choisir les destinataires</option><option value="students">Élèves</option><option value="parents_personalized">Parents</option>
+          <option value="both">Élèves et parents</option><option value="manual">Choisir les élèves manuellement</option><option value="recent_retained">Nouvelles inscriptions depuis une date</option>
         </select></label>
         <div id="asEmailManualWrap" hidden>
           <label>Rechercher un élève<input id="asEmailManualSearch" type="search" placeholder="Nom, prénom ou classe"></label>
-          <p>Cochez les élèves concernés. Le message sera envoyé à leurs adresses et à celles de leurs parents. La recherche conserve votre sélection.</p>
+          <fieldset class="as-email-filter"><legend>Catégories d’âge</legend><div class="as-email-filter-options" id="asEmailCategoryFilters"></div></fieldset>
+          <fieldset class="as-email-filter"><legend>Créneaux ASLVH</legend><div class="as-email-filter-options" id="asEmailSlotFilters"></div></fieldset>
+          <p class="as-email-help">Plusieurs catégories et créneaux peuvent être cochés. La liste affiche les élèves correspondant aux deux filtres. Sans filtre, tous les licenciés sont affichés.</p>
+          <label class="as-email-choice as-email-check-all"><input type="checkbox" id="asEmailManualAll"><span id="asEmailManualAllLabel">Cocher tous les élèves affichés</span></label>
           <button type="button" class="secondary" id="asEmailManualClear">Tout décocher</button>
           <p id="asEmailManualCount" aria-live="polite"></p>
-          <div id="asEmailManualList" style="max-height:300px;overflow-y:auto"></div>
+          <div id="asEmailManualSelected" class="as-email-selected" aria-label="Élèves sélectionnés"></div>
+          <p class="as-email-help">Les élèves cochés restent sélectionnés quand vous changez de filtre ou de recherche.</p>
+          <div id="asEmailManualList"></div>
         </div>
         <label id="asEmailRecentSinceWrap" hidden>Inscrits à partir du<input id="asEmailRecentSince" type="date"><small>La date est incluse. Envoi aux élèves concernés et à leurs parents. Les anciennes inscriptions sans date d’origine connue sont exclues. Ce filtre ne vérifie pas si un message a déjà été envoyé.</small></label>
         <div class="as-email-recipient-summary" id="asEmailRecipientSummary"></div>
@@ -2062,8 +2069,9 @@ async function ouvrirEmailGlobalLicencies(rows) {
   const raison = () => overlay.querySelector("#asEmailReason").value;
   const raisonsAutomatiques = new Set(["missing_certificate", "missing_payment", "host_available"]);
   const destination = () => overlay.querySelector("#asEmailDestination").value;
+  const choixEleves = () => ["students", "parents_personalized", "both", "manual"].includes(destination());
   const audience = () => raisonsAutomatiques.has(raison()) || ["manual", "recent_retained"].includes(destination()) ? "both" : destination();
-  const filtre = () => !raison() ? "" : raisonsAutomatiques.has(raison()) ? raison() : ["manual", "recent_retained"].includes(destination()) ? destination() : destination() ? "all_licensed" : "";
+  const filtre = () => !raison() ? "" : raisonsAutomatiques.has(raison()) ? raison() : choixEleves() ? "manual" : destination() === "recent_retained" ? "recent_retained" : "";
   const dateInscriptionDepuis = () => overlay.querySelector("#asEmailRecentSince")?.value || "";
   const inscriptionDepuisIso = () => dateInscriptionDepuis() ? new Date(`${dateInscriptionDepuis()}T00:00:00`).toISOString() : "";
   const modeleMessage = () => overlay.querySelector("#asEmailTemplate").value;
@@ -2076,15 +2084,56 @@ async function ouvrirEmailGlobalLicencies(rows) {
   let campagneHistoriqueGmail = "";
   let livraisonsGmailConfirmees = [];
   const selectionManuelle = new Set();
+  const categoriesSelectionnees = new Set(), creneauxSelectionnes = new Set();
+  const categoriesEmail = [
+    ["BF", "BENJAMIN", "F", "Benjamines"], ["BG", "BENJAMIN", "M", "Benjamins"],
+    ["MF", "MINIME", "F", "Minimes filles"], ["MG", "MINIME", "M", "Minimes garçons"],
+    ["CF", "CADET", "F", "Cadettes"], ["CG", "CADET", "M", "Cadets"],
+    ["JF", "JUNIOR", "F", "Juniores"], ["JG", "JUNIOR", "M", "Juniors"],
+    ["SF", "SENIOR", "F", "Seniors filles"], ["SG", "SENIOR", "M", "Seniors garçons"]
+  ];
+  const categorieEmail = e => categoriesEmail.find(c => c[1] === String(e.category || "").toUpperCase() && c[2] === normalizeSex(e.sex))?.[0] || "unknown";
+  const creneauxEmail = unssSlots.filter(s => !s.deleted && s.active !== false)
+    .sort((a, b) => unssSlotLabel(a).localeCompare(unssSlotLabel(b), "fr"));
+  const idsCreneauxEmail = new Set(creneauxEmail.map(s => String(s.id)));
+  const inscriptionsEmail = unssInscriptions.filter(i => !i.deleted && idsCreneauxEmail.has(String(i.slot_id)));
+  const creneauxParEleveEmail = new Map();
+  const libellesCreneauxEmail = new Map(creneauxEmail.map(s => [String(s.id), unssSlotLabel(s)]));
+  inscriptionsEmail.forEach(i => {
+    const id = String(i.student_id);
+    if (!creneauxParEleveEmail.has(id)) creneauxParEleveEmail.set(id, new Set());
+    creneauxParEleveEmail.get(id).add(String(i.slot_id));
+  });
+  const casesFiltres = (id, options, attr) => {
+    overlay.querySelector(id).innerHTML = `<button type="button" class="secondary" data-email-filter-all="${attr}" aria-pressed="true">${attr === "category" ? "Toutes" : "Tous"}</button>` + options.map(([value, label, title]) =>
+      `<label><input type="checkbox" data-email-${attr}="${unssText(value)}"><span>${unssText(label)}${title ? `<small>${unssText(title)}</small>` : ""}</span></label>`).join("");
+  };
+  casesFiltres("#asEmailCategoryFilters", [...categoriesEmail.filter(c => !c[0].startsWith("S") || rows.some(e => categorieEmail(e) === c[0])).map(c => [c[0], c[0], c[3]]),
+    ...(rows.some(e => categorieEmail(e) === "unknown") ? [["unknown", "Non renseignée", "Catégorie ou sexe manquant"]] : [])], "category");
+  casesFiltres("#asEmailSlotFilters", creneauxEmail.map(s => [String(s.id), unssSlotLabel(s)]), "slot");
   const verrouillerDestinataires = bloque => overlay.querySelectorAll('#asEmailReasonStep input, #asEmailReasonStep select, #asEmailReasonStep button, #asEmailRecipients input, #asEmailRecipients select, #asEmailRecipients button').forEach(el => el.disabled = bloque);
   const normaliserRechercheAS = texte => String(texte || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
-  const afficherSelectionManuelle = () => {
+  const elevesVisibles = () => {
     const recherche = normaliserRechercheAS(overlay.querySelector("#asEmailManualSearch").value);
-    const visibles = [...rows].filter(e => normaliserRechercheAS(`${e.last_name} ${e.first_name} ${e.division || ""}`).includes(recherche))
+    const inscrits = new Set(inscriptionsEmail.filter(i => creneauxSelectionnes.has(String(i.slot_id))).map(i => String(i.student_id)));
+    return rows.filter(e => (!categoriesSelectionnees.size || categoriesSelectionnees.has(categorieEmail(e))) &&
+      (!creneauxSelectionnes.size || inscrits.has(String(e.id))) &&
+      normaliserRechercheAS(`${e.last_name} ${e.first_name} ${e.division || ""}`).includes(recherche))
       .sort((a, b) => `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`, "fr"));
+  };
+  const afficherSelectionManuelle = () => {
+    const visibles = elevesVisibles();
     overlay.querySelector("#asEmailManualList").innerHTML = visibles.length ? visibles.map(e =>
-      `<label class="as-email-choice"><input type="checkbox" data-manual-student="${unssText(String(e.id))}" ${selectionManuelle.has(String(e.id)) ? "checked" : ""}><span><b>${unssText(e.last_name)} ${unssText(e.first_name)}</b><small>${unssText(e.division || "Classe non renseignée")}</small></span></label>`).join("") : "<p>Aucun élève trouvé.</p>";
-    overlay.querySelector("#asEmailManualCount").textContent = `${selectionManuelle.size} élève(s) coché(s) au total · ${visibles.length} affiché(s)`;
+      `<label class="as-email-choice"><input type="checkbox" data-manual-student="${unssText(String(e.id))}" ${selectionManuelle.has(String(e.id)) ? "checked" : ""}><span><b>${unssText(e.last_name)} ${unssText(e.first_name)}</b><small>${unssText(e.division || "Classe non renseignée")} · ${unssText(unssCategoryLabel(e.category, normalizeSex(e.sex)) || "Catégorie non renseignée")}</small><small>${unssText([...(creneauxParEleveEmail.get(String(e.id)) || [])].map(id => libellesCreneauxEmail.get(id)).join(" · ") || "Aucun créneau actif")}</small></span></label>`).join("") : "<p>Aucun élève trouvé pour ces filtres.</p>";
+    const coches = visibles.filter(e => selectionManuelle.has(String(e.id))).length;
+    const tous = overlay.querySelector("#asEmailManualAll");
+    tous.checked = visibles.length > 0 && coches === visibles.length;
+    tous.indeterminate = coches > 0 && coches < visibles.length;
+    tous.disabled = envoiEnCours || !visibles.length;
+    overlay.querySelector("#asEmailManualAllLabel").textContent = `Cocher tous les élèves affichés (${visibles.length})`;
+    overlay.querySelector("#asEmailManualCount").textContent = `${selectionManuelle.size} élève(s) coché(s) au total · ${visibles.length} affiché(s) · ${selectionManuelle.size - coches} sélectionné(s) hors de cette liste`;
+    overlay.querySelector("#asEmailManualSelected").innerHTML = rows.filter(e => selectionManuelle.has(String(e.id))).map(e =>
+      `<button type="button" class="secondary" data-email-remove="${unssText(String(e.id))}" aria-label="Retirer ${unssText(`${e.last_name} ${e.first_name}`)}">${unssText(e.last_name)} ${unssText(e.first_name)} ×</button>`).join("");
   };
   const elevesFiltres = () => {
     if (filtre() === "all_licensed") return rows;
@@ -2156,7 +2205,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
   };
   const actualiser = () => {
     if (envoiTermine) return;
-    overlay.querySelector("#asEmailAudienceChoice").textContent = raisonsAutomatiques.has(raison()) ? "Automatique · élèves et parents" : ({students:"Tous les élèves",parents_personalized:"Tous les parents",both:"Élèves et parents",manual:"Sélection manuelle",recent_retained:"Depuis une date"}[destination()] || "À choisir");
+    overlay.querySelector("#asEmailAudienceChoice").textContent = raisonsAutomatiques.has(raison()) ? "Automatique · élèves et parents" : ({students:"Élèves",parents_personalized:"Parents",both:"Élèves et parents",manual:"Sélection manuelle",recent_retained:"Depuis une date"}[destination()] || "À choisir");
     const c = compteur(audience());
     const lots = Math.ceil(c.nombre / 100);
     const dateRecentRequise = filtre() === "recent_retained" && !dateInscriptionDepuis();
@@ -2189,6 +2238,31 @@ async function ouvrirEmailGlobalLicencies(rows) {
     actualiser();
   };
   overlay.querySelector("#asEmailManualSearch").oninput = afficherSelectionManuelle;
+  for (const [attr, selected] of [["category", categoriesSelectionnees], ["slot", creneauxSelectionnes]]) {
+    const container = overlay.querySelector(attr === "category" ? "#asEmailCategoryFilters" : "#asEmailSlotFilters");
+    container.onchange = event => {
+      const value = event.target.getAttribute(`data-email-${attr}`);
+      if (value === null || envoiEnCours) return;
+      if (event.target.checked) selected.add(value); else selected.delete(value);
+      container.querySelector("button").setAttribute("aria-pressed", String(!selected.size));
+      afficherSelectionManuelle();
+    };
+    container.querySelector("button").onclick = () => {
+      if (envoiEnCours) return;
+      selected.clear(); container.querySelectorAll("input").forEach(input => input.checked = false);
+      container.querySelector("button").setAttribute("aria-pressed", "true"); afficherSelectionManuelle();
+    };
+  }
+  overlay.querySelector("#asEmailManualAll").onchange = event => {
+    if (envoiEnCours) return;
+    elevesVisibles().forEach(e => event.target.checked ? selectionManuelle.add(String(e.id)) : selectionManuelle.delete(String(e.id)));
+    selectionModifiee(); afficherSelectionManuelle();
+  };
+  overlay.querySelector("#asEmailManualSelected").onclick = event => {
+    const button = event.target.closest("[data-email-remove]");
+    if (!button || envoiEnCours) return;
+    selectionManuelle.delete(button.dataset.emailRemove); selectionModifiee(); afficherSelectionManuelle();
+  };
   overlay.querySelector("#asEmailManualList").onchange = event => {
     const id = event.target.dataset.manualStudent;
     if (!id || envoiEnCours) return;
@@ -2219,9 +2293,9 @@ async function ouvrirEmailGlobalLicencies(rows) {
     };
     overlay.querySelector("#asEmailAutomaticRecipients").hidden = !automatique;
     overlay.querySelector("#asEmailAutomaticRecipients").textContent = explications[raison()] || "";
-    overlay.querySelector("#asEmailManualWrap").hidden = automatique || destination() !== "manual";
+    overlay.querySelector("#asEmailManualWrap").hidden = automatique || !choixEleves();
     overlay.querySelector("#asEmailRecentSinceWrap").hidden = automatique || destination() !== "recent_retained";
-    if (!automatique && destination() === "manual") afficherSelectionManuelle();
+    if (!automatique && choixEleves()) afficherSelectionManuelle();
     selectionModifiee();
   };
   overlay.querySelector("#asEmailReason").onchange = () => {
