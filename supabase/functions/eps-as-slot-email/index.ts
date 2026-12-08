@@ -84,6 +84,227 @@ function activityLine(slot: Record<string,unknown>) {
   return `• ${activity} — ${day}${hours}`;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Envoi en arriere-plan.
+//
+// Le site ou l'application deposent la campagne, deja personnalisee, dans eps_email_outbox, puis
+// peuvent se fermer. Le serveur envoie ensuite par paquets de 10 (la taille qui tient deja dans
+// les limites de Supabase) : chaque paquet est une invocation distincte, qui relance la suivante.
+// Le relais pg_cron (schema_email_arriere_plan.sql) reprend si cet enchainement s'interrompt.
+// Un bail (lease_until) garantit qu'un seul passage travaille a la fois sur une campagne.
+// ---------------------------------------------------------------------------------------------
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
+const SELF_URL = `${SUPABASE_URL}/functions/v1/eps-as-slot-email`;
+const WORKER_CHUNK = 10;
+const LEASE_SECONDS = 150;
+const MAX_WORKER_ERRORS = 5;
+
+type StoredAttachment = { filename: string; contentType: string; content: string };
+type QueuedMail = { recipient: string; recipientType: string; student: Record<string,unknown>; subject: string; message: string };
+type BackgroundCampaign = {
+  campaignId: string; institutionId: string; userId: string; mode: string; replyTo: string;
+  items: QueuedMail[]; attachments: StoredAttachment[]; missing: Array<{id:unknown,name:string}>;
+};
+
+const historyName = (student: Record<string,unknown>) =>
+  `${String(student.last_name || "").toLocaleUpperCase("fr-FR")} ${formatFirstName(student.first_name)}`.trim();
+const messageHtml = (text: string) =>
+  `<div style="font-family:Arial,sans-serif;line-height:1.55;color:#173a57">${text.split(/\r?\n/).map(line => line ? `<p style="margin:0 0 10px">${escapeHtml(line)}</p>` : `<div style="height:6px"></div>`).join("")}</div>`;
+const nowIso = () => new Date().toISOString();
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Laisse une tache tourner apres la reponse : la page peut se fermer sans l'interrompre. */
+function inBackground(task: Promise<unknown>) {
+  const guarded = task.catch(error => console.error("Envoi en arriere-plan :", error));
+  if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(guarded);
+  return guarded;
+}
+
+let readyAt = 0;
+/**
+ * Vrai quand la file et son relais existent (schema_email_arriere_plan.sql lance). Seul un "oui"
+ * est garde une minute : des que le script est lance, l'envoi en arriere-plan est accepte.
+ */
+async function backgroundReady() {
+  if (Date.now() - readyAt < 60_000) return true;
+  try {
+    const { data, error } = await admin.rpc("eps_email_background_ready");
+    if (!error && data === true) { readyAt = Date.now(); return true; }
+  } catch { /* fonction absente : script pas encore lance */ }
+  return false;
+}
+
+async function enqueue(c: BackgroundCampaign): Promise<string | null> {
+  const { error: jobError } = await admin.from("eps_email_jobs").insert({
+    campaign_id: c.campaignId, user_id: c.userId, institution_id: c.institutionId, mode: c.mode,
+    status: "queued", total: c.items.length, attachments: c.attachments.length ? c.attachments : null, reply_to: c.replyTo
+  });
+  // Meme identifiant deja depose : la demande a ete renvoyee, la campagne est deja en file.
+  if (jobError) return jobError.code === "23505" ? "duplicate" : jobError.message;
+  for (let start = 0; start < c.items.length; start += 200) {
+    const rows = c.items.slice(start, start + 200).map((item, index) => ({
+      campaign_id: c.campaignId, position: start + index,
+      student_id: String(item.student.id || "") || null, student_name: historyName(item.student),
+      division: String(item.student.division || ""), recipient_email: item.recipient, recipient_type: item.recipientType,
+      subject_text: item.subject, message_text: item.message
+    }));
+    const { error } = await admin.from("eps_email_outbox").insert(rows);
+    if (error) {
+      await admin.from("eps_email_jobs").delete().eq("campaign_id", c.campaignId);
+      return error.message;
+    }
+  }
+  return null;
+}
+
+async function startBackground(reply: (body: unknown, status?: number) => Response, c: BackgroundCampaign) {
+  if (!c.items.length) {
+    await admin.from("eps_email_campaigns").update({
+      status: "sent", sent_count: 0, failed_count: 0, missing_count: c.missing.length, completed_at: nowIso()
+    }).eq("id", c.campaignId);
+    return reply({ ok: true, queued: false, sent: 0, failed: 0, missing: c.missing });
+  }
+  const problem = await enqueue(c);
+  if (problem === "duplicate") return reply({ ok: true, queued: true, campaignId: c.campaignId, total: c.items.length, missing: c.missing });
+  if (problem) {
+    await admin.from("eps_email_campaigns").update({ status: "failed", missing_count: c.missing.length, completed_at: nowIso() }).eq("id", c.campaignId);
+    return reply({ error: `L’envoi n’a pas pu être mis en file d’attente (${problem}). Aucun e-mail n’est parti.` }, 500);
+  }
+  await admin.from("eps_email_campaigns").update({ missing_count: c.missing.length }).eq("id", c.campaignId);
+  inBackground(processQueue(c.campaignId));
+  return reply({ ok: true, queued: true, campaignId: c.campaignId, total: c.items.length, missing: c.missing });
+}
+
+type ClaimedJob = { campaign_id: string; institution_id: string; attachments: StoredAttachment[] | null; reply_to: string | null; attempts: number };
+
+/** Prend la main sur une campagne en attente. L'update conditionnel est atomique. */
+async function claimJob(preferred?: string): Promise<ClaimedJob | null> {
+  const now = nowIso();
+  const free = `lease_until.is.null,lease_until.lt."${now}"`;
+  let candidates = admin.from("eps_email_jobs").select("campaign_id")
+    .in("status", ["queued", "running"]).or(free).order("created_at").limit(5);
+  if (preferred) candidates = candidates.eq("campaign_id", preferred);
+  const { data } = await candidates;
+  for (const candidate of data || []) {
+    const { data: claimed } = await admin.from("eps_email_jobs")
+      .update({ status: "running", lease_until: new Date(Date.now() + LEASE_SECONDS * 1000).toISOString(), updated_at: now })
+      .eq("campaign_id", candidate.campaign_id).in("status", ["queued", "running"]).or(free)
+      .select("campaign_id,institution_id,attachments,reply_to,attempts").maybeSingle();
+    if (claimed) return claimed as ClaimedJob;
+  }
+  return null;
+}
+
+/** Recompte l'historique de la campagne : il fait foi, meme apres une reprise. */
+async function campaignCounts(campaignId: string) {
+  const { data, error } = await admin.from("eps_email_deliveries").select("status").eq("campaign_id", campaignId);
+  if (error) throw new Error(error.message);
+  const rows = data || [];
+  return {
+    sent: rows.filter(r => r.status === "sent").length,
+    failed: rows.filter(r => r.status === "failed").length,
+    missing: rows.filter(r => r.status === "missing").length
+  };
+}
+
+/** Un paquet d'une campagne. Rend "more", "done" ou "paused" (Gmail a refuse un message). */
+async function runJob(job: ClaimedJob): Promise<"more" | "done" | "paused"> {
+  const id = job.campaign_id;
+  // "sending" ne reste que si un passage precedent s'est arrete en plein envoi : on le refait.
+  await admin.from("eps_email_outbox").update({ status: "queued" }).eq("campaign_id", id).eq("status", "sending");
+  const { data: rows, error } = await admin.from("eps_email_outbox")
+    .select("id,position,student_id,student_name,division,recipient_email,recipient_type,subject_text,message_text")
+    .eq("campaign_id", id).eq("status", "queued").order("position").limit(WORKER_CHUNK);
+  if (error) throw new Error(error.message);
+  const files = (job.attachments || []).map(file => ({
+    filename: String(file.filename || "document"), contentType: String(file.contentType), content: Buffer.from(String(file.content || ""), "base64")
+  }));
+
+  let failure = "";
+  const list = rows || [];
+  for (let index = 0; index < list.length; index++) {
+    const row = list[index];
+    const { error: claimError } = await admin.from("eps_email_outbox").update({ status: "sending", updated_at: nowIso() }).eq("id", row.id);
+    if (claimError) throw new Error(claimError.message);
+    const history = {
+      campaign_id: id, institution_id: job.institution_id, student_id: row.student_id, student_name: row.student_name,
+      division: row.division, recipient_email: row.recipient_email, recipient_type: row.recipient_type,
+      subject_text: row.subject_text, message_text: row.message_text
+    };
+    try {
+      await mailer.sendMail({
+        from: `"ASLVH" <${GMAIL_USER}>`, to: row.recipient_email, replyTo: job.reply_to || GMAIL_USER,
+        subject: row.subject_text, html: messageHtml(String(row.message_text || "")),
+        attachments: files.length ? files : undefined
+      });
+    } catch (sendError) {
+      const reason = String(sendError).slice(0, 300);
+      failure = `${row.student_name || row.recipient_email} : ${reason}`;
+      await admin.from("eps_email_outbox").update({ status: "failed", error_message: reason, updated_at: nowIso() }).eq("id", row.id);
+      await admin.from("eps_email_deliveries").upsert({ ...history, status: "failed", error_message: reason, sent_at: null }, { onConflict: "campaign_id,student_id,recipient_email" });
+      break;
+    }
+    await admin.from("eps_email_outbox").update({ status: "sent", updated_at: nowIso() }).eq("id", row.id);
+    await admin.from("eps_email_deliveries").upsert({ ...history, status: "sent", error_message: null, sent_at: nowIso() }, { onConflict: "campaign_id,student_id,recipient_email" });
+    if (index < list.length - 1) await sleep(500);
+  }
+
+  const counts = await campaignCounts(id);
+  const { count: remaining } = await admin.from("eps_email_outbox").select("id", { count: "exact", head: true })
+    .eq("campaign_id", id).eq("status", "queued");
+  if (failure) {
+    await admin.from("eps_email_jobs").update({ status: "paused", error_message: failure.slice(0, 400), lease_until: null, attempts: 0, updated_at: nowIso() }).eq("campaign_id", id);
+    await admin.from("eps_email_campaigns").update({
+      status: counts.sent ? "partial" : "failed", sent_count: counts.sent, failed_count: counts.failed, missing_count: counts.missing, completed_at: nowIso()
+    }).eq("id", id);
+    return "paused";
+  }
+  if (!remaining) {
+    await admin.from("eps_email_jobs").update({ status: "done", attachments: null, lease_until: null, attempts: 0, finished_at: nowIso(), updated_at: nowIso() }).eq("campaign_id", id);
+    await admin.from("eps_email_campaigns").update({
+      status: counts.failed ? "partial" : "sent", sent_count: counts.sent, failed_count: counts.failed, missing_count: counts.missing, completed_at: nowIso()
+    }).eq("id", id);
+    await admin.from("eps_email_outbox").delete().eq("campaign_id", id);
+    return "done";
+  }
+  await admin.from("eps_email_jobs").update({ status: "running", lease_until: null, attempts: 0, updated_at: nowIso() }).eq("campaign_id", id);
+  await admin.from("eps_email_campaigns").update({ sent_count: counts.sent, failed_count: counts.failed, missing_count: counts.missing }).eq("id", id);
+  return "more";
+}
+
+/** Relance un passage dans une nouvelle invocation : elle repart avec ses propres limites. */
+async function chainWorker() {
+  try {
+    await fetch(SELF_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
+      body: JSON.stringify({ mode: "worker" }),
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch (error) {
+    console.warn("Passage suivant non relance, le relais automatique reprendra :", String(error));
+  }
+}
+
+async function processQueue(preferred?: string) {
+  const job = (preferred ? await claimJob(preferred) : null) || await claimJob();
+  if (!job) return;
+  try {
+    await runJob(job);
+  } catch (error) {
+    // Une panne (base saturee, coupure) : on rend la main et le relais retente plus tard. Au bout
+    // de quelques echecs d'affilee, la campagne s'arrete et la fenetre de suivi le dit.
+    const attempts = Number(job.attempts || 0) + 1;
+    console.error("Envoi en arriere-plan, passage en echec :", error);
+    await admin.from("eps_email_jobs").update(attempts >= MAX_WORKER_ERRORS
+      ? { status: "paused", error_message: `Erreur du serveur : ${String((error as Error)?.message || error).slice(0, 300)}`, lease_until: null, attempts: 0, updated_at: nowIso() }
+      : { lease_until: null, attempts, updated_at: nowIso() }).eq("campaign_id", job.campaign_id);
+    return;
+  }
+  const { count } = await admin.from("eps_email_jobs").select("campaign_id", { count: "exact", head: true }).in("status", ["queued", "running"]);
+  if (count) await chainWorker();
+}
+
 Deno.serve(async req => {
   const origin = req.headers.get("origin");
   const headers = cors(origin);
@@ -92,15 +313,39 @@ Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (req.method !== "POST") return reply({ error: "POST requis" }, 405);
 
+  let parsed: Record<string,any> | null = null;
+  try { const body = JSON.parse(await req.text()); parsed = body && typeof body === "object" ? body : null; } catch { parsed = null; }
+  // Le relais (pg_cron ou le passage precedent) n'a pas de compte. Il ne fait que traiter ce qui
+  // est deja en file : rien de ce qu'il envoie n'est lu.
+  if (parsed?.mode === "worker") {
+    inBackground(processQueue());
+    return reply({ ok: true }, 202);
+  }
+
   const match = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
   if (!match) return reply({ error: "Connexion requise" }, 401);
   const { data: userData, error: userError } = await auth.auth.getUser(match[1]);
   const user = userData?.user;
   if (userError || !user) return reply({ error: "Connexion expiree" }, 401);
 
-  let input: Record<string,any>;
-  try { input = await req.json(); } catch { return reply({ error: "Corps JSON invalide" }, 400); }
-  if (input.mode === "attachment_capabilities") return reply({ multipleAttachments: true, officeFormats: true, maxFiles: 10, maxTotalBytes: 3 * 1024 * 1024 });
+  if (!parsed) return reply({ error: "Corps JSON invalide" }, 400);
+  const input: Record<string,any> = parsed;
+  if (input.mode === "attachment_capabilities") return reply({ multipleAttachments: true, officeFormats: true, background: await backgroundReady(), maxFiles: 10, maxTotalBytes: 3 * 1024 * 1024 });
+  if (input.mode === "resume_background") {
+    const campaignId = String(input.campaignId || "");
+    const { data: job, error: jobError } = await admin.from("eps_email_jobs").select("campaign_id,user_id,status").eq("campaign_id", campaignId).maybeSingle();
+    if (jobError) return reply({ error: jobError.message }, 500);
+    if (!job || job.user_id !== user.id) return reply({ error: "Envoi introuvable" }, 404);
+    if (job.status !== "paused") return reply({ error: "Cet envoi n’est pas interrompu" }, 409);
+    await admin.from("eps_email_outbox").update({ status: "queued", error_message: null }).eq("campaign_id", campaignId).eq("status", "failed");
+    await admin.from("eps_email_jobs").update({ status: "queued", error_message: null, attempts: 0, lease_until: null, updated_at: nowIso() }).eq("campaign_id", campaignId);
+    await admin.from("eps_email_campaigns").update({ status: "sending", completed_at: null }).eq("id", campaignId);
+    inBackground(processQueue(campaignId));
+    return reply({ ok: true, resumed: true });
+  }
+  // Envoi en arriere-plan, seulement si le client le demande : une ancienne version de
+  // l'application garde exactement l'envoi d'avant.
+  const background = input.background === true && await backgroundReady();
   const slotId = String(input.slotId || "");
   const audience = String(input.audience || "");
   const subject = String(input.subject || "").trim();
@@ -120,6 +365,7 @@ Deno.serve(async req => {
   if (attachments.length > 10) return reply({ error: "10 pièces jointes maximum" }, 400);
   let attachmentBytes = 0;
   const mailAttachments = [];
+  const storedAttachments: StoredAttachment[] = [];
   // Formats acceptes : PDF, images, documents Office / LibreOffice sans macros (memes listes sur
   // le site et l'application). L'extension decide du type envoye, et le debut du fichier doit
   // correspondre : un .docx est une archive ZIP, un PDF commence par %PDF, etc.
@@ -147,6 +393,7 @@ Deno.serve(async req => {
     attachmentBytes += bytes.length;
     if (attachmentBytes > 3 * 1024 * 1024) return reply({ error: "Les pièces jointes dépassent 3 Mo au total" }, 400);
     mailAttachments.push({ filename: String(attachment.name || "document"), content: bytes, contentType: format.type });
+    storedAttachments.push({ filename: String(attachment.name || "document"), contentType: format.type, content });
   }
   const attachmentNames = mailAttachments.map(file => file.filename).join("; ") || null;
 
@@ -272,6 +519,22 @@ Deno.serve(async req => {
         const { error: missingError } = await admin.from("eps_email_deliveries").insert(missingRows);
         if (missingError) return reply({ error: `Historique e-mail indisponible : ${missingError.message}` }, 500);
       }
+    }
+    if (background) {
+      return await startBackground(reply, {
+        campaignId, institutionId, userId: user.id, mode: "global", replyTo: teacherEmail,
+        attachments: storedAttachments, missing,
+        items: campaignDeliveries.map(delivery => {
+          const orderedSlots = [...delivery.slots].sort((a, b) => activityLine(a).localeCompare(activityLine(b), "fr"));
+          const activityList = orderedSlots.map(activityLine).join("\n");
+          const referenceSlot = orderedSlots[0] || {};
+          return {
+            recipient: delivery.recipient, recipientType: delivery.recipientType, student: delivery.student,
+            subject: replaceTokens(subject, delivery.student, referenceSlot, activityList),
+            message: replaceTokens(message, delivery.student, referenceSlot, activityList)
+          };
+        })
+      });
     }
 
     let sent = 0, failed = 0;
@@ -417,6 +680,16 @@ Deno.serve(async req => {
       student_name: item.name, recipient_type: "unknown", subject_text: subject, message_text: message, status: "missing"
     })));
     if (missingError) return reply({ error: `Historique e-mail indisponible : ${missingError.message}` }, 500);
+  }
+  if (background) {
+    return await startBackground(reply, {
+      campaignId: requestId, institutionId: slot.institution_id, userId: user.id, mode: removalMode ? "removal" : "slot",
+      replyTo: teacherEmail, attachments: storedAttachments, missing,
+      items: deliveries.map(delivery => ({
+        recipient: delivery.recipient, recipientType: delivery.recipientType, student: delivery.student,
+        subject: replaceTokens(subject, delivery.student, slot), message: replaceTokens(message, delivery.student, slot)
+      }))
+    });
   }
 
   let sent = 0, failed = 0;

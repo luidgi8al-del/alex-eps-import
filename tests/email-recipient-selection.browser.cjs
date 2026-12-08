@@ -37,7 +37,10 @@ const server = http.createServer((req, res) => {
         window.__emailPayloads = [];
         window.fetch = (url, options) => {
           if (String(url).includes('/functions/v1/eps-as-slot-email')) {
-            window.__emailPayloads.push(JSON.parse(options.body));
+            const body = JSON.parse(options.body);
+            // La question "envoi en arriere-plan possible ?" n'est pas un envoi.
+            if (body.mode === 'attachment_capabilities') return Promise.resolve(new Response(JSON.stringify({ background: false }), { status: 200 }));
+            window.__emailPayloads.push(body);
             return Promise.resolve(new Response(JSON.stringify({ sent: 3, total: 3, failed: 0, hasMore: false }), { status: 200 }));
           }
           return previous(url, options);

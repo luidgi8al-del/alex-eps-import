@@ -2495,6 +2495,22 @@ async function ouvrirEmailGlobalLicencies(rows) {
     try {
       const attachmentPayload = await piecesJointes.forServer();
       const requestId = crypto.randomUUID();
+      // Le serveur sait envoyer seul : la campagne part en arrière-plan et la page peut se fermer.
+      // Sinon (SQL pas encore lancé), l'envoi par lots ci-dessous reste celui d'avant.
+      if (globalThis.EpsEmailBackground && await EpsEmailBackground.disponible()) {
+        const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
+          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, reason, audience: campagneAudience, subject, message, ...attachmentPayload, senderName: professeur,
+          resumeStudentId, background: true
+        }) });
+        const bilan = await response.json();
+        if (!response.ok) throw new Error(bilan.error || "L’envoi n’a pas pu être lancé.");
+        resultat.innerHTML = resumeEnvoiFond(bilan);
+        resultat.scrollIntoView({ block: "nearest" });
+        bouton.textContent = "Envoi lancé";
+        envoiTermine = true;
+        EpsEmailBackground.suivre();
+        return;
+      }
       let offset = 0, envoyes = 0, echecs = 0, totalServeur = c.nombre, manquants = [];
       while (true) {
         const numeroLot = Math.floor(offset / 100) + 1;
@@ -2681,6 +2697,20 @@ async function ouvrirEmailCreneau(slot) {
     bouton.disabled = true; piecesJointes.lock(true); resultat.textContent = "Envoi en cours…";
     try {
       const attachmentPayload = await piecesJointes.forServer();
+      if (globalThis.EpsEmailBackground && await EpsEmailBackground.disponible()) {
+        const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
+          requestId: crypto.randomUUID(), slotId: slot.id, audience: audience(), subject, message,
+          template: overlay.querySelector("#asEmailTemplate").value, selectedDate: overlay.querySelector("#asEmailDate").value || null,
+          ...attachmentPayload, senderName: professeur, background: true
+        }) });
+        const bilan = await response.json();
+        if (!response.ok) throw Error(bilan.error || "L’envoi n’a pas pu être lancé.");
+        resultat.innerHTML = resumeEnvoiFond(bilan);
+        resultat.scrollIntoView({ block: "nearest" });
+        bouton.textContent = "Envoi lancé";
+        EpsEmailBackground.suivre();
+        return;
+      }
       const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
         requestId: crypto.randomUUID(), slotId: slot.id, audience: audience(), subject, message,
         template: overlay.querySelector("#asEmailTemplate").value, selectedDate: overlay.querySelector("#asEmailDate").value || null,
@@ -2695,6 +2725,15 @@ async function ouvrirEmailCreneau(slot) {
       bouton.disabled = false;piecesJointes.lock(false);
     }
   };
+}
+
+/** Ce que la fenêtre d'envoi affiche quand la campagne est partie en arrière-plan. */
+function resumeEnvoiFond(bilan) {
+  const sansAdresse = Array.isArray(bilan.missing) ? bilan.missing.length : 0;
+  const note = sansAdresse ? `<span>${sansAdresse} élève(s) sans adresse adaptée, non prévenu(s).</span>` : "";
+  if (!bilan.queued) return `<b>Aucun e-mail à envoyer.</b>${note}`;
+  return `<b>Envoi lancé : ${Number(bilan.total || 0)} e-mail(s) partent en arrière-plan.</b>`
+    + `<span class="ok">Vous pouvez fermer cette fenêtre ou quitter le site : l’envoi continue, et une fenêtre vous préviendra à la fin.</span>${note}`;
 }
 
 async function ouvrirFicheCreneau(slot) {
