@@ -18,8 +18,9 @@
       store.loaded=true;store.error='';return true;
     }catch{store.loaded=false;store.error='Le suivi des envois ne peut pas être chargé pour le moment.';return false;}finally{store.pending=null;}})();return store.pending;
   }
-  function status(s){const store=entry();if(!store.loaded)return{known:false,error:store.error,form:null,participants:null};const sig=signatures(s),rows=store.rows.filter(r=>r.eventId===s.eventId&&r.eventDate===s.date).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)));
-    return{known:true,form:rows.find(r=>['form','both'].includes(r.kind)&&r.formSignature===sig.form)||null,participants:rows.find(r=>['participants','both'].includes(r.kind)&&r.participantSignature===sig.participants)||null,history:store.rows.filter(r=>r.eventId===s.eventId).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
+  function status(s){const store=entry();if(!store.loaded)return{known:false,error:store.error,form:null,participants:null};const sig=signatures(s),rows=store.rows.filter(r=>r.eventId===s.eventId&&r.eventDate===s.date).reverse().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)));
+    const latest=kind=>{const row=rows.find(r=>[kind,'both'].includes(r.kind)&&(kind==='form'?r.formSignature===sig.form:r.participantSignature===sig.participants));return row?.sent===false?null:row||null;};
+    return{known:true,form:latest('form'),participants:latest('participants'),history:store.rows.filter(r=>r.eventId===s.eventId).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
   }
   function receipt(s,kind,extra={}){if(!s.eventId)throw Error('Enregistrez la date AS avant de conserver son suivi.');const sig=signatures(s);return{version:1,eventId:String(s.eventId),eventDate:s.date,kind,formSignature:sig.form,participantSignature:sig.participants,sentAt:new Date().toISOString(),...extra};}
   async function save(payload,id='as-admin-delivery-'+crypto.randomUUID(),expectedOwner=account()){
@@ -28,10 +29,10 @@
     if(account()!==owner)throw Error('Le compte a changé pendant la sauvegarde du suivi.');const store=entry();store.rows=store.rows.filter(r=>r.deliveryId!==id);store.rows.push({...payload,deliveryId:id});store.loaded=true;if(globalThis.document)document.dispatchEvent(new CustomEvent('eps:as-admin-delivery'));return id;
   }
   function relevant(event){const d=typeof lireDetailsDateAs==='function'?lireDetailsDateAs(event.comment):{};return event.user_id===account()||(d.accompanyingTeacherIds||[]).map(String).includes(String(account()));}
-  function describe(s){
+  function describe(s,{editable=false}={}){
     const state=status(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     if(!state.known)return '<p class="as-admin-status">'+esc(state.error||'Chargement du suivi de vos envois…')+'</p>';
-    const line=(kind,label)=>{const row=state[kind];return `<p class="as-admin-status ${row?'sent':'waiting'}">${row?'✓':'○'} ${label} : ${row?`${row.source==='manual'?'déclaré envoyé':'envoyé'} le ${esc(new Date(row.sentAt).toLocaleDateString('fr-FR'))}`:'à envoyer'}</p>`;};
+    const line=(kind,label)=>{const row=state[kind],text=row?'envoyé le '+esc(new Date(row.sentAt).toLocaleDateString('fr-FR')):'à envoyer';return editable?`<label class="as-admin-check ${row?'sent':'waiting'}"><input type="checkbox" data-admin-sent="${kind}" ${row?'checked':''}><span>${label} envoyé${kind==='participants'?'e':''}<small>${text}</small></span></label>`:`<p class="as-admin-status ${row?'sent':'waiting'}">${row?'✓':'○'} ${label} : ${row?`${row.source==='manual'?'déclaré envoyé':'envoyé'} le ${esc(new Date(row.sentAt).toLocaleDateString('fr-FR'))}`:'à envoyer'}</p>`;};
     const history=state.history?.length&&!state.form&&!state.participants?'<p class="muted">Un envoi antérieur est conservé ; les informations de la sortie ont changé depuis.</p>':'';
     return '<div class="as-admin-statuses"><b>Vos envois à l’administration</b>'+line('form','Formulaire')+line('participants','Liste des participants')+history+'</div>';
   }

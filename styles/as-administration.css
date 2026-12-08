@@ -30,3 +30,5 @@
 .as-dates-summary .as-admin-reminder-card:hover,.as-dates-summary .as-admin-reminder-card[aria-expanded=true]{border-color:#c58832;background:#fff0d9}
 .as-admin-reminders[hidden]{display:none}
 @media(max-width:680px){.as-dates-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.as-admin-fields .as-admin-check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-weight:600}.as-admin-check input[type=checkbox]{width:24px;height:24px;flex:0 0 24px;margin:0;accent-color:#13704e}.as-admin-check span{display:grid;gap:3px}.as-admin-check small{font-size:13px;font-weight:400}.as-admin-check.sent{color:#13704e}.as-admin-check.waiting{color:#8c5815}

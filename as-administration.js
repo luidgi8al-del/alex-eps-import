@@ -7,9 +7,19 @@
     section.innerHTML=`<h3>📄 Formulaire pour l’administration</h3><p>Ces informations complètent le formulaire de sortie.</p><div class="as-form-grid">${defs.map(([key,label])=>`<label>${label}${['objectives','expenses'].includes(key)?`<textarea data-admin-field="${key}" rows="3">${esc(saved[key]||'')}</textarea>`:`<input data-admin-field="${key}" value="${esc(saved[key]||(key==='responsible'?(details.accompanyingTeacher||'').split('\n')[0]:''))}" ${key==='phone'?'type="tel"':''}>`}</label>`).join('')}</div><label class="as-travel-toggle"><input type="checkbox" data-admin-field="busRequired" ${saved.busRequired??/\bbus\b|autocar/i.test(details.transportMethod||'')?'checked':''}><span>Bus nécessaire — l’intendance sera ajoutée aux destinataires</span></label><button type="button" class="secondary" data-admin-create>Créer le formulaire pour l’administration</button>`;
     panel.querySelector('.as-date-actions').before(section);
     const status=document.createElement('div');status.dataset.adminDateStatus='';section.querySelector('h3').after(status);
-    const mark=document.createElement('button');mark.type='button';mark.className='secondary';mark.dataset.adminDeclare='';mark.textContent='Déjà envoyé hors du site ?';status.after(mark);
-    mark.onclick=()=>{const error=panel.querySelector('#asDateError');error.textContent='';try{const s=getSnapshot();open({...s,details:{...s.details,administration:collect(panel)}},{manual:true,onSaved:section.refreshAdministrationStatus});}catch(e){error.textContent=e.message;}};
-    section.refreshAdministrationStatus=()=>{if(!section.isConnected)return;try{const s=getSnapshot();status.innerHTML=AsAdministrationTracking.describe({...s,details:{...s.details,administration:collect(panel)}});}catch{status.textContent='Renseignez la date et l’intitulé pour suivre les envois.';}};
+    let marking=false;const owner=session?.user_id;
+    section.refreshAdministrationStatus=()=>{if(!section.isConnected||marking)return;try{const s=getSnapshot();status.innerHTML=AsAdministrationTracking.describe({...s,details:{...s.details,administration:collect(panel)}},{editable:true});}catch{status.textContent='Renseignez la date et l’intitulé pour suivre les envois.';}};
+    status.addEventListener('change',async event=>{
+      const input=event.target;if(!input.matches('[data-admin-sent]')||marking)return;
+      const kind=input.dataset.adminSent,checked=input.checked,error=panel.querySelector('#asDateError');error.textContent='';marking=true;status.querySelectorAll('input').forEach(el=>el.disabled=true);
+      try{const track=AsAdministrationTracking,s=getSnapshot(),snapshot={...s,details:{...s.details,administration:collect(panel)}};
+        if(session?.user_id!==owner)throw Error('Le compte a changé. Rouvrez la fiche.');
+        if(!await track.load(true))throw Error('Le suivi des envois est indisponible. Réessayez.');
+        if(checked&&kind==='participants'&&(!snapshot.participants?.length||snapshot.missingParticipants))throw Error('Sélectionnez les participants avant de déclarer leur liste envoyée.');
+        if(snapshot.saveBeforeSend)snapshot.eventId=await snapshot.saveBeforeSend();
+        await track.save(track.receipt(snapshot,kind,{source:'manual',sent:checked}),undefined,owner);
+      }catch(e){error.textContent=e.message;}finally{marking=false;section.refreshAdministrationStatus();}
+    });
     panel.addEventListener('change',section.refreshAdministrationStatus);
     AsAdministrationTracking.load(true).then(section.refreshAdministrationStatus);
     const bus=section.querySelector('[data-admin-field=busRequired]'),travel=panel.querySelector('#asDateTravel');
