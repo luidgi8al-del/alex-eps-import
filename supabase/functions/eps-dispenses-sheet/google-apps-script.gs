@@ -511,6 +511,29 @@ function nomFichier_(p) {
  * d'un script Google, le reste part a l'actualisation suivante.
  */
 function rangerJustificatifs_() {
+  // Une seule passe a la fois : le declencheur des 5 minutes et une actualisation lancee a la
+  // main liraient le meme onglet vide et rangeraient deux fois les memes photos.
+  var verrou = LockService.getScriptLock();
+  if (!verrou.tryLock(1000)) { console.log('Justificatifs : une autre passe est en cours, rien à faire'); return; }
+  try { rangerJustificatifsSeul_(); }
+  finally { verrou.releaseLock(); }
+}
+
+/**
+ * Le fichier deja range sous ce nom dans ce dossier, s'il existe. Si l'onglet n'a pas pu etre
+ * enregistre apres un envoi (Sheets en panne), la passe suivante retrouve ainsi les photos deja
+ * dans le Drive au lieu de les envoyer une seconde fois.
+ */
+function fichierExistant_(dossier, nom) {
+  var trouves = dossier.getFilesByName(nom);
+  while (trouves.hasNext()) {
+    var f = trouves.next();
+    if (!f.isTrashed()) return f;
+  }
+  return null;
+}
+
+function rangerJustificatifsSeul_() {
   var debut = Date.now();
   var dossier = dossierJustificatifs_();
   var parAnnee = {};
@@ -537,10 +560,14 @@ function rangerJustificatifs_() {
       delete ranges[id];
     });
     (reponse.photos || []).forEach(function (p) {
-      var blob = Utilities.newBlob(Utilities.base64Decode(p.base64), p.type, nomFichier_(p));
-      var fichier = dossierAnnee_(dossier, anneeScolaire_(p.debut), parAnnee).createFile(blob);
+      var sousDossier = dossierAnnee_(dossier, anneeScolaire_(p.debut), parAnnee);
+      var nom = nomFichier_(p);
+      var fichier = fichierExistant_(sousDossier, nom);
+      if (!fichier) {
+        fichier = sousDossier.createFile(Utilities.newBlob(Utilities.base64Decode(p.base64), p.type, nom));
+        total++;
+      }
       ranges[p.id] = { fichier: fichier.getId(), dispense: p.dispense };
-      total++;
     });
     if (!reponse.reste || !(reponse.photos || []).length) break;
   }
