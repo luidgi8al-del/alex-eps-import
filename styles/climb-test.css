@@ -2,3 +2,9 @@
 .climb-result-color{display:inline-flex;align-items:center;justify-content:center;min-width:76px;min-height:40px;padding:7px 12px;border-radius:10px;box-sizing:border-box;font-size:15px;font-weight:700;white-space:nowrap}
 .climb-result-vert-plus{background:#0f7b3f;color:#fff}.climb-result-vert{background:#d8f2df;color:#186031}.climb-result-orange{background:#ffdfac;color:#794200}.climb-result-rouge{background:#fce0dd;color:#9c2723}
 @media(max-width:600px){.climb-grade-summary{font-size:13px}.climb-result-color{min-width:68px;padding:7px;font-size:14px}}
+:is(#toolPanel,#liveToolPanel) .climb-knot-work .fitness-web table{table-layout:fixed;min-width:0!important;width:100%!important}
+:is(#toolPanel,#liveToolPanel) .climb-knot-work .fitness-web .fitness-table-wrap :is(th,td){white-space:normal;overflow-wrap:anywhere;padding:9px 6px}
+:is(#toolPanel,#liveToolPanel) .climb-knot-work .fitness-web .fitness-table-wrap :is(th,td):first-child{position:static;width:38%!important;min-width:0!important;max-width:none!important;box-shadow:none}
+:is(#toolPanel,#liveToolPanel) .climb-knot-work .fitness-web :is(th,td):nth-child(2){width:27%;min-width:0}
+:is(#toolPanel,#liveToolPanel) .climb-knot-work .fitness-web :is(th,td):last-child{width:35%;min-width:0}
+:is(#toolPanel,#liveToolPanel) .climb-knot-work .fitness-web td input{width:76px;min-width:0!important;max-width:100%;box-sizing:border-box}

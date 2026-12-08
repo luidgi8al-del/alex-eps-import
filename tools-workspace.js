@@ -13,6 +13,7 @@
     ["rotations","Rotations","Ateliers et changements de groupes","🔄","Organiser",["Gymnastique","Escalade","Athlétisme"]],
     ["observer","Observateur","Compter et analyser les actions","👁️","Observer",["Sports collectifs","Raquettes"]],
     ["climb-observation","Observation Escalade","Placement des pieds, bras tendus, équilibre","🧗","Observer",["Escalade"]],
+    ["climb-knot","Nœud de huit /5","Évaluation du nœud · résultat en couleur en Sixième","🪢","Évaluer",["Escalade"]],
     ["climb-test","Test Escalade /20","Progression, difficulté, technique et assurage","🧗","Évaluer",["Escalade"]],
     ["random","Tirage au sort","Choisir rapidement un élève","🎲","Organiser",["Tous"]],
     ["tests","Tests EPS","Tests et suivi des progrès","📋","Évaluer",["Athlétisme"]],
