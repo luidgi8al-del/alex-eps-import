@@ -100,6 +100,7 @@ Deno.serve(async req => {
 
   let input: Record<string,any>;
   try { input = await req.json(); } catch { return reply({ error: "Corps JSON invalide" }, 400); }
+  if (input.mode === "attachment_capabilities") return reply({ multipleAttachments: true, maxFiles: 10, maxTotalBytes: 3 * 1024 * 1024 });
   const slotId = String(input.slotId || "");
   const audience = String(input.audience || "");
   const subject = String(input.subject || "").trim();
@@ -114,11 +115,21 @@ Deno.serve(async req => {
   if (removalMode && !["parents", "parents_personalized"].includes(audience)) return reply({ error: "Le retrait ne peut être envoyé qu’aux parents" }, 400);
   if (subject.length > 180 || message.length > 8000) return reply({ error: "Message trop long" }, 400);
 
-  const attachment = input.attachment || null;
-  if (attachment) {
-    if (!["application/pdf", "image/png", "image/jpeg"].includes(String(attachment.type))) return reply({ error: "Type de pièce jointe refusé" }, 400);
-    if (!attachment.content || String(attachment.content).length > 4_300_000) return reply({ error: "Pièce jointe trop volumineuse" }, 400);
+  if (input.attachments != null && !Array.isArray(input.attachments)) return reply({ error: "Liste de pièces jointes invalide" }, 400);
+  const attachments = Array.isArray(input.attachments) ? input.attachments : input.attachment ? [input.attachment] : [];
+  if (attachments.length > 10) return reply({ error: "10 pièces jointes maximum" }, 400);
+  let attachmentBytes = 0;
+  const mailAttachments = [];
+  for (const attachment of attachments) {
+    if (!attachment || !["application/pdf", "image/png", "image/jpeg"].includes(String(attachment.type))) return reply({ error: "Type de pièce jointe refusé" }, 400);
+    const content = String(attachment.content || "").replace(/\s/g, "");
+    if (!content || content.length > 4_300_000 || content.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(content)) return reply({ error: "Pièce jointe invalide ou trop volumineuse" }, 400);
+    const bytes = Buffer.from(content, "base64");
+    attachmentBytes += bytes.length;
+    if (attachmentBytes > 3 * 1024 * 1024) return reply({ error: "Les pièces jointes dépassent 3 Mo au total" }, 400);
+    mailAttachments.push({ filename: String(attachment.name || "document"), content: bytes, contentType: String(attachment.type) });
   }
+  const attachmentNames = mailAttachments.map(file => file.filename).join("; ") || null;
 
   const teacherEmail = EMAIL.test(String(user.email || "").trim()) ? String(user.email).trim().toLowerCase() : GMAIL_USER;
   if (globalMode) {
@@ -231,7 +242,7 @@ Deno.serve(async req => {
         id: campaignId, institution_id: institutionId, user_id: user.id,
         sender_email: teacherEmail, sender_name: String(input.senderName || ""), source: "AS", channel: "as_account",
         reason, recipient_filter: recipientFilter, audience, subject, message_template: message,
-        attachment_name: attachment ? String(attachment.name || "document") : null, status: "sending"
+        attachment_name: attachmentNames, status: "sending"
       }, { onConflict: "id" });
       if (campaignError) return reply({ error: `Historique e-mail indisponible : ${campaignError.message}` }, 500);
       if (missing.length) {
@@ -259,7 +270,7 @@ Deno.serve(async req => {
         await mailer.sendMail({
           from: `"ASLVH" <${GMAIL_USER}>`, to: delivery.recipient, replyTo: teacherEmail,
           subject: personalizedSubject, html,
-          attachments: attachment ? [{ filename: String(attachment.name || "document"), content: Buffer.from(String(attachment.content), "base64"), contentType: String(attachment.type) }] : undefined
+          attachments: mailAttachments.length ? mailAttachments : undefined
         });
         sent++;
         historyRows.push({
@@ -378,7 +389,7 @@ Deno.serve(async req => {
     sender_email: teacherEmail, sender_name: String(input.senderName || slot.responsible_teacher || ""),
     source: "AS", channel: "as_account", reason: removalMode ? `removal_${String(input.removalReason || "free")}` : String(input.template || "information"),
     recipient_filter: removalMode ? `removed:${slot.id}:${ids[0]}` : `slot:${slot.id}`, audience, subject, message_template: message,
-    attachment_name: attachment ? String(attachment.name || "document") : null, status: "sending"
+    attachment_name: attachmentNames, status: "sending"
   });
   if (slotCampaignError) return reply({ error: `Historique e-mail indisponible : ${slotCampaignError.message}` }, 500);
   if (missing.length) {
@@ -405,11 +416,7 @@ Deno.serve(async req => {
           replyTo: teacherEmail,
           subject: personalizedSubject,
           html,
-          attachments: attachment ? [{
-            filename: String(attachment.name || "document"),
-            content: Buffer.from(String(attachment.content), "base64"),
-            contentType: String(attachment.type)
-          }] : undefined
+          attachments: mailAttachments.length ? mailAttachments : undefined
         });
         sent++;
         slotHistoryRows.push({

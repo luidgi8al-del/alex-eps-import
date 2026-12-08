@@ -85,17 +85,19 @@
       "MIME-Version: 1.0"
     ];
     let mime;
-    if (delivery.attachment?.content) {
+    const attachments = (Array.isArray(delivery.attachments) ? delivery.attachments : delivery.attachment ? [delivery.attachment] : []).filter(file=>file?.content);
+    if (attachments.length) {
       const boundary = `eps_lvh_${crypto.randomUUID().replaceAll("-", "")}`;
-      const filename = encodeURIComponent(delivery.attachment.name || "document");
-      mime = [
-        ...headers, `Content-Type: multipart/mixed; boundary="${boundary}"`, "",
-        `--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "",
-        wrapBase64(utf8Base64(delivery.message)), "",
-        `--${boundary}`, `Content-Type: ${delivery.attachment.type || "application/octet-stream"}; name*=UTF-8''${filename}`,
-        `Content-Disposition: attachment; filename*=UTF-8''${filename}`, "Content-Transfer-Encoding: base64", "",
-        wrapBase64(delivery.attachment.content), "", `--${boundary}--`, ""
-      ].join("\r\n");
+      const parts = [...headers, `Content-Type: multipart/mixed; boundary="${boundary}"`, "",
+        `--${boundary}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrapBase64(utf8Base64(delivery.message)), ""];
+      for (const attachment of attachments) {
+        const filename = encodeURIComponent(attachment.name || "document");
+        const type = /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(attachment.type || '') ? attachment.type : 'application/octet-stream';
+        parts.push(`--${boundary}`, `Content-Type: ${type}; name*=UTF-8''${filename}`,
+          `Content-Disposition: attachment; filename*=UTF-8''${filename}`, "Content-Transfer-Encoding: base64", "", wrapBase64(attachment.content), "");
+      }
+      parts.push(`--${boundary}--`, "");
+      mime = parts.join("\r\n");
     } else {
       mime = [...headers, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrapBase64(utf8Base64(delivery.message)), ""].join("\r\n");
     }

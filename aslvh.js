@@ -2050,7 +2050,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
         <label>Message<textarea id="asEmailMessage" rows="9" maxlength="8000" placeholder="Écrivez votre message ici"></textarea></label>
         <p class="as-email-help">Les champs {nom}, {prenom}, {classe} et {creneaux} sont remplacés automatiquement pour chaque élève. Tous les modèles restent modifiables.</p>
       </div></details>
-      <details class="ui-accordion" id="asEmailAttachmentStep"><summary>4. Pièce jointe facultative</summary><div class="as-email-section ui-accordion-body"><label>PDF ou image (3 Mo maximum)<input id="asEmailAttachment" type="file" accept="application/pdf,image/png,image/jpeg"></label></div></details>
+      <details class="ui-accordion" id="asEmailAttachmentStep"><summary>4. Pièces jointes facultatives</summary><div class="as-email-section ui-accordion-body"><label>PDF ou images · 10 fichiers, 3 Mo au total<input id="asEmailAttachment" type="file" multiple accept="application/pdf,image/png,image/jpeg"></label></div></details>
       ${gmailProfessionnelActif ? `<details class="ui-accordion" id="asEmailGmailStep"><summary><span>5. Gmail professionnel</span><small id="asEmailGmailStatus">${unssText(etatGmailOuverture.email)}</small></summary><div class="as-email-section ui-accordion-body">
         <p>Commencez par un brouillon test. Après l’avoir envoyé depuis Gmail et vérifié sa réception, préparez la campagne par petits lots.</p>
         <label>Adresse du test<input id="asEmailGmailTestAddress" type="email" autocomplete="email" placeholder="Votre adresse Hotmail"></label>
@@ -2078,6 +2078,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
   const reprendreEleveId = () => String(overlay.querySelector("#asEmailResumeStudent")?.value || "");
   const testEmailInput = overlay.querySelector("#asEmailGmailTestAddress");
   if (testEmailInput) testEmailInput.value = localStorage.getItem("eps_gmail_test_address") || "";
+  const piecesJointes = EpsEmailAttachments.mount(overlay,{onChange:()=>selectionModifiee()});
   let envoiEnCours = false;
   let envoiTermine = false;
   let brouillonsGmailPrepares = [];
@@ -2111,7 +2112,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
   casesFiltres("#asEmailCategoryFilters", [...categoriesEmail.filter(c => !c[0].startsWith("S") || rows.some(e => categorieEmail(e) === c[0])).map(c => [c[0], c[0], c[3]]),
     ...(rows.some(e => categorieEmail(e) === "unknown") ? [["unknown", "Non renseignée", "Catégorie ou sexe manquant"]] : [])], "category");
   casesFiltres("#asEmailSlotFilters", creneauxEmail.map(s => [String(s.id), unssSlotLabel(s)]), "slot");
-  const verrouillerDestinataires = bloque => overlay.querySelectorAll('#asEmailReasonStep input, #asEmailReasonStep select, #asEmailReasonStep button, #asEmailRecipients input, #asEmailRecipients select, #asEmailRecipients button').forEach(el => el.disabled = bloque);
+  const verrouillerDestinataires = bloque => { piecesJointes.lock(bloque);overlay.querySelectorAll('#asEmailReasonStep input, #asEmailReasonStep select, #asEmailReasonStep button, #asEmailRecipients input, #asEmailRecipients select, #asEmailRecipients button').forEach(el => el.disabled = bloque);};
   const normaliserRechercheAS = texte => String(texte || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
   const elevesVisibles = () => {
     const recherche = normaliserRechercheAS(overlay.querySelector("#asEmailManualSearch").value);
@@ -2376,7 +2377,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
       const state = await verifierCompteGmail();
       const livraison = construireBrouillons(testEmailInput.value.trim())[0];
       if (!livraison) throw Error("Aucun élève ne correspond au groupe choisi.");
-      livraison.attachment = await lirePieceJointeAS(overlay.querySelector("#asEmailAttachment").files[0]);
+      livraison.attachments = await piecesJointes.read();
       await createGmailDraft(livraison);
       afficherAccesBrouillons(`Brouillon test créé dans ${state.email}. Ouvrez Gmail, envoyez-le puis vérifiez sa réception avant de poursuivre.`);
     } catch (error) { resultat.innerHTML = `<span class="error">${unssText(error.message || "Création du brouillon impossible.")}</span>`; }
@@ -2404,8 +2405,8 @@ async function ouvrirEmailGlobalLicencies(rows) {
     let crees = 0;
     try {
       const state = await verifierCompteGmail();
-      const attachment = await lirePieceJointeAS(overlay.querySelector("#asEmailAttachment").files[0]);
-      lot.forEach(item => item.attachment = attachment);
+      const attachments = await piecesJointes.read();
+      lot.forEach(item => item.attachments = attachments);
       brouillonsGmailPrepares = [];
       await createGmailDrafts(lot, progression => {
         crees = progression.created;
@@ -2441,7 +2442,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
         campagneHistoriqueGmail = await createEmailHistoryCampaign({
           senderEmail: state.email, senderName: professeur, channel: "gmail", reason: raison(),
           recipientFilter: filtre(), audience: audience(), subject: overlay.querySelector("#asEmailSubject").value.trim(),
-          message: overlay.querySelector("#asEmailMessage").value.trim(), attachmentName: overlay.querySelector("#asEmailAttachment").files[0]?.name || ""
+          message: overlay.querySelector("#asEmailMessage").value.trim(), attachmentName: piecesJointes.names()
         });
       }
       await sendGmailDrafts(lotInitial, progression => {
@@ -2492,7 +2493,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
     overlay.querySelectorAll("[data-email-close]").forEach(b => b.disabled = true);
     bouton.disabled = true; resultat.textContent = resumeStudentId ? "Préparation de la reprise…" : `Préparation de ${lotsPrevus} lot(s)…`;
     try {
-      const attachment = await lirePieceJointeAS(overlay.querySelector("#asEmailAttachment").files[0]);
+      const attachmentPayload = await piecesJointes.forServer();
       const requestId = crypto.randomUUID();
       let offset = 0, envoyes = 0, echecs = 0, totalServeur = c.nombre, manquants = [];
       while (true) {
@@ -2500,7 +2501,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
         const nombreLots = Math.max(1, Math.ceil(totalServeur / 100));
         resultat.innerHTML = `<b>Envoi du lot ${numeroLot}/${nombreLots}…</b><span>${envoyes} e-mail(s) déjà envoyé(s).</span>`;
         const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
-          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, reason, audience: campagneAudience, subject, message, attachment, senderName: professeur,
+          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, reason, audience: campagneAudience, subject, message, ...attachmentPayload, senderName: professeur,
           // Un lot visible de 100 est traité en sous-étapes courtes : Supabase ne dépasse
           // ainsi plus sa limite de ressources après plusieurs dizaines de messages.
           batchOffset: offset, batchSize: 10, resumeStudentId
@@ -2532,6 +2533,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
     } finally {
       envoiEnCours = false; verrouillerDestinataires(false);
       overlay.querySelectorAll("[data-email-close]").forEach(b => b.disabled = false);
+      if (!envoiTermine) actualiser();
       if (envoiTermine) {
         overlay.querySelectorAll("main input, main select, main textarea, main button").forEach(el => el.disabled = true);
         overlay.querySelectorAll("footer button").forEach(el => el.hidden = el !== bouton);
@@ -2576,12 +2578,13 @@ async function ouvrirEmailCreneau(slot) {
         <label>Message<textarea id="asEmailMessage" rows="9" maxlength="8000"></textarea></label>
         <p class="as-email-help">Les champs {prenom}, {nom}, {enfant} et {classe} sont remplacés automatiquement pour chaque élève.</p>
       </div></details>
-      <details class="ui-accordion"><summary>3. Pièce jointe facultative</summary><div class="as-email-section ui-accordion-body"><label>Document de confirmation, PDF ou image (3 Mo maximum)<input id="asEmailAttachment" type="file" accept="application/pdf,image/png,image/jpeg"></label></div></details>
+      <details class="ui-accordion"><summary>3. Pièces jointes facultatives</summary><div class="as-email-section ui-accordion-body"><label>Document de confirmation, PDF ou images · 10 fichiers, 3 Mo au total<input id="asEmailAttachment" type="file" multiple accept="application/pdf,image/png,image/jpeg"></label></div></details>
       <div class="as-email-result" id="asEmailResult"></div>
     </main>
     <footer><button type="button" class="secondary" data-email-close>Annuler</button><button type="button" id="asEmailSend" disabled>Envoyer</button></footer>
   </section>`;
   document.body.appendChild(overlay);
+  const piecesJointes = EpsEmailAttachments.mount(overlay);
 
   const heure = [slot.start_time, slot.end_time].filter(Boolean).join("–") || "horaire à préciser";
   const jour = capitaliseJour(slot.day_of_week || "");
@@ -2675,20 +2678,21 @@ async function ouvrirEmailCreneau(slot) {
     }
     if (!subject || !message) { resultat.textContent = "L’objet et le message sont obligatoires."; return; }
     if (!confirm(`Envoyer ${c.nombre} e-mail(s) séparés et confidentiels ?`)) return;
-    bouton.disabled = true; resultat.textContent = "Envoi en cours…";
+    bouton.disabled = true; piecesJointes.lock(true); resultat.textContent = "Envoi en cours…";
     try {
-      const attachment = await lirePieceJointeAS(overlay.querySelector("#asEmailAttachment").files[0]);
+      const attachmentPayload = await piecesJointes.forServer();
       const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
         requestId: crypto.randomUUID(), slotId: slot.id, audience: audience(), subject, message,
         template: overlay.querySelector("#asEmailTemplate").value, selectedDate: overlay.querySelector("#asEmailDate").value || null,
-        attachment, senderName: professeur
+        ...attachmentPayload, senderName: professeur
       }) });
       const bilan = await response.json();
+      if(!response.ok)throw Error(bilan.error||"L’envoi a échoué.");
       resultat.innerHTML = `<b>${bilan.sent || 0} e-mail(s) envoyé(s).</b>${bilan.failed ? `<span>${bilan.failed} échec(s).</span>` : ""}${bilan.missing?.length ? `<span>${bilan.missing.length} élève(s) sans adresse adaptée.</span>` : ""}`;
       if (!bilan.failed) bouton.textContent = "Envoyé";
     } catch (error) {
       resultat.textContent = error.message || "L’envoi a échoué.";
-      bouton.disabled = false;
+      bouton.disabled = false;piecesJointes.lock(false);
     }
   };
 }
