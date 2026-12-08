@@ -476,6 +476,28 @@ function ongletJustificatifs_() {
   return onglet;
 }
 
+/**
+ * L'annee scolaire d'une dispense, d'apres sa date de debut : "2026-2027" de aout 2026 a juillet
+ * 2027 (aout compte deja pour l'annee qui commence : pre-rentree). Sans date, l'annee en cours.
+ */
+function anneeScolaire_(iso) {
+  var m = /^(\d{4})-(\d{2})/.exec(String(iso || ''));
+  var an, mois;
+  if (m) { an = Number(m[1]); mois = Number(m[2]); }
+  else { var d = new Date(); an = d.getFullYear(); mois = d.getMonth() + 1; }
+  var depart = mois >= 8 ? an : an - 1;
+  return depart + '-' + (depart + 1);
+}
+
+/** Le sous-dossier de l'annee dans le dossier des justificatifs, cree au premier besoin. */
+function dossierAnnee_(dossier, annee, cache) {
+  if (cache[annee]) return cache[annee];
+  var existants = dossier.getFoldersByName(annee);
+  var sous = existants.hasNext() ? existants.next() : dossier.createFolder(annee);
+  cache[annee] = sous;
+  return sous;
+}
+
 function nomFichier_(p) {
   var jour = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : '?'; };
   var nom = [p.nom, p.classe].filter(function (x) { return x; }).join(' - ');
@@ -491,6 +513,7 @@ function nomFichier_(p) {
 function rangerJustificatifs_() {
   var debut = Date.now();
   var dossier = dossierJustificatifs_();
+  var parAnnee = {};
   var onglet = ongletJustificatifs_();
   var dernier = onglet.getLastRow();
   var lignes = dernier > 1 ? onglet.getRange(2, 1, dernier - 1, 3).getValues() : [];
@@ -515,7 +538,7 @@ function rangerJustificatifs_() {
     });
     (reponse.photos || []).forEach(function (p) {
       var blob = Utilities.newBlob(Utilities.base64Decode(p.base64), p.type, nomFichier_(p));
-      var fichier = dossier.createFile(blob);
+      var fichier = dossierAnnee_(dossier, anneeScolaire_(p.debut), parAnnee).createFile(blob);
       ranges[p.id] = { fichier: fichier.getId(), dispense: p.dispense };
       total++;
     });

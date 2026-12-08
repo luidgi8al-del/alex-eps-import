@@ -122,6 +122,9 @@ l'application ou le site — la supprimer reste possible depuis l'onglet **Pass�
   l'application) dans le dossier Drive **« Dispenses EPS - justificatifs »**, créé au premier
   passage dans le Drive du compte qui a installé les déclencheurs. Les anciennes photos y vont aussi,
   par paquets de 8 à chaque actualisation.
+- Dans ce dossier, un sous-dossier par année scolaire (`2026-2027`, `2027-2028`…), créé tout
+  seul à la première photo de l'année. L'année se lit sur la date de début de la dispense ; août
+  compte déjà pour l'année qui commence.
 - Fichier nommé `NOM Prénom - classe - du JJ-MM-AAAA au JJ-MM-AAAA.jpg`. Une seule photo par
   dispense : la plus récente, comme dans l'application et le site.
 - Une dispense supprimée envoie sa photo **à la corbeille du Drive** (récupérable 30 jours). Si la
