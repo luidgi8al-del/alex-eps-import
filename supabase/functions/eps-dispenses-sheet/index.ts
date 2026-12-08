@@ -5,6 +5,8 @@
  *   - "lister"   : le Sheet demande l'etat des dispenses et se reecrit avec (toutes les N minutes).
  *   - "ecrire"   : l'infirmerie saisit une ligne, le Sheet l'envoie ici, elle entre dans la base.
  *   - "supprimer": une ligne retiree du Sheet efface la dispense correspondante.
+ *   - "photos"   : les photos de justificatif, par petits paquets, pour le dossier Drive de
+ *                  l'infirmerie ; et celles qui n'ont plus lieu d'y etre (dispense supprimee).
  *
  * Pourquoi une fonction plutot qu'un appel direct a PostgREST depuis le Sheet : une cle de base
  * collee dans un script Google serait lisible par toute personne ayant acces au fichier, et
@@ -400,6 +402,102 @@ Deno.serve(async (req) => {
           modifie: d.updated_at
         };
       })
+    });
+  }
+
+  // ---- Photos : les justificatifs vont dans un dossier Drive reserve a l'infirmerie ------------
+  // La photo n'est lisible en base que par le professeur qui l'a prise. Ce dossier en est la copie
+  // pour l'infirmerie, voulue par l'administrateur : il le partage avec elle seule.
+  //
+  // Le Sheet envoie la liste des photos qu'il a deja rangees ("deja"). On lui rend :
+  //   - au plus "max" photos nouvelles, avec leur contenu (une photo pese environ 200 Ko : un
+  //     paquet par actualisation tient dans le temps d'execution d'un script Google) ;
+  //   - "retirees" : celles qu'il a rangees et qui n'ont plus lieu d'etre (dispense supprimee,
+  //     photo remplacee par une plus recente, photo effacee) ;
+  //   - "reste" : combien de nouvelles attendent encore le paquet suivant.
+  if (action === "photos") {
+    const deja = new Set((Array.isArray(requete.deja) ? requete.deja : []).map(String));
+    const max = Math.min(Math.max(Number(requete.max) || 8, 1), 20);
+    // PostgREST plafonne chaque reponse : on lit par pages, sinon une partie disparaitrait
+    // sans bruit et serait prise pour des photos retirees.
+    const toutes = async <T>(page: (de: number, a: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+      const lignes: T[] = [];
+      for (let de = 0; ; de += 1000) {
+        const { data, error } = await page(de, de + 999);
+        if (error) throw new Error(error.message);
+        lignes.push(...(data || []));
+        if (!data || data.length < 1000) return lignes;
+      }
+    };
+    let dispenses: { id: string; student_id: string; class_id: string; unss_student_id: string | null;
+      student_last_name: string | null; student_first_name: string | null; class_name: string | null;
+      start_date: string; end_date: string }[];
+    let photos: { id: string; dispensation_id: string; created_at: string }[];
+    try {
+      dispenses = await toutes((de, a) => admin.from("health_dispensations")
+        .select("id, student_id, class_id, unss_student_id, student_last_name, student_first_name, class_name, start_date, end_date")
+        .eq("institution_id", institutionId).eq("deleted", false).order("id").range(de, a));
+      photos = await toutes((de, a) => admin.from("health_dispensation_photos")
+        .select("id, dispensation_id, created_at").eq("deleted", false).order("id").range(de, a));
+    } catch (e) { return repondre({ error: (e as Error).message }, 500); }
+
+    // Une dispense de l'etablissement, sa photo la plus recente : c'est celle que montrent
+    // l'application et le site.
+    const parId = new Map(dispenses.map(d => [d.id, d]));
+    const recente = new Map<string, { id: string; dispensation_id: string; created_at: string }>();
+    photos.forEach(p => {
+      if (!parId.has(p.dispensation_id)) return;
+      const avant = recente.get(p.dispensation_id);
+      if (!avant || String(p.created_at) > String(avant.created_at)) recente.set(p.dispensation_id, p);
+    });
+    const actives = new Set([...recente.values()].map(p => p.id));
+    const retirees = [...deja].filter(id => !actives.has(id));
+    // Les plus anciennes d'abord : le dossier se remplit dans l'ordre des dispenses.
+    const nouvelles = [...recente.values()].filter(p => !deja.has(p.id))
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    const paquet = nouvelles.slice(0, max);
+
+    const contenus = new Map<string, string>();
+    if (paquet.length) {
+      const { data, error } = await admin.from("health_dispensation_photos")
+        .select("id, photo_data").in("id", paquet.map(p => p.id));
+      if (error) return repondre({ error: error.message }, 500);
+      (data || []).forEach(p => contenus.set(p.id, String(p.photo_data || "")));
+    }
+    // Le nom et la classe, pour un fichier qu'on reconnait sans l'ouvrir.
+    const idsEleves = [...new Set(paquet.map(p => parId.get(p.dispensation_id)!.student_id).filter(Boolean))];
+    const eleves = new Map<string, { nom: string; classId: string }>();
+    if (idsEleves.length) {
+      const { data: es } = await admin.from("students").select("id, last_name, first_name, class_id").in("id", idsEleves);
+      (es || []).forEach(e => eleves.set(e.id, {
+        nom: `${String(e.last_name || "").toUpperCase()} ${e.first_name || ""}`.trim(), classId: e.class_id }));
+    }
+    const idsClasses = [...new Set([...paquet.map(p => parId.get(p.dispensation_id)!.class_id),
+      ...[...eleves.values()].map(e => e.classId)].filter(Boolean))];
+    const classes = new Map<string, string>();
+    if (idsClasses.length) {
+      const { data: cs } = await admin.from("classes").select("id, name").in("id", idsClasses);
+      (cs || []).forEach(c => classes.set(c.id, c.name));
+    }
+
+    return repondre({
+      photos: paquet.flatMap(p => {
+        const d = parId.get(p.dispensation_id)!;
+        const contenu = contenus.get(p.id) || "";
+        const m = /^data:image\/(jpeg|png);base64,(.+)$/s.exec(contenu);
+        if (!m) return [];
+        const recopie = `${String(d.student_last_name || "").toUpperCase()} ${d.student_first_name || ""}`.trim();
+        const eleve = eleves.get(d.student_id);
+        return [{
+          id: p.id, dispense: d.id,
+          nom: eleve?.nom || recopie || "Élève",
+          classe: classes.get(d.class_id) || (eleve ? classes.get(eleve.classId) : "") || d.class_name || "",
+          debut: d.start_date, fin: d.end_date,
+          type: m[1] === "png" ? "image/png" : "image/jpeg", base64: m[2]
+        }];
+      }),
+      retirees,
+      reste: nouvelles.length - paquet.length
     });
   }
 

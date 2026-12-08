@@ -115,3 +115,19 @@ l'application ou le site — la supprimer reste possible depuis l'onglet **Pass�
   c'est le Sheet qui vient lire, toutes les 5 minutes. L'autre sens, lui, est immédiat.
 - **La colonne `id` est masquée** et ne doit pas être modifiée : c'est elle qui relie une ligne du
   Sheet à la dispense correspondante. Sans elle, une correction créerait un doublon.
+
+## Photos des justificatifs dans le Drive
+
+- À chaque actualisation, le script range les photos de dispense (prises sur le site ou
+  l'application) dans le dossier Drive **« Dispenses EPS - justificatifs »**, créé au premier
+  passage dans le Drive du compte qui a installé les déclencheurs. Les anciennes photos y vont aussi,
+  par paquets de 8 à chaque actualisation.
+- Fichier nommé `NOM Prénom - classe - du JJ-MM-AAAA au JJ-MM-AAAA.jpg`. Une seule photo par
+  dispense : la plus récente, comme dans l'application et le site.
+- Une dispense supprimée envoie sa photo **à la corbeille du Drive** (récupérable 30 jours). Si la
+  passerelle annonçait soudain la disparition de la plupart des photos, le script ne jette rien.
+- **Ce dossier contient des certificats médicaux : ne le partager qu'avec l'infirmerie.**
+- L'onglet masqué `Justificatifs (ne pas modifier)` retient ce qui est déjà rangé. Ne pas y toucher.
+- **Après avoir collé la nouvelle version du script**, lancer une fois `actualiser` à la main
+  depuis l'éditeur : Google demande alors l'autorisation d'accéder au Drive. Sans elle, le
+  déclencheur des 5 minutes met le tableau à jour mais ne range aucune photo.
