@@ -100,7 +100,7 @@ Deno.serve(async req => {
 
   let input: Record<string,any>;
   try { input = await req.json(); } catch { return reply({ error: "Corps JSON invalide" }, 400); }
-  if (input.mode === "attachment_capabilities") return reply({ multipleAttachments: true, maxFiles: 10, maxTotalBytes: 3 * 1024 * 1024 });
+  if (input.mode === "attachment_capabilities") return reply({ multipleAttachments: true, officeFormats: true, maxFiles: 10, maxTotalBytes: 3 * 1024 * 1024 });
   const slotId = String(input.slotId || "");
   const audience = String(input.audience || "");
   const subject = String(input.subject || "").trim();
@@ -120,14 +120,33 @@ Deno.serve(async req => {
   if (attachments.length > 10) return reply({ error: "10 pièces jointes maximum" }, 400);
   let attachmentBytes = 0;
   const mailAttachments = [];
+  // Formats acceptes : PDF, images, documents Office / LibreOffice sans macros (memes listes sur
+  // le site et l'application). L'extension decide du type envoye, et le debut du fichier doit
+  // correspondre : un .docx est une archive ZIP, un PDF commence par %PDF, etc.
+  const FORMATS: Record<string, { type: string; signature: number[] }> = {
+    pdf: { type: "application/pdf", signature: [0x25, 0x50, 0x44, 0x46] },
+    png: { type: "image/png", signature: [0x89, 0x50, 0x4e, 0x47] },
+    jpg: { type: "image/jpeg", signature: [0xff, 0xd8, 0xff] },
+    jpeg: { type: "image/jpeg", signature: [0xff, 0xd8, 0xff] },
+    docx: { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", signature: [0x50, 0x4b, 0x03, 0x04] },
+    xlsx: { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", signature: [0x50, 0x4b, 0x03, 0x04] },
+    pptx: { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation", signature: [0x50, 0x4b, 0x03, 0x04] },
+    odt: { type: "application/vnd.oasis.opendocument.text", signature: [0x50, 0x4b, 0x03, 0x04] },
+    ods: { type: "application/vnd.oasis.opendocument.spreadsheet", signature: [0x50, 0x4b, 0x03, 0x04] },
+    odp: { type: "application/vnd.oasis.opendocument.presentation", signature: [0x50, 0x4b, 0x03, 0x04] }
+  };
   for (const attachment of attachments) {
-    if (!attachment || !["application/pdf", "image/png", "image/jpeg"].includes(String(attachment.type))) return reply({ error: "Type de pièce jointe refusé" }, 400);
+    // Sans extension, le type annonce suffit s'il est accepte ; une extension inconnue est refusee.
+    const extension = String(attachment?.name || "").toLowerCase().match(/\.([a-z0-9]{1,5})$/)?.[1] || "";
+    const format = extension ? FORMATS[extension] : Object.values(FORMATS).find(f => f.type === String(attachment?.type));
+    if (!attachment || !format || String(attachment.type) !== format.type) return reply({ error: "Type de pièce jointe refusé" }, 400);
     const content = String(attachment.content || "").replace(/\s/g, "");
     if (!content || content.length > 4_300_000 || content.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(content)) return reply({ error: "Pièce jointe invalide ou trop volumineuse" }, 400);
     const bytes = Buffer.from(content, "base64");
+    if (!format.signature.every((octet, i) => bytes[i] === octet)) return reply({ error: "Pièce jointe refusée : son contenu ne correspond pas à son format" }, 400);
     attachmentBytes += bytes.length;
     if (attachmentBytes > 3 * 1024 * 1024) return reply({ error: "Les pièces jointes dépassent 3 Mo au total" }, 400);
-    mailAttachments.push({ filename: String(attachment.name || "document"), content: bytes, contentType: String(attachment.type) });
+    mailAttachments.push({ filename: String(attachment.name || "document"), content: bytes, contentType: format.type });
   }
   const attachmentNames = mailAttachments.map(file => file.filename).join("; ") || null;
 

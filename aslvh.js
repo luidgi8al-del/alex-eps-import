@@ -1774,13 +1774,13 @@ function emailsAS(value) {
 
 function lirePieceJointeAS(file) {
   if (!file) return Promise.resolve(null);
-  const autorises = ["application/pdf", "image/png", "image/jpeg"];
-  if (!autorises.includes(file.type)) throw new Error("La pièce jointe doit être un PDF, une image PNG ou JPEG.");
+  const type = globalThis.EpsEmailAttachments?.typeOf(file);
+  if (!type) throw new Error("Formats acceptés : PDF, PNG, JPEG, Word, Excel, PowerPoint ou LibreOffice.");
   if (file.size > 3 * 1024 * 1024) throw new Error("La pièce jointe ne doit pas dépasser 3 Mo.");
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Impossible de lire la pièce jointe."));
-    reader.onload = () => resolve({ name: file.name, type: file.type, content: String(reader.result || "").split(",")[1] || "" });
+    reader.onload = () => resolve({ name: file.name, type, content: String(reader.result || "").split(",")[1] || "" });
     reader.readAsDataURL(file);
   });
 }
@@ -2050,7 +2050,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
         <label>Message<textarea id="asEmailMessage" rows="9" maxlength="8000" placeholder="Écrivez votre message ici"></textarea></label>
         <p class="as-email-help">Les champs {nom}, {prenom}, {classe} et {creneaux} sont remplacés automatiquement pour chaque élève. Tous les modèles restent modifiables.</p>
       </div></details>
-      <details class="ui-accordion" id="asEmailAttachmentStep"><summary>4. Pièces jointes facultatives</summary><div class="as-email-section ui-accordion-body"><label>PDF ou images · 10 fichiers, 3 Mo au total<input id="asEmailAttachment" type="file" multiple accept="application/pdf,image/png,image/jpeg"></label></div></details>
+      <details class="ui-accordion" id="asEmailAttachmentStep"><summary>4. Pièces jointes facultatives</summary><div class="as-email-section ui-accordion-body"><label>PDF, images, Word, Excel, PowerPoint ou LibreOffice · 10 fichiers, 3 Mo au total<input id="asEmailAttachment" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.odt,.ods,.odp"></label></div></details>
       ${gmailProfessionnelActif ? `<details class="ui-accordion" id="asEmailGmailStep"><summary><span>5. Gmail professionnel</span><small id="asEmailGmailStatus">${unssText(etatGmailOuverture.email)}</small></summary><div class="as-email-section ui-accordion-body">
         <p>Commencez par un brouillon test. Après l’avoir envoyé depuis Gmail et vérifié sa réception, préparez la campagne par petits lots.</p>
         <label>Adresse du test<input id="asEmailGmailTestAddress" type="email" autocomplete="email" placeholder="Votre adresse Hotmail"></label>
@@ -2578,7 +2578,7 @@ async function ouvrirEmailCreneau(slot) {
         <label>Message<textarea id="asEmailMessage" rows="9" maxlength="8000"></textarea></label>
         <p class="as-email-help">Les champs {prenom}, {nom}, {enfant} et {classe} sont remplacés automatiquement pour chaque élève.</p>
       </div></details>
-      <details class="ui-accordion"><summary>3. Pièces jointes facultatives</summary><div class="as-email-section ui-accordion-body"><label>Document de confirmation, PDF ou images · 10 fichiers, 3 Mo au total<input id="asEmailAttachment" type="file" multiple accept="application/pdf,image/png,image/jpeg"></label></div></details>
+      <details class="ui-accordion"><summary>3. Pièces jointes facultatives</summary><div class="as-email-section ui-accordion-body"><label>Document de confirmation, PDF, images, Word, Excel, PowerPoint ou LibreOffice · 10 fichiers, 3 Mo au total<input id="asEmailAttachment" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.odt,.ods,.odp"></label></div></details>
       <div class="as-email-result" id="asEmailResult"></div>
     </main>
     <footer><button type="button" class="secondary" data-email-close>Annuler</button><button type="button" id="asEmailSend" disabled>Envoyer</button></footer>
