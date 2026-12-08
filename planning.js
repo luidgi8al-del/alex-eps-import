@@ -1477,9 +1477,9 @@ function renderPlanningEpsGrid() {
   const profsParJour = {};
   html += `<div class="planningSubCell vide"></div>`;
   PLANNING_DAYS.forEach(d => {
-    const { profs } = placementParEnseignant(slots.filter(x => x.day_of_week === d.key));
+    const { profs, largeurs } = placementParEnseignant(slots.filter(x => x.day_of_week === d.key));
     profsParJour[d.key] = profs;
-    html += `<div class="planningSubCell"><div style="display:grid; grid-template-columns:repeat(${Math.max(1, profs.length)}, minmax(0,1fr))">`
+    html += `<div class="planningSubCell"><div style="display:grid; grid-template-columns:${largeurs.length ? largeurs.map(n => `minmax(0,${n}fr)`).join(" ") : "1fr"}">`
       + (profs.length ? profs.map(n => `<span title="${planningText(n)}">${planningText(n.slice(0, 3))}</span>`).join("") : "<span></span>")
       + `</div></div>`;
   });
@@ -1494,19 +1494,19 @@ function renderPlanningEpsGrid() {
   PLANNING_DAYS.forEach((d, dayIdx) => {
     html += `<div class="planningDayCol${d.key === TODAY_DAY_KEY ? " today" : ""}${d.key === "SAMEDI" ? " weekend" : ""}" style="grid-column:${dayIdx + 2}; position:relative;">`;
     const daySlots = slots.filter(s => s.day_of_week === d.key);
-    const { profs: profsDuJour, placement: placementDuJour } = placementParEnseignant(daySlots);
+    const { profs: profsDuJour, placement: placementDuJour, largeurs, totalUnites } = placementParEnseignant(daySlots);
     // Un filet fin marque la limite entre deux enseignants, sans concurrencer le filet epais
     // qui separe les jours.
     for (let i = 1; i < profsDuJour.length; i++) {
-      html += `<div class="profSep" style="left:${i * 100 / profsDuJour.length}%"></div>`;
+      html += `<div class="profSep" style="left:${largeurs.slice(0, i).reduce((sum, n) => sum + n, 0) * 100 / totalUnites}%"></div>`;
     }
     daySlots.forEach(s => {
       const top = ((planningStartMinutes(s) - PLANNING_START_HOUR * 60) / PLANNING_SLOT_MIN) * PLANNING_ROW_PX;
       const height = (s.duration_minutes / PLANNING_SLOT_MIN) * PLANNING_ROW_PX - 2;
       const conflict = conflictIdx.has(slots.indexOf(s));
       const place = placementDuJour.get(s.id) || { colonne: 0, sousIndex: 0, sousTotal: 1 };
-      const largeurColonne = 100 / Math.max(1, profsDuJour.length);
-      const gauche = place.colonne * largeurColonne + place.sousIndex * largeurColonne / place.sousTotal;
+      const largeurColonne = (largeurs[place.colonne] || 1) * 100 / totalUnites;
+      const gauche = largeurs.slice(0, place.colonne).reduce((sum, n) => sum + n, 0) * 100 / totalUnites + place.sousIndex * largeurColonne / place.sousTotal;
       const largeur = largeurColonne / place.sousTotal;
       // Toutes periodes : les quatre activites sont empilees, comme sur le planning personnel.
       // La case est etroite - une colonne par enseignant - donc chaque ligne est reduite jusqu'a
@@ -1619,18 +1619,22 @@ function repartirEnColonnes(creneaux) {
 function placementParEnseignant(creneauxDuJour) {
   const profs = [...new Set(creneauxDuJour.map(s => nomCourtEnseignant(s.teacher_label) || "?"))].sort();
   const placement = new Map();
+  const largeurs = [];
   profs.forEach((nom, colonne) => {
     const siens = creneauxDuJour.filter(s => (nomCourtEnseignant(s.teacher_label) || "?") === nom);
     // Un professeur n'a normalement pas deux cours a la meme heure, ses creneaux s'enchainent.
     // Si la base en contenait malgre tout, sa colonne se coupe plutot que de laisser une case
     // en cacher une autre : une donnee ne doit pas disparaitre en silence.
     const interne = repartirEnColonnes(siens);
+    // Chaque sous-colonne conserve la largeur minimale d’une case normale.
+    // Le professeur ayant deux cours superposés ne doit pas recevoir deux demi-cases illisibles.
+    largeurs.push(Math.max(1, ...[...interne.values()].map(p => p.total)));
     siens.forEach(s => {
       const sous = interne.get(s.id) || { index: 0, total: 1 };
       placement.set(s.id, { colonne, sousIndex: sous.index, sousTotal: Math.max(1, sous.total) });
     });
   });
-  return { profs, placement };
+  return { profs, placement, largeurs, totalUnites: Math.max(1, largeurs.reduce((sum, n) => sum + n, 0)) };
 }
 
 /**
@@ -1638,7 +1642,7 @@ function placementParEnseignant(creneauxDuJour) {
  * tombe a deux lettres ; on prend nettement plus large, l'equipe preferant faire defiler la
  * grille vers la droite plutot que de dechiffrer des libelles de trois lettres.
  */
-const LARGEUR_CASE_MIN = 42;
+const LARGEUR_CASE_MIN = 44;
 
 /**
  * Largeurs des colonnes de Planning global EPS, une journee a la fois.
@@ -1652,8 +1656,8 @@ function largeursColonnesEps(slots) {
   const parJour = {};
   PLANNING_DAYS.forEach(d => {
     // Autant de colonnes que d'enseignants ce jour-la, puisque chacun garde la sienne.
-    const { profs } = placementParEnseignant(slots.filter(x => x.day_of_week === d.key));
-    parJour[d.key] = Math.max(1, profs.length);
+    const { totalUnites } = placementParEnseignant(slots.filter(x => x.day_of_week === d.key));
+    parJour[d.key] = totalUnites;
   });
   const colonnes = PLANNING_DAYS.map(d =>
     `minmax(${Math.max(110, parJour[d.key] * LARGEUR_CASE_MIN)}px, 1fr)`).join(" ");
