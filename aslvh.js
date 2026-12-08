@@ -2704,7 +2704,28 @@ async function ouvrirFicheCreneau(slot) {
   panel.classList.add("ui-modal-panel");
   panel.innerHTML = `<div class="ui-modal-head"><div><small>CRÉNEAU AS</small><h2>${unssText(slot.activity_name)}</h2></div><button class="ui-modal-close" id="asClose" aria-label="Fermer">×</button></div><div class="ui-modal-body"><section class="as-main-card"><div class="as-main-title"><i>${iconeActiviteAS(slot.activity_name)}</i><div><h2>${unssText(slot.activity_name)}</h2><p>⌖ ${unssText(slot.location || "Lieu non renseigné")}</p><p>👤 ${unssText(slot.responsible_teacher || "Professeur non attribué")}</p><p>▣ ${unssText(capitaliseJour(slot.day_of_week))} · ${unssText(slot.start_time || "")}–${unssText(slot.end_time || "")}</p></div></div></section><div class="ui-indicator-grid"><button class="ui-indicator" id="asMetricInscrits"><i>♟</i><span><b>${elevesDuCreneau(slot.id).length}</b><small>élèves inscrits</small></span></button><div class="ui-indicator"><i>▣</i><span><b>${seancesDuCreneau(slot.id).length}</b><small>appels enregistrés</small></span></div></div><div class="as-action-grid"><button id="asStudents">♟＋<b>Élèves</b></button><button id="asBalance">▥<b>Bilan</b></button></div><div class="top" style="margin:12px 0"><div class="muted">Les appels se créent et se modifient uniquement depuis l’onglet <strong>Appel AS</strong>.</div><details class="ui-actions"><summary>Actions</summary><div class="ui-actions-menu"><button id="asEmail">✉ Envoyer un e-mail</button><button id="asExport">⇩ Télécharger</button><button id="asEdit">✎ Modifier le créneau</button><button class="danger" id="asDelete">⌫ Supprimer ce créneau</button></div></details></div><section class="as-about"><h3>▤ À propos</h3><p>${unssText(slot.notes || "Créneau ouvert aux élèves inscrits. Pensez à vérifier le matériel et les dispenses avant l’appel.")}</p></section></div>`;
   asClose.onclick=()=>fermerFenetreUnss(); asStudents.onclick=()=>ouvrirElevesCreneau(slot); asBalance.onclick=()=>ouvrirBilanCreneau(slot); asExport.onclick=()=>showCreneauExport(slot,elevesDuCreneau(slot.id)); asEmail.onclick=()=>ouvrirEmailCreneau(slot);asEdit.onclick=()=>openUnssSlotPanel(slot);asDelete.onclick=()=>supprimerCreneau(slot.id);
+  const extraireEmails=document.createElement('button');
+  extraireEmails.id='asExtractEmails';extraireEmails.type='button';extraireEmails.textContent='⇩ Extraire les e-mails';
+  document.getElementById('asExport').after(extraireEmails);
+  extraireEmails.onclick=()=>{
+    try { exporterEmailsCreneau(slot); }
+    catch(error) { alert(error.message||'Le fichier Excel n’a pas pu être créé.'); }
+  };
   document.getElementById("asMetricInscrits").onclick=()=>ouvrirListeInscritsCreneau(slot);
+}
+
+/** Tous les inscrits actifs du créneau, sans dépendre des filtres ou de la pagination. */
+function exporterEmailsCreneau(slot) {
+  const ids=new Set(unssInscriptions.filter(i=>!i.deleted&&String(i.slot_id)===String(slot.id)).map(i=>String(i.student_id)));
+  const students=unssStudents.filter(s=>!s.deleted&&ids.has(String(s.id))).sort((a,b)=>String(a.last_name||'').localeCompare(String(b.last_name||''),'fr')||String(a.first_name||'').localeCompare(String(b.first_name||''),'fr'));
+  if(!students.length)throw Error('Aucun élève inscrit dans ce créneau : aucun fichier à extraire.');
+  const parents=s=>[...new Map([s.parent_email,s.parent1_email,s.parent2_email].flatMap(value=>String(value||'').split(/[;,\n]+/)).map(value=>value.trim()).filter(Boolean).map(value=>[value.toLowerCase(),value])).values()].join(' ; ');
+  EpsToolDocuments.download({
+    title:`E-mails AS — ${slot.activity_name||'Créneau'} — ${slot.day_of_week||''} ${slot.start_time||''}`.trim(),
+    context:`${students.length} élève(s) inscrit(s) · Les adresses non renseignées restent vides.`,
+    headers:['Nom','Prénom','E-mail élève','E-mail parent(s)'],
+    rows:students.map(s=>[s.last_name||'',s.first_name||'',s.student_email||'',parents(s)])
+  },'Excel');
 }
 
 /** Nombre d'eleves ayant place ce creneau dans l'un de leurs trois voeux. */
