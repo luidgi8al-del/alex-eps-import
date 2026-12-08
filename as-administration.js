@@ -7,6 +7,8 @@
     section.innerHTML=`<h3>📄 Formulaire pour l’administration</h3><p>Ces informations complètent le formulaire de sortie.</p><div class="as-form-grid">${defs.map(([key,label])=>`<label>${label}${['objectives','expenses'].includes(key)?`<textarea data-admin-field="${key}" rows="3">${esc(saved[key]||'')}</textarea>`:`<input data-admin-field="${key}" value="${esc(saved[key]||(key==='responsible'?(details.accompanyingTeacher||'').split('\n')[0]:''))}" ${key==='phone'?'type="tel"':''}>`}</label>`).join('')}</div><label class="as-travel-toggle"><input type="checkbox" data-admin-field="busRequired" ${saved.busRequired??/\bbus\b|autocar/i.test(details.transportMethod||'')?'checked':''}><span>Bus nécessaire — l’intendance sera ajoutée aux destinataires</span></label><button type="button" class="secondary" data-admin-create>Créer le formulaire pour l’administration</button>`;
     panel.querySelector('.as-date-actions').before(section);
     const status=document.createElement('div');status.dataset.adminDateStatus='';section.querySelector('h3').after(status);
+    const mark=document.createElement('button');mark.type='button';mark.className='secondary';mark.dataset.adminDeclare='';mark.textContent='Déjà envoyé hors du site ?';status.after(mark);
+    mark.onclick=()=>{const error=panel.querySelector('#asDateError');error.textContent='';try{const s=getSnapshot();open({...s,details:{...s.details,administration:collect(panel)}},{manual:true,onSaved:section.refreshAdministrationStatus});}catch(e){error.textContent=e.message;}};
     section.refreshAdministrationStatus=()=>{if(!section.isConnected)return;try{const s=getSnapshot();status.innerHTML=AsAdministrationTracking.describe({...s,details:{...s.details,administration:collect(panel)}});}catch{status.textContent='Renseignez la date et l’intitulé pour suivre les envois.';}};
     panel.addEventListener('change',section.refreshAdministrationStatus);
     AsAdministrationTracking.load(true).then(section.refreshAdministrationStatus);
@@ -21,7 +23,7 @@
   function collect(panel){const result={};panel.querySelectorAll('[data-admin-field]').forEach(input=>result[input.dataset.adminField]=input.type==='checkbox'?input.checked:input.value.trim());return result;}
   function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
   async function base64(blob){const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
-  function open(snapshot){
+  function open(snapshot,{manual=false,onSaved=()=>{}}={}){
     const docs=AsAdministrationDocuments,track=AsAdministrationTracking,actor=session?.user_id;let m=docs.model(snapshot,'form');
     document.getElementById('asAdministrationOverlay')?.remove();
     const overlay=document.createElement('div');overlay.id='asAdministrationOverlay';overlay.className='ui-modal-overlay open';
@@ -81,7 +83,7 @@
       if(!current())throw Error('Le compte EPS a changé. Aucun nouvel envoi n’a été lancé.');
     }
     async function persistReceipt(){
-      await track.save(pendingReceipt.payload,pendingReceipt.id,actor);pendingReceipt=null;showTracking();
+      await track.save(pendingReceipt.payload,pendingReceipt.id,actor);pendingReceipt=null;showTracking();onSaved();
     }
     q('[data-admin-save-receipt]').onclick=async()=>{if(busy||!pendingReceipt||!current())return;lock(true);try{await persistReceipt();result.textContent='Suivi sauvegardé. Le mail n’a pas été renvoyé.';}catch(e){result.textContent=e.message;}finally{lock(false);}};
     q('[data-admin-manual-date]').value=track.day(new Date());
@@ -132,7 +134,8 @@
       finally{lock(false);}
     };
     if(snapshot.participants?.length&&!snapshot.missingParticipants)q('[data-admin-content]').value='both';
-    chooseContent();showTracking();track.load(true).then(showTracking);q('[data-admin-close]').focus({preventScroll:true});
+    chooseContent();showTracking();track.load(true).then(showTracking);
+    if(manual){const box=q('.as-admin-manual');box.open=true;q('[data-admin-tracking]').after(box);box.after(result);result.after(q('[data-admin-save-receipt]'));q('[data-admin-manual-kind]').focus();}else q('[data-admin-close]').focus({preventScroll:true});
   }
   globalThis.AsAdministration={mount,collect,open};
   document.addEventListener('eps:as-admin-delivery',()=>{
@@ -141,3 +144,4 @@
     if(typeof loadHomeModuleSummaries==='function')loadHomeModuleSummaries();
   });
 })();
+
