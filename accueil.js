@@ -274,6 +274,7 @@ function syncHomeMobileAlert() {
   const source = document.getElementById("homeAlertContent");
   const target = document.getElementById("homeMobileAlert");
   if (!source || !target) return;
+  if(globalThis.EpsHomeAlerts){target.hidden=true;return;}
   const message = source.textContent.trim();
   const hasAlert = Boolean(message) && message.toLocaleLowerCase("fr-FR") !== "aucune alerte";
   target.textContent = hasAlert ? `⚠️ ${message}` : "";
@@ -294,7 +295,11 @@ function formatHomeEventDate(value) {
   return date.toLocaleDateString("fr-FR", { weekday:"short", day:"numeric", month:"short" }).replace(".", "");
 }
 
+let homeAlertsEpoch=0;
 async function loadHomeModuleSummaries() {
+  const epoch=++homeAlertsEpoch,owner=session?.user_id;
+  const alerts=(kind,rows)=>{if(epoch===homeAlertsEpoch&&session?.user_id===owner)globalThis.EpsHomeAlerts?.set(kind,rows,owner);};
+  alerts('as',[]);alerts('incidents',[]);alerts('epi',[]);alerts('stock',[]);
   const favorite = typeof globalThis.homeFavoriteToolSummary === "function"
     ? globalThis.homeFavoriteToolSummary() : null;
   homeSummaryText("homeToolsSummary", favorite?.title || "Mes favoris");
@@ -314,7 +319,9 @@ async function loadHomeModuleSummaries() {
     homeSummaryText("homeAsMeta", next ? formatHomeEventDate(next.start_date_epoch_millis) : "Ajouter une date AS");
     if(globalThis.AsAdministrationTracking){
       await AsAdministrationTracking.load(true);
+      if(epoch!==homeAlertsEpoch||session?.user_id!==owner)return;
       const reminders=AsAdministrationTracking.reminders(datesAs),first=reminders[0];
+      alerts('as',reminders.map(r=>({target:'as',id:r.event.id,label:r.event.label+' : '+(r.kind==='form'?'formulaire à envoyer':'participants à envoyer')})));
       if(first){homeSummaryText('homeAsSummary',first.label);homeSummaryText('homeAsMeta',first.event.label+' · '+(first.days===0?'aujourd’hui':'dans '+first.days+' j'));}
       const mobile=document.querySelector('#mobileHome .mobile-home-link[data-mobile-tab="unss"] small');
       if(mobile){mobile.textContent=first?(first.kind==='form'?'Formulaire à envoyer':'Participants à envoyer')+' · J−'+first.days:'Inscriptions et activités';mobile.closest('button').dataset.asReminder=first?'true':'false';}
@@ -329,7 +336,8 @@ async function loadHomeModuleSummaries() {
       "sport_installation_incidents?deleted=eq.false&select=*&order=reported_at.desc",
       { ou:incident => !incident.deleted,
         trier:(a,b) => String(b.reported_at || "").localeCompare(String(a.reported_at || "")) });
-    const active = incidents.filter(incident => incident.status !== "RESOLU");
+    const active = incidents.filter(incident => !incident.deleted && incident.status !== "RESOLU");
+    alerts('incidents',active.length?[{target:'incidents',label:active.length+' problème(s) d’installation'}]:[]);
     const first = active[0];
     homeSummaryText("homeEquipmentSummary", first?.installation_name || "Aucun problème signalé");
     homeSummaryText("homeEquipmentMeta", active.length
@@ -339,6 +347,10 @@ async function loadHomeModuleSummaries() {
     homeSummaryText("homeEquipmentSummary", "Suivi indisponible");
     homeSummaryText("homeEquipmentMeta", "Ouvrir les installations");
   }
+  await Promise.allSettled([
+    (async()=>{const rows=await lireTable('epi_items','epi_items?deleted=eq.false&select=*',{ou:r=>!r.deleted});const active=rows.filter(r=>!r.deleted&&r.active!==false),red=active.filter(r=>EpsEpiInventory.state(r)==='red').length,orange=active.filter(r=>EpsEpiInventory.state(r)==='orange').length;alerts('epi',red||orange?[{target:'epi',label:[red?red+' EPI à retirer':'',orange?orange+' EPI à vérifier':''].filter(Boolean).join(' · ')}]:[]);})(),
+    (async()=>{const rows=await lireTable('equipment','equipment?deleted=eq.false&select=*',{ou:r=>!r.deleted});const active=rows.filter(r=>!r.deleted),broken=active.filter(r=>Number(r.quantity_out_of_service)>0).length,low=active.filter(r=>r.low_stock_threshold!=null&&Number(r.quantity_current)<=Number(r.low_stock_threshold)).length;alerts('stock',broken||low?[{target:'stock',label:[broken?broken+' lot(s) avec du matériel hors service':'',low?low+' stock(s) faible(s)':''].filter(Boolean).join(' · ')}]:[]);})()
+  ]);
 }
 
 function slotStartMinutes(slot) {

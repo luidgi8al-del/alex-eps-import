@@ -6,7 +6,7 @@
 <title>EPS — Espace enseignant</title>
 <link rel="stylesheet" href="styles/site.css?v=20261207-conflicts-front-1">
 <link rel="stylesheet" href="styles/ui-system.css?v=20260927-3">
-  <link rel="stylesheet" href="home-navigation.css?v=20261104-accents-1">
+  <link rel="stylesheet" href="home-navigation.css?v=20261208-alerts-1">
 <link rel="stylesheet" href="styles/tools-workspace.css?v=20261020-offline-field-1">
 <link rel="stylesheet" href="styles/stop-course.css?v=20261104-chrono-1">
 <link rel="stylesheet" href="styles/classe-ecrans.css?v=20261204-treatment-1">
@@ -112,7 +112,7 @@
             <div class="todayIcon">🕗</div>
           </button>
           <section id="homeWeather" class="homeWeather" aria-label="Météo aujourd’hui et demain"></section>
-          <aside class="homeAlert" aria-labelledby="homeAlertTitle">
+          <aside hidden class="homeAlert" aria-labelledby="homeAlertTitle">
             <h2 id="homeAlertTitle">ALERTE</h2>
             <div id="homeAlertContent" class="homeAlertContent" aria-live="polite">
               <span>Aucune alerte</span>
@@ -592,7 +592,8 @@
   <script src="hors-connexion.js?v=20261207-conflicts-front-1"></script>
   <script src="offline-preparation.js?v=20261020-offline-field-1"></script>
   <script src="offline-read.js"></script>
-  <script src="accueil.js?v=20261207-admin-2"></script>
+  <script src="home-alerts.js?v=20261208-1"></script>
+  <script src="accueil.js?v=20261208-alerts-1"></script>
   <script src="compte.js?v=20261104-accents-1"></script>
   <script src="classes.js?v=20261206-cards-1"></script>
   <script src="calendar-lvh-20261204.js?v=20261207-calendar-1"></script>
@@ -1133,7 +1134,7 @@
 
     preparePasswordLink().then(handled => { if (!handled) { if (session) showMainView(); else showAuthView(); } }).catch(() => showAuthView());
   </script>
-<script src="mobile-navigation.js?v=20261207-admin-2"></script>
+<script src="mobile-navigation.js?v=20261208-alerts-1"></script>
 <script src="navigation-history.js?v=20261113-back-1"></script>
 </body>
 </html>

@@ -359,3 +359,13 @@ body #planningPeriodBar::after {
 /* Toutes periodes : jusqu'a quatre activites dans une case etroite. Un cran plus petit que le
    libelle de classe, qui doit rester ce qu'on lit en premier. */
 .planningWrap .planningBlock .apPeriodes { font-size:10px; line-height:1.25; opacity:0.9; }
+.homeAlert[hidden],#homeActionAlerts[hidden]{display:none!important}
+#tab-home .homeHero:has(.homeAlert[hidden]){grid-template-columns:minmax(225px,1fr) minmax(430px,2.3fr)}
+#tab-home .homeHero:has(.homeAlert[hidden]):has(.homeWeather[hidden]){grid-template-columns:1fr}
+.homeAlertContent{display:grid;align-content:start;gap:5px;min-height:0;max-height:90px;overflow:auto;margin-top:8px;text-align:left}
+.home-alert-action{display:block;width:100%;margin:0;padding:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.35;min-height:36px;background:#fff6e7;color:#825214;border:1px solid #f0d8ad;border-radius:9px}
+#homeActionAlerts{padding:9px 12px;margin:0 0 10px;border:1px solid #f0d8ad;border-radius:14px;background:#fff6e7;color:#825214}
+#homeActionAlerts summary{cursor:pointer;font-weight:700;font-size:14px;min-height:24px}
+#homeActionAlerts>div{display:grid;gap:6px;max-height:160px;overflow:auto;margin-top:8px}
+#homeActionAlerts .home-alert-action{font-size:14px;min-height:44px;background:white}
+@media(max-width:850px){#tab-home .homeHero:has(.homeAlert[hidden]){grid-template-columns:1fr}}

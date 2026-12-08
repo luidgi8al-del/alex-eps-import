@@ -90,3 +90,5 @@
   globalThis.EpsMobileDisplay = {update,setMode,settings,getMode:()=>mode,resetResume:()=>{resumeOwner=null;}};
   update();
 })();
+
+queueMicrotask(()=>globalThis.EpsHomeAlerts?.render());
