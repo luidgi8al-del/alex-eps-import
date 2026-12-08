@@ -1,0 +1,4 @@
+.climb-grade-summary{font-size:14px;color:#456c85;line-height:1.5;margin:12px 0}
+.climb-result-color{display:inline-flex;align-items:center;justify-content:center;min-width:76px;min-height:40px;padding:7px 12px;border-radius:10px;box-sizing:border-box;font-size:15px;font-weight:700;white-space:nowrap}
+.climb-result-vert-plus{background:#0f7b3f;color:#fff}.climb-result-vert{background:#d8f2df;color:#186031}.climb-result-orange{background:#ffdfac;color:#794200}.climb-result-rouge{background:#fce0dd;color:#9c2723}
+@media(max-width:600px){.climb-grade-summary{font-size:13px}.climb-result-color{min-width:68px;padding:7px;font-size:14px}}
