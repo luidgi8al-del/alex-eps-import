@@ -24,3 +24,9 @@
 .as-admin-reminders{display:grid;gap:8px;padding:16px;background:#fff6e7;border:1px solid #f0d8ad;border-radius:16px;margin:16px 0}
 .as-admin-reminders button{text-align:left;white-space:normal;font-size:15px;background:white;color:#825214;border:1px solid #f0d8ad;padding:12px;margin:0;min-height:44px}
 @media(max-width:500px){#asAdministrationOverlay dl{grid-template-columns:1fr;gap:5px}#asAdministrationOverlay dd{margin-bottom:10px}#asAdministrationOverlay .as-admin-downloads{flex-direction:column}}
+.as-dates-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+.as-dates-summary .as-admin-reminder-card{width:100%;margin:0;border:1px solid #f0d8ad;border-radius:17px;background:#fff6e7;box-shadow:0 6px 20px #173a570d;white-space:normal}
+.as-dates-summary .as-admin-reminder-card i{background:#ffedce;color:#825214}
+.as-dates-summary .as-admin-reminder-card:hover,.as-dates-summary .as-admin-reminder-card[aria-expanded=true]{border-color:#c58832;background:#fff0d9}
+.as-admin-reminders[hidden]{display:none}
+@media(max-width:680px){.as-dates-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
