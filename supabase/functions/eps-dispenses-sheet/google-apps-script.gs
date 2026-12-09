@@ -476,6 +476,28 @@ function ongletJustificatifs_() {
   return onglet;
 }
 
+/**
+ * L'annee scolaire d'une dispense, d'apres sa date de debut : "2026-2027" de aout 2026 a juillet
+ * 2027 (aout compte deja pour l'annee qui commence : pre-rentree). Sans date, l'annee en cours.
+ */
+function anneeScolaire_(iso) {
+  var m = /^(\d{4})-(\d{2})/.exec(String(iso || ''));
+  var an, mois;
+  if (m) { an = Number(m[1]); mois = Number(m[2]); }
+  else { var d = new Date(); an = d.getFullYear(); mois = d.getMonth() + 1; }
+  var depart = mois >= 8 ? an : an - 1;
+  return depart + '-' + (depart + 1);
+}
+
+/** Le sous-dossier de l'annee dans le dossier des justificatifs, cree au premier besoin. */
+function dossierAnnee_(dossier, annee, cache) {
+  if (cache[annee]) return cache[annee];
+  var existants = dossier.getFoldersByName(annee);
+  var sous = existants.hasNext() ? existants.next() : dossier.createFolder(annee);
+  cache[annee] = sous;
+  return sous;
+}
+
 function nomFichier_(p) {
   var jour = function (iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : '?'; };
   var nom = [p.nom, p.classe].filter(function (x) { return x; }).join(' - ');
@@ -489,8 +511,32 @@ function nomFichier_(p) {
  * d'un script Google, le reste part a l'actualisation suivante.
  */
 function rangerJustificatifs_() {
+  // Une seule passe a la fois : le declencheur des 5 minutes et une actualisation lancee a la
+  // main liraient le meme onglet vide et rangeraient deux fois les memes photos.
+  var verrou = LockService.getScriptLock();
+  if (!verrou.tryLock(1000)) { console.log('Justificatifs : une autre passe est en cours, rien à faire'); return; }
+  try { rangerJustificatifsSeul_(); }
+  finally { verrou.releaseLock(); }
+}
+
+/**
+ * Le fichier deja range sous ce nom dans ce dossier, s'il existe. Si l'onglet n'a pas pu etre
+ * enregistre apres un envoi (Sheets en panne), la passe suivante retrouve ainsi les photos deja
+ * dans le Drive au lieu de les envoyer une seconde fois.
+ */
+function fichierExistant_(dossier, nom) {
+  var trouves = dossier.getFilesByName(nom);
+  while (trouves.hasNext()) {
+    var f = trouves.next();
+    if (!f.isTrashed()) return f;
+  }
+  return null;
+}
+
+function rangerJustificatifsSeul_() {
   var debut = Date.now();
   var dossier = dossierJustificatifs_();
+  var parAnnee = {};
   var onglet = ongletJustificatifs_();
   var dernier = onglet.getLastRow();
   var lignes = dernier > 1 ? onglet.getRange(2, 1, dernier - 1, 3).getValues() : [];
@@ -514,10 +560,14 @@ function rangerJustificatifs_() {
       delete ranges[id];
     });
     (reponse.photos || []).forEach(function (p) {
-      var blob = Utilities.newBlob(Utilities.base64Decode(p.base64), p.type, nomFichier_(p));
-      var fichier = dossier.createFile(blob);
+      var sousDossier = dossierAnnee_(dossier, anneeScolaire_(p.debut), parAnnee);
+      var nom = nomFichier_(p);
+      var fichier = fichierExistant_(sousDossier, nom);
+      if (!fichier) {
+        fichier = sousDossier.createFile(Utilities.newBlob(Utilities.base64Decode(p.base64), p.type, nom));
+        total++;
+      }
       ranges[p.id] = { fichier: fichier.getId(), dispense: p.dispense };
-      total++;
     });
     if (!reponse.reste || !(reponse.photos || []).length) break;
   }
