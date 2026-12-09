@@ -64,7 +64,8 @@
     const current=day(today),ordinal=s=>Date.parse(s+'T00:00:00Z')/86400000,result=[];
     for(const event of events.filter(e=>!e.deleted&&relevant(e))){const s=snapshot(event),days=ordinal(s.date)-ordinal(current);if(!Number.isFinite(days)||days<0)continue;const state=status(s);if(!state.known)continue;
       const parts=missing(s,state,days);if(!parts.send.length&&!parts.complete.length)continue;
-      const urgent=days<=7&&event.user_id===account();
+      // Le créateur et chaque accompagnateur sélectionné doivent voir l'alerte centrale.
+      const urgent=days<=7;
       result.push({event,kind:'event',days,urgent,missing:[...parts.send,...parts.complete],deadline:day(new Date(Date.parse(s.date+'T12:00:00')-(urgent?7:parts.send.includes('formulaire')?15:10)*86400000)),label:reminderLabel(parts)});
     }return result.sort((a,b)=>a.days-b.days);
   }
