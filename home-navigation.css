@@ -34,7 +34,7 @@ body .tabbtn.active:hover { background:white; }
 body #settingsBtn { display:none !important; }
 body .tabbtn:focus-visible,body .homeCard:focus-visible,body .todayCard:focus-visible { outline:3px solid #f4a229; outline-offset:3px; }
 body:has(#tab-home[style*="block"]) { background:#f4f8fc; }
-#tab-home .homeHero { display:grid; grid-template-columns:minmax(225px,1fr) minmax(430px,2.3fr) minmax(115px,.55fr); gap:10px; align-items:stretch; margin:0 0 14px; }
+#tab-home .homeHero { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:stretch; margin:0 0 14px; }
 #tab-home .homeHero:has(.homeWeather[hidden]) { grid-template-columns:minmax(250px,1.2fr) minmax(120px,.55fr); }
 /* Pas de carte "ACCUEIL" (comme l'application) : le bonjour ouvre la carte du jour. */
 #tab-home .todayGreeting { margin:0 0 4px; color:#58718a; font-size:14px; font-weight:600; }
@@ -360,7 +360,7 @@ body #planningPeriodBar::after {
    libelle de classe, qui doit rester ce qu'on lit en premier. */
 .planningWrap .planningBlock .apPeriodes { font-size:10px; line-height:1.25; opacity:0.9; }
 .homeAlert[hidden],#homeActionAlerts[hidden]{display:none!important}
-#tab-home .homeHero:has(.homeAlert[hidden]){grid-template-columns:minmax(225px,1fr) minmax(430px,2.3fr)}
+#tab-home .homeHero:has(.homeAlert[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 #tab-home .homeHero:has(.homeAlert[hidden]):has(.homeWeather[hidden]){grid-template-columns:1fr}
 .homeAlertContent{display:grid;align-content:start;gap:5px;min-height:0;max-height:90px;overflow:auto;margin-top:8px;text-align:left}
 .home-alert-action{display:block;width:100%;margin:0;padding:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.35;min-height:36px;background:#fff6e7;color:#825214;border:1px solid #f0d8ad;border-radius:9px}
