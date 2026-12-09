@@ -17,7 +17,7 @@
  function attach(){
   const panel=activePanel(),hero=panel?.querySelector('.modern-tool-hero');if(!hero)return;
   const cls=classIds.map(id=>panel.querySelector('#'+id)).find(Boolean);if(!cls)return;
-  const oldParent=cls.parentElement,card=cls.closest('.card,.wf-setup-context,.tool-context');
+  const oldParent=cls.parentElement,card=cls.closest('.card,.field-tool-card,.wf-setup-context,.tool-context');
   hero.classList.add('modern-tool-with-context');
   if(!hero.contains(cls)){
    const context=document.createElement('div');context.className='running-header-class';const label=document.createElement('label');label.htmlFor=cls.id;label.textContent='Classe';context.append(label,cls);hero.querySelector('.tool-close-controls').before(context);
@@ -25,6 +25,7 @@
   }
   const subtitle=hero.querySelector('p');if(subtitle){const clean=stripPeriod(subtitle.textContent);if(subtitle.textContent!==clean)subtitle.textContent=clean;}
   periodIds.forEach(id=>{const p=panel.querySelector('#'+id);if(!p)return;const label=p.closest('label');if(label)label.hidden=true;else p.hidden=true;hideOnlyContext(label?.parentElement)});
+  hideOnlyContext(card);
   panel.querySelectorAll('[data-eps-period]').forEach(b=>{b.hidden=true;const row=b.closest('.periodBar');if(row){row.hidden=true;if(row.previousElementSibling?.tagName==='LABEL')row.previousElementSibling.hidden=true;}});
   panel.querySelectorAll('.fitness-kpi').forEach(k=>{if(/^P\d+$/.test(k.querySelector('strong')?.textContent.trim()||''))k.hidden=true});
   if(cls.dataset.compactBound)return;

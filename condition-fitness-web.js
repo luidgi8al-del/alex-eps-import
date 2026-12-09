@@ -114,5 +114,21 @@
     return originalSaveFitness();
   };
   const originalGrid=drawGrid;drawGrid=()=>{originalGrid();EpsToolActionMenus?.register(document.getElementById('fitnessSave')?.closest('.tool-savebar'),{document:()=>({title:TEST_NAME,context:className(state.classId),headers:['Nom','Prénom','Sexe','Groupe',...fields.map(f=>f[1]),'Note /20'],rows:exportRows()}),final:state.classId?()=>openRunningFinal({classId:state.classId,period:state.period,testName:TEST_NAME,scale:20}):null,deleteGroups:()=>{if(!groups().length||!confirm('Supprimer les groupes ? Les résultats sont conservés.'))return;const before=Object.fromEntries(Object.entries(state.values).map(([id,v])=>[id,v.group]));Object.values(state.values).forEach(v=>v.group=0);state.groupsEnabled=false;state.activeGroup=0;drawGrid();EpsToolWorkflow.offerUndo(()=>{if(groups().length)throw Error('Les groupes ont changé.');Object.entries(before).forEach(([id,g])=>state.values[id].group=g);state.groupsEnabled=true;drawGrid()})}})};
+
+  function mountUnifiedLaunch(ready){
+    if(!state.classId||state.classId==='free')return;
+    ensureValues();
+    const originalStart=document.getElementById('fitnessStart');
+    const table=toolPanel.querySelector('.fitness-table-wrap');
+    let anchor=originalStart;
+    if(ready){const tabs=document.getElementById('fitnessEditGroups')?.closest('.fitness-tabs');if(tabs)tabs.classList.add('tool-launch-native-hidden');anchor=document.createElement('span');table.before(anchor);}
+    if(!anchor)return;
+    document.getElementById('fitnessGrouping')?.closest('label')?.setAttribute('hidden','');
+    const names=groups();
+    EpsToolGroups.adapt({key:'fitness',classId:state.classId,period:state.period,sessionId:state.sessionId,createdAt:state.createdAt,students:toolStudents,groups:names.map(g=>({id:String(g),name:'Groupe '+g})),assignments:Object.fromEntries(toolStudents.filter(s=>state.values[s.id]?.group).map(s=>[s.id,String(state.values[s.id].group)])),activeGroup:String(state.activeGroup||''),started:ready,anchor,work:table,start:originalStart,fixedNames:true,
+      apply:s=>{toolStudents.forEach(student=>{state.values[student.id]??=empty(0);state.values[student.id].group=Number(s.assignments[student.id])||0;});state.activeGroup=Number(s.activeGroup)||0;state.groupsEnabled=!!s.activeGroup;state.launchStarted=s.inTest;if(!state.sessionId)state.period=s.period;},draw:()=>state.launchStarted?drawGrid():drawSetup()});
+  }
+  const launchSetup=drawSetup;drawSetup=()=>{state.launchStarted=false;launchSetup();mountUnifiedLaunch(false);};
+  const launchGrid=drawGrid;drawGrid=()=>{state.launchStarted=true;launchGrid();mountUnifiedLaunch(true);};
   Object.assign(globalThis,{renderConditionFitnessWeb,ouvrirConditionPhysiqueDepuisClasse,ConditionFitnessWebRules:{pushups,abs,hold,pullups,score,encode,decode,inspectRows}});
 })();

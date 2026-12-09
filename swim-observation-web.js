@@ -154,5 +154,21 @@
   function exportGroupsCsv(){const rows=[["Groupe","Nom","Prénom"],...toolStudents.map(s=>[state.values[s.id]?.group||"Non affecté",s.last_name,s.first_name])];download(`groupes-natation-${className(state.classId)}.csv`,`﻿${rows.map(r=>r.join(";")).join("\r\n")}`,"text/csv;charset=utf-8")}
   function printSwimObsPdf(){const w=open("","_blank");if(!w)return alert("Autorisez les fenêtres surgissantes.");w.document.write(`<html><head><meta charset=utf-8><title>Observation natation</title><style>body{font:12px Arial;color:#123a59;padding:24px}header{background:#087dca;color:white;padding:18px;border-radius:12px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cad8e3;padding:6px;text-align:center}th:first-child,td:first-child{text-align:left}@media print{button{display:none}}</style></head><body><header><h1>Observation Natation</h1><p>${esc(className(state.classId))} · Période ${state.period} · ${new Date().toLocaleDateString("fr-FR")}</p></header><table><tr><th>Élève</th><th>Groupe</th>${state.indicators.map(l=>`<th>${esc(l)}</th>`).join("")}<th>Validés</th></tr>${exportRows().map(r=>`<tr><td>${esc(r[0])} ${esc(r[1])}</td><td>${esc(r[2])}</td>${r.slice(3,-1).map(v=>`<td>${esc(v)}</td>`).join("")}<td>${esc(r.at(-1))}</td></tr>`).join("")}</table><button onclick="print()">Enregistrer / imprimer en PDF</button></body></html>`);w.document.close()}
   const originalGrid=drawGrid;drawGrid=()=>{originalGrid();globalThis.EpsToolActionMenus?.register(document.getElementById('swimObsSave')?.closest('.tool-savebar'),{document:()=>({title:TEST_NAME,context:className(state.classId),headers:['Élève','Groupe',...state.indicators],rows:toolStudents.map(s=>{const v=state.values[s.id]||empty();return[studentLabel(s),v.group||'Non affecté',...state.indicators.map(label=>state.mode==='couleur'?COULEUR_PAR_CODE[v.validated[label]]?.label||'':v.validated[label]?'Oui':'Non')]})}),deleteGroups:()=>{if(!groupNames().length||!confirm('Supprimer les groupes ? Les observations sont conservées.'))return;const before=Object.fromEntries(Object.entries(state.values).map(([id,v])=>[id,v.group]));Object.values(state.values).forEach(v=>v.group='');state.activeGroup='';drawGrid();EpsToolWorkflow.offerUndo(()=>{if(groupNames().length)throw Error('Les groupes ont changé.');Object.entries(before).forEach(([id,g])=>state.values[id].group=g);drawGrid()})}})};
+
+  function mountUnifiedLaunch(ready){
+    if(!state.classId||state.classId==='free')return;
+    ensureValues();
+    const originalStart=document.getElementById('swimObsStart');
+    const table=toolPanel.querySelector('.fitness-table-wrap');
+    let anchor=originalStart;
+    if(ready){const tabs=document.getElementById('swimObsEditGroups')?.closest('.fitness-tabs');if(tabs)tabs.classList.add('tool-launch-native-hidden');anchor=document.createElement('span');table.before(anchor);}
+    if(!anchor)return;
+    document.getElementById('swimObsGrouping')?.closest('label')?.setAttribute('hidden','');
+    const names=groupNames();
+    EpsToolGroups.adapt({key:'swimObs',classId:state.classId,period:state.period,sessionId:state.sessionId,createdAt:state.createdAt,students:toolStudents,groups:names.map(g=>({id:String(g),name:String(g)})),assignments:Object.fromEntries(toolStudents.filter(s=>state.values[s.id]?.group).map(s=>[s.id,String(state.values[s.id].group)])),activeGroup:String(state.activeGroup||''),started:ready,anchor,work:table,start:originalStart,fixedNames:false,
+      apply:s=>{toolStudents.forEach(student=>{state.values[student.id]??=empty();state.values[student.id].group=s.groups.find(g=>String(g.id)===String(s.assignments[student.id]))?.name||'';});state.activeGroup=s.groups.find(g=>String(g.id)===String(s.activeGroup))?.name||'';state.groupesActifs=!!s.activeGroup;state.launchStarted=s.inTest;if(!state.sessionId)state.period=s.period;},draw:()=>state.launchStarted?drawGrid():drawSetup()});
+  }
+  const launchSetup=drawSetup;drawSetup=()=>{state.launchStarted=false;launchSetup();mountUnifiedLaunch(false);};
+  const launchGrid=drawGrid;drawGrid=()=>{state.launchStarted=true;launchGrid();mountUnifiedLaunch(true);};
   Object.assign(globalThis,{renderSwimObservationWeb,ouvrirObservationNatationDepuisClasse});
 })();

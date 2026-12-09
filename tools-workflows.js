@@ -101,30 +101,16 @@
     const contextCard=toolPanel.querySelector('.wf-setup-context');
     const groupsCard=toolPanel.querySelector('.common-groups');
     const work=groupsCard?.nextElementSibling;
-    if(contextCard)contextCard.hidden=!!state.inTest;
-    if(!state.inTest){
-      if(work)work.hidden=true;
-      toolPanel.querySelectorAll('.tool-savebar,.tool-dangerbar').forEach(bar=>bar.hidden=true);
-      const start=document.createElement('button');start.id='wfStart';start.textContent=state.groups.length?'Commencer le test':'Commencer sans groupe';
-      (groupsCard||contextCard)?.after(start);
-      start.onclick=async()=>{
-        const used=new Set(Object.values(state.assignments).map(String));
-        const empty=state.groups.find(group=>!used.has(String(group.id)));
-        if(empty)return alert(`${empty.name} est vide. Ajoutez un élève ou supprimez ce groupe.`);
-        state.inTest=true;state.editGroups=false;
-        if(state.groups.length&&!state.activeGroup)state.activeGroup=state.groups[0].id;
-        await draw();
-      };
-    }
     document.getElementById('wfSave').onclick=async()=>{
       const name=state.title||prompt('Nom du travail',type);if(!name)return;const button=document.getElementById('wfSave'),status=document.getElementById('wfStatus');button.disabled=true;
       try {const {id,title,classId,period,createdAt,...payload}=state;const w=await EpsToolWorks.save(type,name,{...clone(payload),id,createdAt},{classId:classId||null,period});state.id=w.id;state.title=w.title;state.createdAt=w.createdAt;status.textContent=`Enregistré · ${className(classId)} · P${period}.`;}catch(e){status.textContent='Enregistrement impossible : '+e.message}finally{button.disabled=false}
     };
     document.getElementById('wfResume').onclick=()=>EpsToolWorks.library(type,'Mes travaux',open);
     document.getElementById('wfExport').onclick=exporter;
-    document.getElementById('wfNew').onclick=async()=>{if(!confirm('Commencer une nouvelle saisie ? Enregistrez auparavant le travail à conserver.'))return;state.id=null;state.createdAt=null;state.title='';state.values={};state.scores={};state.sessionId=null;state.resultIds={};reset?.();await draw()};
+    document.getElementById('wfNew').onclick=async()=>{if(!confirm('Commencer une nouvelle saisie ? Enregistrez auparavant le travail à conserver.'))return;state.id=null;state.createdAt=null;state.title='';state.values={};state.scores={};state.sessionId=null;state.resultIds={};state.inTest=false;reset?.();await draw()};
     document.getElementById('wfReset').textContent='↺ Réinitialiser les résultats';
     document.getElementById('wfReset').onclick=async()=>{if(!confirm('Effacer les résultats du travail en cours ? Les groupes et les travaux enregistrés sont conservés.'))return;const previous=clone(state),owner=session?.user_id;state.id=null;state.createdAt=null;state.title='';state.values={};reset?.();await draw();const expected=JSON.stringify(state);offerUndo(async()=>{if(session?.user_id!==owner||JSON.stringify(state)!==expected)throw Error('La saisie a changé depuis. Annulation interrompue.');Object.assign(state,previous);await draw()})};
+    globalThis.EpsToolGroups?.launch(state,draw,{work});
   }
   async function renderClimbObservationWeb(saved) {
     await loadToolClasses();const state=stateFor(saved,{criteria:CRITERIA});

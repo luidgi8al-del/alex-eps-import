@@ -2,6 +2,63 @@
 (function(){
   'use strict';
   const rosters=new WeakMap(),esc=EpsToolWorkflow.esc;
+  const launchChoices=new WeakMap();
+  const adapterStates=new Map();
+  function adapt(config){
+    const host=config.host||toolPanel;if(!config.anchor||!config.students?.length||host.querySelector('.common-groups'))return;
+    const key=session?.user_id+'|'+config.key+'|'+config.classId+'|'+config.period;
+    let state=adapterStates.get(key);if(!state){state={};adapterStates.set(key,state);}
+    Object.assign(state,{classId:config.classId,period:config.period,sessionId:config.sessionId||null,createdAt:config.createdAt||null,groups:structuredClone(config.groups),assignments:{...config.assignments},activeGroup:config.activeGroup||'',inTest:!!config.started,fixedNames:!!config.fixedNames});
+    host.querySelectorAll('#wfClassGroups,#wfSaveClassGroups').forEach(button=>button.closest('.field-tool-row')?.remove());
+    const holder=document.createElement('div');holder.innerHTML=html(state,config.students);config.anchor.before(holder);config.anchor.classList.add('tool-launch-native-hidden');
+    const redraw=()=>{config.apply(state);return config.draw();};
+    bind(state,redraw);
+    launch(state,redraw,{host,work:config.work,start:config.start,busy:config.busy,pause:()=>config.apply(state),startWork:()=>{config.apply(state);return config.draw();}});
+    return state;
+  }
+  function layout(host){
+    const groups=host.querySelector('.common-groups'),commands=groups?.querySelector('.common-group-commands'),none=groups?.querySelector('[data-tool-group=""]');
+    if(!commands||!none)return null;
+    groups.classList.add('tool-launch-groups');commands.prepend(none);none.textContent='Sans groupe';none.setAttribute('aria-label','Sans groupe · ordre alphabétique');groups.querySelector('.common-group-tabs')?.before(commands);
+    commands.querySelector('[data-tool-create-group]').textContent='＋ Groupe';
+    const automatic=commands.querySelector('details');
+    if(!automatic.querySelector('.tool-auto-group-panel')){const options=document.createElement('div');options.className='tool-auto-group-panel';[...automatic.children].filter(child=>child.tagName!=='SUMMARY').forEach(child=>options.append(child));automatic.append(options);automatic.addEventListener('keydown',e=>{if(e.key==='Escape'){automatic.open=false;automatic.querySelector('summary').focus();}});}
+    return{groups,commands,none,automatic};
+  }
+  function launch(state,draw,options={}){
+    const host=options.host||toolPanel,parts=layout(host);if(!parts)return;
+    const {groups,commands,none,automatic}=parts,owner=session?.user_id;
+    const current=()=>session?.user_id===owner&&host.isConnected&&host.querySelector('.common-groups')===groups;
+    const record=state.id||state.sessionId||state.testSessionId||null;
+    let choice=launchChoices.get(state);if(!choice||choice.classId!==state.classId||choice.record!==record){choice={classId:state.classId,record,mode:state.activeGroup?'groups':'all'};launchChoices.set(state,choice);}
+    const work=options.work||groups.nextElementSibling;if(work)work.classList.add('tool-launch-work');
+    globalThis.EpsCompactTools?.attach();
+    host.querySelectorAll('.wf-setup-context').forEach(context=>{context.hidden=true;context.classList.add('tool-launch-context');});
+    let start=options.start||host.querySelector('#wfStart');if(start){const clean=start.cloneNode(true);start.replaceWith(clean);start=clean;}else{start=document.createElement('button');start.type='button';start.id='wfStart';}commands.prepend(start);start.classList.remove('tool-launch-native-hidden');start.classList.add('tool-launch-start');
+    const update=()=>{
+      start.textContent=choice.mode==='groups'?'Commencer avec les groupes':'Commencer sans groupe';start.disabled=choice.mode==='groups'&&!state.groups.length;
+      none.classList.toggle('secondary',choice.mode!=='all');none.setAttribute('aria-pressed',String(choice.mode==='all'));commands.querySelector('[data-tool-create-group]').setAttribute('aria-pressed',String(choice.mode==='groups'));
+      groups.dataset.preparing=String(!state.inTest);if(work)work.hidden=!state.inTest;host.querySelectorAll('.tool-savebar,.tool-dangerbar,.tool-direct-actions,.running-save-actions,.fitness-actions').forEach(bar=>bar.hidden=!state.inTest);
+    };
+    const prepare=()=>{choice.mode='groups';state.inTest=false;options.pause?.();update();};
+    groups.querySelector('#wfClassGroups')?.addEventListener('click',prepare,true);
+    none.onclick=async()=>{choice.mode='all';state.activeGroup=state.numericGroups?0:'';state.inTest=false;options.pause?.();update();host.inert=true;try{await draw();}finally{host.inert=false;}};
+    for(const button of commands.querySelectorAll('[data-tool-create-group],#wfEditGroups')){const open=button.onclick;button.onclick=()=>{prepare();open?.();};}
+    automatic.addEventListener('toggle',()=>{if(automatic.open)prepare();});
+    groups.querySelectorAll('[data-tool-group]:not([data-tool-group=""])').forEach(button=>{const select=button.onclick;button.onclick=()=>{prepare();select?.();};});
+    start.onclick=async()=>{
+      if(!current())return;
+      if(choice.mode==='groups'){
+        if(!state.groups.length)return;const used=new Set((rosters.get(state)||[]).map(s=>String(state.assignments[s.id]||'')));
+        const empty=state.groups.find(group=>!used.has(String(group.id)));if(empty)return alert(`${empty.name} est vide. Ajoutez un élève ou supprimez ce groupe.`);
+        if(!state.groups.some(g=>String(g.id)===String(state.activeGroup)))state.activeGroup=state.numericGroups?Number(state.groups[0].id):state.groups[0].id;
+      }else state.activeGroup=state.numericGroups?0:'';
+      if(!state.id&&!state.testSessionId&&!state.sessionId&&!state.createdAt){const period=await globalThis.EpsCompactTools?.periodForClass(state.classId);if(!current())return;if(period)state.period=period;state.createdAt=new Date().toISOString();}
+      state.inTest=true;state.editGroups=false;host.inert=true;try{if(options.startWork)await options.startWork();else await draw();}finally{host.inert=false;}
+    };
+    update();
+    if(options.busy){groups.querySelectorAll('button').forEach(button=>button.disabled=true);automatic.querySelector('summary').setAttribute('aria-disabled','true');automatic.querySelector('summary').onclick=e=>e.preventDefault();}
+  }
   const assigned=(state,id)=>String(state.assignments[id]||'');
   function eligible(state,group,students){return students.filter(s=>!assigned(state,s.id)||assigned(state,s.id)===String(group));}
   function composition(state,group,members){
@@ -59,6 +116,7 @@
     const students=rosters.get(state)||[];
     EpsClassGroups?.bind(state,students,draw);
     const host=toolPanel.querySelector('.common-groups');if(!host)return;
+    layout(toolPanel);
     globalThis.EpsToolActionMenus?.groupController(host,state,draw);
     let ignoreUntil=0;
     const redraw=async()=>{const y=scrollY,panelY=toolPanel.scrollTop;toolPanel.inert=true;try{await draw()}finally{toolPanel.inert=false}requestAnimationFrame(()=>{scrollTo(0,y);toolPanel.scrollTop=panelY})};
@@ -81,5 +139,5 @@
     host.querySelector('#wfAutoGroups').onclick=()=>{state.autoGroupSize=Math.max(1,Math.min(30,+host.querySelector('#wfAutoGroupSize').value||4));auto(Math.ceil(students.length/state.autoGroupSize))};
     host.querySelectorAll('[data-wf-group-preset]').forEach(b=>b.onclick=()=>auto(+b.dataset.wfGroupPreset));
   }
-  globalThis.EpsToolGroups={html,bind,editor,eligible,composition};
+  globalThis.EpsToolGroups={html,bind,editor,eligible,composition,layout,launch,adapt};
 })();

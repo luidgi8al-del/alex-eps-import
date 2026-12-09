@@ -84,11 +84,12 @@
     const period=document.createElement('section');period.className='field-tool-card';period.innerHTML=`<label>Période<select id="wfPeriod">${Array.from({length:state.classId?planningPeriodCount(toolClasses.find(c=>c.id===state.classId)?.grade):5},(_,i)=>`<option value="${i+1}" ${state.period===i+1?'selected':''}>P${i+1}</option>`).join('')}</select></label>`;const rosterCard=toolPanel.querySelector('#toolClass').closest('.card');rosterCard.after(period);period.querySelector('select').onchange=e=>state.period=+e.target.value;
     // Les données du travail restent toutes conservées quand on filtre un groupe.
     let anchor=period;
-    if(type!=='speed'&&type!=='impacts'&&onRealClass()){
+    if(type!=='impacts'&&onRealClass()){
       const groupPanel=document.createElement('div');groupPanel.innerHTML=W.groupsHtml(state,toolStudents);period.after(groupPanel);anchor=groupPanel;W.bindGroups(state,a.draw);
       if(state.activeGroup)toolPanel.querySelectorAll('tr[data-student-id]').forEach(row=>row.hidden=state.assignments[row.dataset.studentId]!==state.activeGroup);
     }
     const work=document.createElement('div');work.className='wf-work';while(anchor.nextSibling)work.append(anchor.nextSibling);anchor.after(work);
+    if(type==='speed'&&onRealClass()){document.getElementById('speedGroupCount')?.parentElement.setAttribute('hidden','');toolPanel.querySelectorAll('[data-speed-group],[data-speed-assign]').forEach(node=>node.hidden=true);}
     rosterCard.hidden=!!state.inTest;period.hidden=!!state.inTest;work.hidden=!state.inTest;
     if(!state.inTest){const start=document.createElement('button');start.id='wfStart';start.textContent=state.groups.length?'Commencer le test':'Commencer sans groupe';anchor.after(start);start.onclick=async()=>{const used=new Set(Object.values(state.assignments).map(String));const empty=state.groups.find(group=>!used.has(String(group.id)));if(empty)return alert(`${empty.name} est vide. Ajoutez un élève ou supprimez ce groupe.`);state.inTest=true;state.editGroups=false;if(state.groups.length&&!state.activeGroup)state.activeGroup=state.groups[0].id;await a.draw()}}
     const bar=document.createElement('div');bar.innerHTML=W.actions();toolPanel.append(bar);
@@ -115,9 +116,10 @@
     };
     const attestation=document.getElementById('swimPrintBtn');if(type==='swim'&&attestation)attestation.hidden=true;
     EpsToolActionMenus.register(document.getElementById('wfSave').closest('.tool-savebar'),{document:document.getElementById('wfExport').onclick,...(type==='swim'&&attestation?{extraExport:[{label:'Attestation (impression / PDF)',run:()=>attestation.click()}]}:{})});
+    if(type!=='impacts'&&onRealClass())EpsToolGroups.launch(state,a.draw,{work,start:document.getElementById('wfStart'),busy:type==='speed'&&speedRunning});
   }
   const original={swim:drawSwimCertificate,aptitudes:drawAptitudes,impacts:drawImpactMarker,speed:drawSpeedTracker};
-  function draw(type){current(type);original[type]();decorate(type)}
+  function draw(type){const state=current(type);if(type==='speed'&&onRealClass()){speedGroups=Object.fromEntries(toolStudents.map(s=>[s.id,+state.assignments[s.id]||0]));speedGroupCount=Math.max(1,...state.groups.map(g=>+g.id||0));speedActiveGroup=+state.activeGroup||0;}original[type]();decorate(type)}
   drawSwimCertificate=()=>draw('swim');drawAptitudes=()=>draw('aptitudes');drawImpactMarker=()=>draw('impacts');drawSpeedTracker=()=>draw('speed');
   async function renderPersistedTool(type,saved){await loadToolClasses();toolClassId=saved.classId||FREE_USE;await loadToolStudents(toolClassId);active[type]=toolClassId;states[type]={id:saved.id,title:saved.title,createdAt:saved.createdAt,classId:saved.classId||'',period:saved.period||1,groups:[],assignments:{},activeGroup:'',...(saved.payload.workflow||{}),inTest:true,editGroups:false};adapters[type].set(structuredClone(saved.payload));adapters[type].draw()}
   globalThis.renderPersistedTool=renderPersistedTool;

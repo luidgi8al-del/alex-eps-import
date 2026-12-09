@@ -3,58 +3,11 @@
  function create({state,spec,host,alive,documentData,setAnchor}){
   const W=()=>EpsToolWorkflow,M=()=>EpsBacGridsModel,esc=v=>W().esc(v),fmt=n=>n==null?'—':n.toLocaleString('fr-FR',{maximumFractionDigits:2}),isGym=spec.id==='gymnastique',titles=({gymnastique:['Réaliser avec maîtrise','Composer et présenter'],volley_ball:['Techniques de frappe','Organisation collective'],badminton:['Attaque et défense','Choix tactiques'],tennis_de_table:['Techniques de jeu','Choix stratégiques'],acrosport:['Réaliser les figures','Composer et présenter'],pentabond:['Performance','Efficacité technique'],sauvetage:['Déplacement et obstacles','Remorquage'],course_en_duree:['Produire la séance','Analyser la séance'],musculation:['Produire','Analyser']})[spec.id]||spec.criteria.map(c=>c.title),hasFields=!!spec.fields?.length,otherFields=hasFields&&!isGym&&spec.id!=='volley_ball';let active=0,editor=null;
   const value=s=>state.values[s.id]||{};
-  let launchClass=state.classId,launchMode=state.activeGroup?'groups':'all';
-  function gymLaunch(all,redraw){
-   if(!isGym)return;
-   // Keep the class selector in the header; the duplicate setup card occupies no space.
-   globalThis.EpsCompactTools?.attach();
-   const context=host.querySelector('.wf-setup-context');if(context){context.hidden=true;context.classList.add('bac-gym-context');}
-   const groups=host.querySelector('.bac-gym-groups'),commands=groups?.querySelector('.common-group-commands');if(!commands)return;
-   let start=host.querySelector('#wfStart');if(!start){start=document.createElement('button');start.id='wfStart';start.type='button';}commands.prepend(start);start.className='bac-gym-launch';
-   const work=host.querySelector('.bac-gym-work');
-   const update=()=>{
-    start.textContent=launchMode==='groups'?'Commencer avec les groupes':'Commencer sans groupe';
-    start.disabled=launchMode==='groups'&&!state.groups.length;
-    const none=commands.querySelector('[data-tool-group=""]');none.classList.toggle('secondary',launchMode!=='all');none.setAttribute('aria-pressed',String(launchMode==='all'));
-    commands.querySelector('[data-tool-create-group]').setAttribute('aria-pressed',String(launchMode==='groups'));
-    work.hidden=!state.inTest;host.querySelectorAll('.tool-savebar,.tool-dangerbar,.tool-direct-actions').forEach(bar=>bar.hidden=!state.inTest);
-   };
-   const prepareGroups=()=>{launchMode='groups';state.inTest=false;update();};
-   commands.querySelector('[data-tool-group=""]').onclick=()=>{launchMode='all';state.activeGroup='';state.inTest=false;redraw();};
-   for(const button of commands.querySelectorAll('[data-tool-create-group],#wfEditGroups')){const open=button.onclick;button.onclick=()=>{prepareGroups();open?.();};}
-   const automatic=commands.querySelector('details');automatic.addEventListener('toggle',()=>{if(automatic.open)prepareGroups();});
-   groups.querySelectorAll('[data-tool-group]:not([data-tool-group=""])').forEach(button=>{const choose=button.onclick;button.onclick=()=>{prepareGroups();choose?.();};});
-   start.onclick=async()=>{
-    if(!alive())return;
-    if(launchMode==='groups'){
-     const used=new Set(all.map(s=>String(state.assignments[s.id]||'')));
-     if(!state.groups.length)return;
-     const empty=state.groups.find(group=>!used.has(String(group.id)));
-     if(empty)return alert(`${empty.name} est vide. Ajoutez un élève ou supprimez ce groupe.`);
-     if(!state.groups.some(group=>String(group.id)===String(state.activeGroup)))state.activeGroup=state.groups[0].id;
-    }else state.activeGroup='';
-    if(!state.id&&!state.createdAt){const period=await globalThis.EpsCompactTools?.periodForClass(state.classId);if(!alive())return;if(period)state.period=period;state.createdAt=new Date().toISOString();}
-    state.inTest=true;state.editGroups=false;await redraw();
-   };
-   update();
-  }
   function dialog(title,body){const d=document.createElement('dialog');d.className='tool-action-dialog bac-degree-dialog';d.innerHTML=`<div class="tool-action-dialog-top"><h3>${esc(title)}</h3><button type="button" class="secondary" data-close>Fermer</button></div>${body}`;document.body.append(d);d.querySelector('[data-close]').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();return d;}
   function draw(all,redraw,reopen){
-   if(launchClass!==state.classId){launchClass=state.classId;launchMode=state.activeGroup?'groups':'all';}
    const list=W().visible(state,all).slice().sort((a,b)=>studentLabel(a).localeCompare(studentLabel(b),'fr',{numeric:true}));
    const outcome=(s,mobile=false)=>otherFields?`<button type="button" class="secondary" data-class-params>Barème ⓘ</button><small data-class-params-summary>${spec.fields.filter(f=>value(s).params?.[f.key]!==undefined&&value(s).params[f.key]!=='').length} / ${spec.fields.length} renseignés</small>`:!hasFields?'':isGym?`<div class="bac-gym-parameters"><select data-gym-difficulty aria-label="Difficulté de l’enchaînement de ${esc(studentLabel(s))}"><option value="">Choisir…</option>${spec.fields.find(f=>f.key==='difficulty').options.map(([key,label])=>`<option value="${key}" ${value(s).params?.difficulty===key?'selected':''}>${esc(mobile?'× '+fmt(+key):label)}</option>`).join('')}</select><label class="bac-gym-round"><input type="checkbox" data-gym-round ${value(s).params?.round==='yes'?'checked':''} aria-label="Arrondir la réalisation à l’entier pour ${esc(studentLabel(s))}">Arrondi jury</label></div>`:`<select data-volley-outcome aria-label="Bilan des matchs de ${esc(studentLabel(s))}"><option value="">Choisir…</option>${spec.fields[0].options.map(([key,label])=>`<option value="${key}" ${value(s).params?.outcome===key?'selected':''}>${esc(mobile?(key==='loss'?'D':'V / ='):(key==='loss'?'Défaites':'Victoires / égalité'))}</option>`).join('')}</select>`;
    host.innerHTML=toolHeader(spec.label+' · Bac EPS','AFL1 : '+titles.map((title,i)=>title+' /'+spec.criteria[i].max).join(' · ')+' · total /12')+W().context(state)+W().groupsHtml(state,all)+`<section class="bac-volley-work bac-climb-class-work${isGym?' bac-gym-work':''}"><details class="bac-volley-protocol"><summary>Protocole et calcul de la note</summary><p>${esc(spec.rule)}</p>${(spec.clarifications||[]).map(text=>`<p>${esc(text)}</p>`).join('')}<a href="bac_referentiels/${spec.id}.pdf" target="_blank" rel="noopener">Référentiel complet</a></details><div class="bac-climb-options"><span>${spec.criteria.some(c=>c.choices)?'Choisir le degré, puis la ligne du barème correspondant au résultat.':'Choisir le degré, puis ajuster la note au curseur.'}</span><span data-volley-progress role="status"></span></div>${list.length?`<nav class="bac-climb-mobile-tabs" aria-label="Critère à évaluer">${titles.map((title,i)=>`<button type="button" class="secondary" data-volley-tab="${i}" aria-pressed="${active===i}">${i+1}. ${esc(title)}</button>`).join('')}</nav><div class="bac-climb-table-wrap" role="region" aria-label="Tableau d’évaluation bac ${esc(spec.label)}" tabindex="0"><table class="bac-climb-table bac-volley-table${isGym?' bac-gym-table':''}${!hasFields?' bac-class-no-params':''}" data-active-criterion="${active}"><thead><tr><th scope="col" class="bac-climb-name">Nom / prénom</th><th scope="col" class="bac-volley-match-column">${isGym?'Difficulté<small>Coefficient de réalisation</small>':otherFields?'Barème<small>Figures et exigences</small>':hasFields?'Bilan des matchs<small>Majorité</small>':''}</th>${spec.criteria.map((c,i)=>`<th scope="col" data-criterion="${i}"><button type="button" class="secondary bac-climb-criterion-info" data-volley-info="${i}" aria-label="Consulter les quatre degrés : ${esc(c.title)}">${titles[i]} ⓘ</button><small>Sur ${c.max} points</small></th>`).join('')}<th scope="col" class="bac-climb-total-column">Total<small>AFL1 /12</small></th></tr></thead><tbody>${list.map(s=>`<tr data-volley-row="${esc(s.id)}"><th scope="row" class="bac-climb-name"><strong>${esc(s.last_name||s.first_name||'Élève')}</strong>${s.last_name?`<span>${esc(s.first_name||'')}</span>`:''}<div class="bac-volley-mobile-match">${hasFields?(isGym?'Difficulté':otherFields?'Barème':'Majorité'):''}${outcome(s,true)}</div><details class="bac-volley-observation"><summary aria-label="Observations"><span class="bac-volley-observation-long">Observation</span><span class="bac-volley-observation-short">Obs.</span></summary><textarea data-volley-observation rows="2" aria-label="Observation pour ${esc(studentLabel(s))}">${esc(value(s).observation||'')}</textarea></details></th><td class="bac-volley-match-column">${outcome(s)}</td>${spec.criteria.map((c,i)=>`<td data-criterion="${i}"><div class="bac-climb-degree-buttons">${c.degrees.map((dg,d)=>`<button type="button" class="secondary" data-volley-degree="${i}:${d}" aria-label="${esc(studentLabel(s))} : ${esc(c.title)}, degré ${d+1}">D${d+1}</button>`).join('')}</div><div data-volley-range="${i}"></div><div class="bac-volley-result"><strong data-volley-score="${i}"></strong><details class="bac-volley-note-details" data-volley-details="${i}"><summary>Détail</summary><small class="bac-volley-calculation" data-volley-calc="${i}"></small><button type="button" class="secondary" data-volley-clear="${i}" aria-label="Effacer ${esc(titles[i])} pour ${esc(studentLabel(s))}" hidden>Effacer</button></details></div></td>`).join('')}<td class="bac-climb-total-column"><strong data-volley-total></strong><small data-volley-pending></small></td></tr>`).join('')}</tbody></table></div><p class="bac-climb-table-help muted">D1 à D4 : choisir un degré · ⓘ : descriptions complètes. ${isGym?'Difficulté : coefficient appliqué uniquement à la réalisation /8. Arrondi à l’entier si le jury le demande.':spec.id==='volley_ball'?'Matchs : V = victoires · D = défaites · = = égalité.':otherFields?'Barème : renseigner les figures et les exigences manquantes.':''} Les coefficients du référentiel sont conservés.</p>`:'<p>Aucun élève dans cet affichage.</p>'}</section>`+W().actions();
-   if(isGym){
-    const groups=host.querySelector('.common-groups'),commands=groups?.querySelector('.common-group-commands'),allButton=groups?.querySelector('[data-tool-group=""]');
-    if(commands&&allButton){
-     groups.classList.add('bac-gym-groups');commands.prepend(allButton);allButton.textContent='Sans groupe';allButton.setAttribute('aria-label','Sans groupe · ordre alphabétique');
-     groups.querySelector('.common-group-tabs')?.before(commands);
-     commands.querySelector('[data-tool-create-group]').textContent='＋ Groupe';
-     const auto=commands.querySelector('details'),options=document.createElement('div');options.className='bac-gym-auto-panel';
-     [...auto.children].filter(child=>child.tagName!=='SUMMARY').forEach(child=>options.append(child));auto.append(options);
-     auto.addEventListener('keydown',event=>{if(event.key==='Escape'){auto.open=false;auto.querySelector('summary').focus();}});
-    }
-   }
    setAnchor();bindToolClose();W().bindContext(state,redraw);W().bindGroups(state,redraw);
    const progress=()=>{host.querySelector('[data-volley-progress]').textContent=`${list.filter(s=>M().total(spec,value(s))!=null).length} / ${list.length} élève(s) évalué(s)`;};
    const change=(s,row,next)=>{if(!alive())return;state.values[s.id]=next;globalThis.EpsToolSave?.dirty();refresh(s,row);progress();};
@@ -69,7 +22,6 @@
    host.querySelectorAll('[data-volley-info]').forEach(b=>b.onclick=()=>{const c=spec.criteria[+b.dataset.volleyInfo],dlg=dialog(c.title,`<div class="bac-climb-info-tabs">${c.degrees.map((_,d)=>`<button type="button" class="secondary" data-volley-info-degree="${d}">Degré ${d+1}</button>`).join('')}</div><h4 data-info-range></h4><div class="bac-description"></div><p>${esc(spec.rule)}</p>`);const show=d=>{dlg.querySelector('.bac-description').textContent=c.degrees[d].text;dlg.querySelector('[data-info-range]').textContent='Degré '+(d+1)+' · '+c.degrees[d].range.map(fmt).join(' à ')+' points de base';dlg.querySelectorAll('[data-volley-info-degree]').forEach(tab=>tab.setAttribute('aria-pressed',String(+tab.dataset.volleyInfoDegree===d)));};dlg.querySelectorAll('[data-volley-info-degree]').forEach(tab=>tab.onclick=()=>show(+tab.dataset.volleyInfoDegree));show(0);});
    W().bindActions('bac-grid',state,redraw,()=>W().csv('bac-'+spec.id+'.csv',[documentData().headers,...documentData().rows]),()=>{state.studentIndex=0;if(isGym)state.inTest=false;},reopen);
    EpsPronoteTools.attach(document.getElementById('wfExport'),()=>({classId:state.classId,className:toolClasses.find(c=>c.id===state.classId)?.name||'',title:state.title||spec.label+' · AFL1',bareme:12,scale:12,rows:all.map(s=>({student:s,score:M().total(spec,value(s)),scale:12}))}));EpsToolActionMenus.register(host.querySelector('.tool-savebar'),{document:documentData});
-   gymLaunch(all,redraw);
   }
   return{draw};
  }

@@ -141,5 +141,15 @@
     final:state.mode==='note'&&state.classId&&state.classId!=='free'?()=>openRunningFinal({classId:state.classId,period:state.period,testName:TEST_NAME,scale:state.numFigures}):null,
     pronote:state.mode==='note'&&state.classId&&state.classId!=='free'?()=>EpsPronoteTools.open({classId:state.classId,className:className(state.classId),title:TEST_NAME,rows:toolStudents.map(student=>({student,score:scoreTotal(state.values[student.id]),scale:state.numFigures,complete:(state.values[student.id]||[]).length===state.numFigures&&(state.values[student.id]||[]).every(f=>!!f.difficulte)}))}):null
   })};
+
+  const launchSetup=drawSetup;drawSetup=()=>{
+    state.inTest=false;launchSetup();if(!state.classId||state.classId==='free')return;
+    ensureValues();const start=document.getElementById('gymObsStart'),holder=document.createElement('div');holder.innerHTML=EpsToolWorkflow.groupsHtml(state,toolStudents);start.before(holder);
+    const redraw=()=>state.inTest?drawGrid():drawSetup();EpsToolWorkflow.bindGroups(state,redraw);EpsToolGroups.launch(state,redraw,{start,startWork:()=>drawGrid()});
+  };
+  const launchGrid=drawGrid;drawGrid=()=>{
+    state.inTest=true;launchGrid();const table=toolPanel.querySelector('.fitness-table-wrap');
+    const redraw=()=>state.inTest?drawGrid():drawSetup();EpsToolWorkflow.bindGroups(state,redraw);EpsToolGroups.launch(state,redraw,{work:table,startWork:()=>drawGrid()});
+  };
   Object.assign(globalThis,{renderGymObservationWeb,ouvrirObservationGymnastiqueDepuisClasse});
 })();

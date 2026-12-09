@@ -264,12 +264,12 @@
     // Le Multi-chrono reprend la logique du 3 x 500 : toute la classe reste disponible dans
     // "Sans groupe", puis l'enseignant peut créer, modifier ou supprimer ses groupes. Les
     // chronos sont indexes par eleve afin qu'un changement de groupe ne perde jamais un temps.
-    let groups=[],activeGroup=-1,manageGroups=false,editingGroup=null,selection=new Set(),freeCounter=1;
+    let groups=[],activeGroup=-1,manageGroups=false,editingGroup=null,selection=new Set(),freeCounter=1,launchStarted=!!saved;
     let timers=new Map(),workspace=null,sessionId=savedSession?.id||null,sessionRecord=savedSession,
       resultRecords=Object.fromEntries(savedResults.map(r=>[String(r.student_id),r]));
     const makeTimer=(id,name)=>({id:String(id),name,ms:0,running:false,start:0});
     const resetTimersFromContext=()=>{
-      groups=[];activeGroup=-1;manageGroups=false;editingGroup=null;selection=new Set();freeCounter=1;
+      groups=[];activeGroup=-1;manageGroups=false;editingGroup=null;selection=new Set();freeCounter=1;launchStarted=false;
       sessionId=null;sessionRecord=null;resultRecords={};saved=null;
       timers=new Map(onRealClass()&&toolStudents.length
         ? toolStudents.map(e=>[String(e.id),makeTimer(e.id,studentLabel(e))])
@@ -294,6 +294,10 @@
       const work=`<div class="multi-chrono-table-wrap"><table class="multi-chrono-table"><thead><tr><th>Nom et prénom</th><th>Chrono</th><th>Actions</th></tr></thead><tbody>${rows.map(t=>`<tr><th>${onRealClass()?esc(t.name):`<input data-multi-name="${t.id}" value="${esc(t.name)}" aria-label="Nom du participant">`}</th><td><b data-multi-time="${t.id}">${formatToolTime(elapsed(t))}</b></td><td><div class="multi-chrono-actions"><button data-multi-toggle="${t.id}">${t.running?'Pause':'Départ'}</button><button class="secondary" data-multi-reset="${t.id}">↺ Remettre à zéro</button></div></td></tr>`).join('')||'<tr><td colspan="3" class="muted">Ce groupe ne contient aucun élève.</td></tr>'}</tbody></table></div>${!onRealClass()?'<button class="secondary" id="multiAdd">＋ Ajouter un chrono</button>':''}<div class="running-save-actions">${onRealClass()?`<button id="multiSave">💾 ${sessionId?'Enregistrer les modifications':'Enregistrer dans Tests EPS'}</button><button class="secondary" id="multiSaveAs">Enregistrer comme nouveau test</button>`:''}<button class="danger" id="multiResetAll">↺ Réinitialiser les résultats</button></div><div class="running-save-actions">${!onRealClass()?'<button id="multiFreeSave">💾 Enregistrer</button>':''}<button id="multiResume" class="secondary">↻ Reprendre</button><button id="multiExport" class="secondary">▦ Exporter</button></div><div id="multiLibrary"></div><div id="multiSaveMsg" class="ok"></div>`;
       workspace.innerHTML=`${groupsHtml()}${manageGroups?'':work}`;
       bindDrawn();
+      if(onRealClass()&&!manageGroups){const tabs=workspace.querySelector('[data-multi-group="-1"]')?.closest('.running-group-tabs');
+       EpsToolGroups.adapt({key:'multi-chrono',classId:toolClassId,period:+document.getElementById('modernPeriod').value,sessionId,students:toolStudents,groups:groups.map((g,i)=>({id:String(i+1),name:'Groupe '+(i+1)})),assignments:Object.fromEntries(groups.flatMap((g,i)=>g.map(id=>[id,String(i+1)]))),activeGroup:activeGroup<0?'':String(activeGroup+1),started:launchStarted,anchor:tabs,work:workspace.querySelector('.multi-chrono-table-wrap'),fixedNames:true,busy:[...timers.values()].some(t=>t.running),
+        apply:state=>{groups=state.groups.map(g=>toolStudents.filter(s=>String(state.assignments[s.id])===String(g.id)).map(s=>String(s.id)));activeGroup=state.activeGroup?state.groups.findIndex(g=>String(g.id)===String(state.activeGroup)):-1;launchStarted=state.inTest;if(!sessionId)document.getElementById('modernPeriod').value=String(state.period);},draw});
+      }
     };
     const bindDrawn=()=>{
       if(onRealClass()) {const library=EpsClassGroups.fromArrays(toolClassId,groups);workspace.insertAdjacentHTML('afterbegin',EpsClassGroups.controls(library));EpsClassGroups.bind(library,toolStudents,()=>{groups=EpsClassGroups.arrays(library);activeGroup=-1;draw()})}
@@ -377,7 +381,7 @@
     const compatible=saved?.payload&&Array.isArray(saved.payload.indicators);
     const initialSport=globalThis.EpsToolActivity==="Raquettes"?"Badminton":"Basket-ball";
     const state=compatible?structuredClone(saved.payload):{sport:initialSport,bareme:20,indicators:structuredClone(OBS_PRESETS[initialSport]),values:{},activeId:null};
-    state.groups??=[];state.assignments??={};state.activeGroup??='';
+    state.groups??=[];state.assignments??={};state.activeGroup??='';state.inTest=!!saved;state.id=saved?.id||null;state.createdAt=saved?.createdAt||null;
     let id=saved?.id;
     const tousEleves=()=>onRealClass()?toolStudents:[{id:FREE_USE,first_name:"Participant",last_name:"libre"}];
     const eleves=()=>EpsToolWorkflow.visible(state,tousEleves());
@@ -434,8 +438,8 @@
     document.getElementById("obsResume").onclick=()=>{document.getElementById("obsSaved").innerHTML=workList("observer");bindWorks("observer",()=>renderObserverWeb(),renderObserverWeb)};
     EpsToolActionMenus.register(document.getElementById('obsSave').closest('.tool-savebar'),{new:()=>{if(!confirm('Nouvelle saisie ? Enregistrez auparavant les observations à conserver.'))return;id=null;state.values={};redraw()},reset:()=>{if(!confirm('Effacer les observations ? Les groupes et les indicateurs sont conservés.'))return;const before=structuredClone(state.values);state.values={};redraw();EpsToolWorkflow.offerUndo(()=>{if(Object.values(state.values).some(v=>Object.values(v).some(Boolean)))throw Error('De nouvelles observations ont été saisies.');state.values=before;redraw()})},document:()=>({title:'Observation '+state.sport,context:toolClasses.find(c=>c.id===toolClassId)?.name||'Usage libre',headers:['Élève',...state.indicators.map(([l])=>l),`Note /${state.bareme}`],rows:tousEleves().map(s=>[studentLabel(s),...state.indicators.map(([l])=>state.values[s.id]?.[l]??''),state.values[s.id]?obsNote(state,s.id):''])}),pronote:()=>EpsPronoteTools.open({classId:toolClassId,className:toolClasses.find(c=>c.id===toolClassId)?.name,title:'Observation '+state.sport,rows:tousEleves().map(student=>({student,score:state.values[student.id]?obsNote(state,student.id):null,scale:state.bareme}))})});
     document.getElementById('obsReset').hidden=true;
-    const drawGroups=()=>{document.getElementById('obsGroups').innerHTML=EpsToolWorkflow.groupsHtml(state,tousEleves());EpsToolWorkflow.bindGroups(state,()=>{drawGroups();redraw()})};
-    bindContext(()=>{drawGroups();redraw()});
+    const drawGroups=()=>{state.classId=onRealClass()?toolClassId:'';state.period=+document.getElementById('modernPeriod').value||1;document.getElementById('obsGroups').innerHTML=EpsToolWorkflow.groupsHtml(state,tousEleves());const draw=()=>{drawGroups();redraw()};EpsToolWorkflow.bindGroups(state,draw);EpsToolGroups.launch(state,draw,{work:document.getElementById('obsTable')});};
+    bindContext(()=>{state.inTest=false;state.id=null;state.createdAt=null;state.groups=[];state.assignments={};state.activeGroup='';drawGroups();redraw()});
     await restoreContext(saved,()=>{drawGroups();redraw()});
   }
   async function renderRandomWeb(){const ctx=await contextHtml();toolPanel.innerHTML=header("Tirage au sort","Un élève en un toucher","🎲")+`<main class="field-tool-card">${ctx}<div class="field-tool-card" id="randomResult" style="font-size:28px;text-align:center">Prêt</div><button id="randomGo">Tirer un élève</button></main>`;bindContext();document.getElementById("randomGo").onclick=async()=>{const mode=document.getElementById("modernMode"),cls=document.getElementById("modernClass"),result=document.getElementById("randomResult");if(mode.value==="class"&&!cls.value)return alert("Choisissez une classe.");await loadToolStudents(cls.value);result.textContent=toolStudents.length?studentLabel(toolStudents[Math.floor(Math.random()*toolStudents.length)]):`Participant ${1+Math.floor(Math.random()*99)}`}}
