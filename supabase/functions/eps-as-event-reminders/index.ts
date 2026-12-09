@@ -5,7 +5,9 @@ import { Buffer } from "node:buffer";
 // Rappel des professeurs accompagnants, une fois par sortie AS, envoyé par le serveur.
 // La tâche pg_cron appelle cette fonction chaque matin. Une sortie reçoit son rappel
 // à J-7, ou dès le premier passage suivant si elle n'était pas encore prête à J-7
-// (formulaire et liste des participants non transmis, professeur sans adresse...).
+// (formulaire et liste des participants non transmis, fiche incomplète, professeur sans
+// adresse...). La fiche est jugée avec les mêmes règles que le site (dateAsComplete,
+// signature de la liste des participants dans as-administration-tracking.js).
 // Le reçu « teacherReminder » enregistré après l'envoi empêche tout second envoi.
 
 const URL = Deno.env.get("SUPABASE_URL")!;
@@ -117,6 +119,23 @@ const lireDetails = (comment: unknown) => {
 const sansAccents = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 const lireRecu = (r: any) => { try { return typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload; } catch { return null; } };
 
+/** Même règle que dateAsComplete (aslvh.js) et detailsComplete (application). */
+export function ficheComplete(d: any) {
+  const v = (k: string) => String(d?.[k] ?? "").trim();
+  if (!v("activity") || !v("accompanyingTeacher") || !v("exactLocation") || !v("schoolNeeds") || !v("asNeeds")) return false;
+  return d?.travelRequired
+    ? !!(v("departureLocation") && v("departureTime") && v("returnTime") && v("transportMethod"))
+    : !!(v("meetingTime") && v("endTime"));
+}
+/** Même empreinte que le site (FNV-1a 64 bits sur le JSON) : liste envoyée = liste actuelle. */
+export function empreinte(valeur: unknown) {
+  let h = 14695981039346656037n;
+  for (const c of JSON.stringify(valeur)) { h ^= BigInt(c.charCodeAt(0)); h = BigInt.asUintN(64, h * 1099511628211n); }
+  return h.toString(16);
+}
+export const signatureParticipants = (date: string, details: any) =>
+  empreinte([date, [...(details?.participantStudentIds || [])].map(String).sort()]);
+
 /** Etat d'une sortie vis-à-vis du rappel : pret, deja envoye, ou ce qui manque. */
 export function etatRappel(evenement: any, details: any, recus: any[]) {
   const date = jourParis(new Date(Number(evenement.start_date_epoch_millis)));
@@ -124,11 +143,21 @@ export function etatRappel(evenement: any, details: any, recus: any[]) {
   // Le dernier reçu de chaque type fait foi (un envoi peut être décoché après coup).
   const dernier = (types: string[]) => siens.filter(p => types.includes(p.kind)).sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0];
   const envoye = (k: string) => { const r = dernier([k, "both"]); return !!r && r.sent !== false; };
+  // La liste transmise doit être la liste actuelle : un élève ajouté ou retiré depuis
+  // l'envoi oblige à la renvoyer, comme sur le site. (Un changement de date est déjà
+  // couvert : seuls les reçus de la date actuelle comptent.)
+  const signature = signatureParticipants(date, details);
+  const listeAJour = () => {
+    const r = siens.filter(p => ["participants", "both"].includes(p.kind) && p.participantSignature === signature)
+      .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0];
+    return !!r && r.sent !== false;
+  };
   const manque: string[] = [];
   if (!envoye("form")) manque.push("formulaire");
-  if (!envoye("participants")) manque.push("liste des participants");
+  if (!listeAJour()) manque.push(envoye("participants") ? "liste des participants à renvoyer (élèves modifiés)" : "liste des participants");
   if (!(details?.participantStudentIds || []).length) manque.push("élèves");
   if (!String(details?.accompanyingTeacher || "").trim() && !(details?.accompanyingTeacherIds || []).length) manque.push("professeur accompagnant");
+  if (!ficheComplete(details)) manque.push("informations de la fiche");
   // Seul un rappel parti dans les 7 derniers jours compte : un ancien rappel envoyé
   // longtemps à l'avance (première version du site) ne remplace pas celui de J-7.
   const deja = siens.some(p => p.kind === "teacherReminder" && p.sent !== false

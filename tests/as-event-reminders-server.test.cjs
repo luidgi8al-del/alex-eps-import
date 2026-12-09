@@ -63,9 +63,14 @@ const sortie = (id, iso, details, autre = {}) => ({
   id, user_id: PROF, label: 'Sortie ' + id, kind: 'SORTIE', deleted: false,
   start_date_epoch_millis: midi(iso), comment: details ? 'EPS_AS_DETAILS:' + JSON.stringify(details) : 'Calendrier établissement LVH', ...autre,
 });
-const recu = (eventId, iso, kind, extra = {}) => ({
+// Une liste transmise porte l'empreinte des élèves envoyés (comme les reçus du site).
+let signer = null;
+const recu = (eventId, iso, kind, { eleves = complet.participantStudentIds, ...extra } = {}) => ({
   user_id: PROF, type: 'as-admin-delivery', deleted: false,
-  payload: JSON.stringify({ version: 1, eventId, eventDate: iso, kind, source: 'gmail', sentAt: plus(iso, -12) + 'T09:00:00.000Z', ...extra }),
+  payload: JSON.stringify({
+    version: 1, eventId, eventDate: iso, kind, source: 'gmail', sentAt: plus(iso, -12) + 'T09:00:00.000Z',
+    ...(kind === 'participants' || kind === 'both' ? { participantSignature: signer(iso, { participantStudentIds: eleves }) } : {}), ...extra,
+  }),
 });
 function base(evenements, recus) {
   tables = {
@@ -92,7 +97,8 @@ const transmis = (id, iso) => [recu(id, iso, 'form'), recu(id, iso, 'participant
 const rappels = () => tables.eps_saved_tool_works.map(r => JSON.parse(r.payload)).filter(p => p.kind === 'teacherReminder');
 
 (async () => {
-  const { traiter } = await import(pathToFileURL(fichier).href);
+  const { traiter, signatureParticipants } = await import(pathToFileURL(fichier).href);
+  signer = signatureParticipants;
   const lancer = async iso => { jour(iso); try { return await traiter(); } finally { globalThis.Date = VraieDate; } };
   const J7 = plus(AUJ, 7);
 
@@ -177,14 +183,46 @@ const rappels = () => tables.eps_saved_tool_works.map(r => JSON.parse(r.payload)
   assert.equal((await lancer(AUJ)).sent, 1);
   console.log('PASS sortie déplacée : nouveau rappel pour la nouvelle date');
 
-  // 11. Dates en français.
+  // 11. Fiche aux informations incomplètes (heure de fin vide) : pas de rappel, comme le site.
+  base([sortie('i', J7, { ...complet, endTime: '' })], transmis('i', J7));
+  bilan = await lancer(AUJ);
+  assert.equal(bilan.sent, 0); assert.match(bilan.waiting[0], /informations de la fiche/);
+  base([sortie('j', J7, { ...complet, travelRequired: true })], transmis('j', J7));
+  bilan = await lancer(AUJ);
+  assert.equal(bilan.sent, 0, 'déplacement sans lieu, heures ni transport'); assert.match(bilan.waiting[0], /informations de la fiche/);
+  base([sortie('k', J7, { ...complet, travelRequired: true, departureLocation: 'Lycée', departureTime: '07:30', returnTime: '18:00', transportMethod: 'Car' })], transmis('k', J7));
+  assert.equal((await lancer(AUJ)).sent, 1, 'déplacement complet');
+  console.log('PASS informations de la fiche incomplètes : en attente, comme la fenêtre du site');
+
+  // 12. Élèves modifiés après l'envoi de la liste : il faut la renvoyer avant le rappel.
+  base([sortie('l', J7, { ...complet, participantStudentIds: ['e1', 'e2', 'e3'] })], transmis('l', J7));
+  bilan = await lancer(AUJ);
+  assert.equal(bilan.sent, 0); assert.match(bilan.waiting[0], /liste des participants à renvoyer \(élèves modifiés\)/);
+  tables.eps_saved_tool_works.push(recu('l', J7, 'participants', { eleves: ['e3', 'e2', 'e1'], sentAt: AUJ + 'T18:00:00.000Z' }));
+  assert.equal((await lancer(plus(AUJ, 1))).sent, 1, 'liste renvoyée (ordre indifférent) : rappel le lendemain');
+  console.log('PASS élèves modifiés après envoi : liste à renvoyer, puis rappel');
+
+  // 13. Empreinte identique au site (as-administration-tracking.js).
+  {
+    const vm = require('node:vm');
+    const ctx = { session: { user_id: PROF }, Date: VraieDate, crypto: globalThis.crypto, lireDetailsDateAs: c => JSON.parse(c), lireTable: async () => [], enregistrerLigne: async () => {} };
+    for (const f of ['as-administration-documents.js', 'as-administration-tracking.js']) vm.runInNewContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+    for (const ids of [['e1'], ['é-2', 'e1', '10', '9'], []]) {
+      const ev = { id: 'm', user_id: PROF, label: 'Sortie m', start_date_epoch_millis: midi('2027-03-08'), comment: JSON.stringify({ ...complet, participantStudentIds: ids }) };
+      const site = ctx.AsAdministrationTracking.receipt(ctx.AsAdministrationTracking.snapshot(ev), 'participants').participantSignature;
+      assert.equal(signatureParticipants('2027-03-08', { participantStudentIds: ids }), site, JSON.stringify(ids));
+    }
+  }
+  console.log('PASS empreinte de la liste identique au site');
+
+  // 14. Dates en français.
   const { dateFrancaise, pdfParticipants } = await import(pathToFileURL(fichier).href);
   assert.equal(dateFrancaise('2027-01-01'), 'vendredi 1er janvier 2027');
   assert.equal(dateFrancaise('2027-01-11'), 'lundi 11 janvier 2027');
   assert.equal(dateFrancaise('2027-01-21'), 'jeudi 21 janvier 2027');
   console.log('PASS dates en français (1er, 11, 21)');
 
-  // 12. PDF : accents conservés, plusieurs pages, aucun nom perdu.
+  // 15. PDF : accents conservés, plusieurs pages, aucun nom perdu.
   const eleves = Array.from({ length: 75 }, (_, i) => ({ nom: 'ÉLÈVE' + (i + 1), prenom: 'Zoé–Anaïs', classe: '2nde' + (i % 5) }));
   const pdf = pdfParticipants('Liste des élèves participants — Cross', 'lundi 8 mars 2027', eleves).toString('latin1');
   assert.match(pdf, /^%PDF-1\.4/);
