@@ -40,6 +40,7 @@
     const current=day(today),ordinal=s=>Date.parse(s+'T00:00:00Z')/86400000,result=[];
     for(const event of events.filter(e=>!e.deleted&&relevant(e))){const s=snapshot(event),days=ordinal(s.date)-ordinal(current);if(!Number.isFinite(days)||days<0)continue;const state=status(s);if(!state.known)continue;
       for(const [kind,limit,sent] of [['form',15,state.form],['participants',10,state.participants]])if(days<=limit&&!sent)result.push({event,kind,days,deadline:day(new Date(Date.parse(s.date+'T12:00:00')-limit*86400000)),label:kind==='form'?'Formulaire administratif à envoyer':(s.details.participantStudentIds||[]).length?'Liste des participants à envoyer':'Liste des participants à préparer et envoyer'});
+      if(days<=7&&(!state.form||!state.participants))result.push({event,kind:'completion',days,deadline:day(new Date(Date.parse(s.date+'T12:00:00')-7*86400000)),urgent:true,label:'Formulaire et liste à valider rapidement'});
     }return result.sort((a,b)=>a.days-b.days||(a.kind==='form'?-1:1));
   }
   globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,relevant,day,TYPE,describe};

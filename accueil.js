@@ -321,7 +321,7 @@ async function loadHomeModuleSummaries() {
       await AsAdministrationTracking.load(true);
       if(epoch!==homeAlertsEpoch||session?.user_id!==owner)return;
       const reminders=AsAdministrationTracking.reminders(datesAs),first=reminders[0];
-      alerts('as',reminders.map(r=>({target:'as',id:r.event.id,label:r.event.label+' : '+(r.kind==='form'?'formulaire à envoyer':'participants à envoyer')})));
+      alerts('as',reminders.map(r=>({target:'as',id:r.event.id,eventLabel:r.event.label,days:r.days,urgent:r.urgent,label:r.event.label+' : '+(r.kind==='form'?'formulaire à envoyer':r.kind==='participants'?'participants à envoyer':'fiche à compléter')})));
       if(first){homeSummaryText('homeAsSummary',first.label);homeSummaryText('homeAsMeta',first.event.label+' · '+(first.days===0?'aujourd’hui':'dans '+first.days+' j'));}
       const mobile=document.querySelector('#mobileHome .mobile-home-link[data-mobile-tab="unss"] small');
       if(mobile){mobile.textContent=first?(first.kind==='form'?'Formulaire à envoyer':'Participants à envoyer')+' · J−'+first.days:'Inscriptions et activités';mobile.closest('button').dataset.asReminder=first?'true':'false';}
