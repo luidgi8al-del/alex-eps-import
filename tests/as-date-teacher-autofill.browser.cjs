@@ -1,0 +1,25 @@
+/* Synthetic account; no real event or email is written. */
+const fs=require('fs'),path=require('path'),http=require('http'),assert=require('assert/strict');
+const {chromium}=require('C:/Users/Hp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const root=path.resolve(__dirname,'..');
+const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURIComponent(req.url.split('?')[0]));if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f))}catch{res.statusCode=404;res.end()}});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:'chrome',headless:true});try{
+ for(const width of [1280,390]){
+  const c=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await c.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
+  await p.evaluate(async()=>{
+   await demarrerModeHorsConnexion();rafraichirApresSynchro=()=>{};assurerInscriptions=async()=>{};loadTeamContext=async()=>({members:[{id:'teacher-a',name:'Mme Démonstration'},{id:'teacher-b',name:'M. Exemple'}]});unssStudents=[];unssSlots=[];globalThis.teacherWrites=[];enregistrerLigne=async(t,r)=>teacherWrites.push({table:t,row:structuredClone(r)});loadUnssDates=async()=>{};loadInstitutionCalendar=async()=>{};renderUnssDatesTab=()=>{};
+   await openUnssDatePanel(null);
+  });
+  const field=key=>p.locator(`[data-admin-field="${key}"]`),teacher=id=>p.locator(`[data-date-teacher=""][value="${id}"]`);
+  const checkbox=id=>p.locator(`[data-date-teacher][value="${id}"]`);
+  assert.equal(await field('responsible').inputValue(),'');assert.equal(await field('contact').inputValue(),'');
+  await p.locator('#asDateTeacherPicker summary').click();await checkbox('teacher-a').check();assert.equal(await field('responsible').inputValue(),'Mme Démonstration');assert.equal(await field('contact').inputValue(),'Mme Démonstration');
+  await checkbox('teacher-b').check();const names='Mme Démonstration ; M. Exemple';assert.equal(await field('responsible').inputValue(),names);assert.equal(await field('contact').inputValue(),names);
+  await field('phone').fill('0600000000');await field('contact').fill('Accueil sur place — 0500000000');await field('responsible').fill('Responsable précisé');await p.locator('#asDateValue').fill('2027-01-14');await p.locator('#asDateValue').dispatchEvent('change');assert.equal(await field('contact').inputValue(),'Accueil sur place — 0500000000');assert.equal(await field('responsible').inputValue(),'Responsable précisé');
+  await checkbox('teacher-a').uncheck();assert.equal(await field('responsible').inputValue(),'M. Exemple');assert.equal(await field('contact').inputValue(),'M. Exemple');await checkbox('teacher-b').uncheck();assert.equal(await field('responsible').inputValue(),'');assert.equal(await field('contact').inputValue(),'');assert.equal(await field('phone').inputValue(),'0600000000');
+  await checkbox('teacher-a').check();await checkbox('teacher-b').check();await p.locator('#asDateLabel').fill('Sortie de démonstration');await p.locator('#asDateLocation').fill('Gymnase');await p.locator('#asDateSave').click();await p.waitForFunction(()=>teacherWrites.some(w=>w.table==='institution_calendar_events'));
+  const saved=await p.evaluate(()=>teacherWrites.filter(w=>w.table==='institution_calendar_events').at(-1).row),details=JSON.parse(saved.comment.replace(/^EPS_AS_DETAILS:/,''));assert.equal(details.administration.responsible,names);assert.equal(details.administration.contact,names);assert.deepEqual(details.accompanyingTeacherIds,['teacher-a','teacher-b']);assert.equal(details.exactLocation,'Gymnase');
+  await p.evaluate(saved=>openUnssDatePanel(saved),saved);assert.equal(await field('responsible').inputValue(),names);assert.equal(await field('contact').inputValue(),names);await field('contact').fill('Contact personnalisé');await p.locator('#asDateSave').click();const edited=await p.evaluate(()=>teacherWrites.filter(w=>w.table==='institution_calendar_events').at(-1).row);await p.evaluate(saved=>openUnssDatePanel(saved),edited);assert.equal(await field('contact').inputValue(),'Contact personnalisé','Reopening retains explicit corrections');
+  assert.deepEqual(errors,[]);await c.close();console.log('PASS',width,'AS selected teachers fill both names; multiple/removal, manual edits, phone, destination, save and reopen preserved');
+ }
+}finally{await browser.close();server.closeAllConnections();server.close();}})().catch(e=>{console.error(e);server.closeAllConnections();server.close();process.exitCode=1});

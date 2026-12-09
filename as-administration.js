@@ -6,6 +6,16 @@
     const saved=details.administration||{},section=document.createElement('section');section.className='as-date-form-card as-admin-fields';
     section.innerHTML=`<h3>📄 Formulaire pour l’administration</h3><p>Ces informations complètent le formulaire de sortie.</p><div class="as-form-grid">${defs.map(([key,label])=>`<label>${label}${['objectives','expenses'].includes(key)?`<textarea data-admin-field="${key}" rows="3">${esc(saved[key]||'')}</textarea>`:`<input data-admin-field="${key}" value="${esc(saved[key]||(key==='responsible'?(details.accompanyingTeacher||'').split('\n')[0]:''))}" ${key==='phone'?'type="tel"':''}>`}</label>`).join('')}</div><label class="as-travel-toggle"><input type="checkbox" data-admin-field="busRequired" ${saved.busRequired??/\bbus\b|autocar/i.test(details.transportMethod||'')?'checked':''}><span>Bus nécessaire — l’intendance sera ajoutée aux destinataires</span></label><button type="button" class="secondary" data-admin-create>Créer le formulaire pour l’administration</button>`;
     panel.querySelector('.as-date-actions').before(section);
+    const fillSelectedTeachers=(replace=false)=>{
+      const names=[...new Set([...panel.querySelectorAll('[data-date-teacher]:checked')].map(input=>String(input.dataset.name||'').trim()).filter(Boolean))].join(' ; ');
+      for(const key of ['responsible','contact']){
+        const input=section.querySelector(`[data-admin-field="${key}"]`);
+        if(replace||!String(saved[key]||'').trim())input.value=names;
+      }
+    };
+    // A new selection updates the two names; unrelated edits keep manual corrections intact.
+    panel.addEventListener('change',event=>{if(event.target.matches('[data-date-teacher]'))fillSelectedTeachers(true);});
+    fillSelectedTeachers();
     const status=document.createElement('div');status.dataset.adminDateStatus='';section.querySelector('h3').after(status);
     let marking=false;const owner=session?.user_id;
     section.refreshAdministrationStatus=()=>{if(!section.isConnected||marking)return;try{const s=getSnapshot();status.innerHTML=AsAdministrationTracking.describe({...s,details:{...s.details,administration:collect(panel)}},{editable:true});}catch{status.textContent='Renseignez la date et l’intitulé pour suivre les envois.';}};

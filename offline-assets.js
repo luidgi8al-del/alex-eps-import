@@ -11,7 +11,7 @@ self.EPS_OFFLINE_ASSETS = [
   "./as-administration-tracking.js",
   "./as-administration-tracking.js?v=20261208-checks-1",
   "./as-administration.js",
-  "./as-administration.js?v=20261208-checks-1",
+  "./as-administration.js?v=20261209-teachers-1",
   "./as-downloads.js",
   "./as-downloads.js?v=20261103-as-downloads-1",
   "./aslvh.js",
