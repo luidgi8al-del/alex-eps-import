@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURICom
   await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
   await p.evaluate(()=>{__fauxServeur.DONNEES.eps_saved_tool_works=[];window.__bacWrites=[];const save=enregistrerLigne;enregistrerLigne=async(table,row)=>{const result=await save(table,row);if(table==='eps_saved_tool_works'){__bacWrites.push(structuredClone(row));const a=__fauxServeur.DONNEES.eps_saved_tool_works,index=a.findIndex(w=>w.id===row.id);index<0?a.push(row):a[index]=row}return result};showTab('outils');resetToolsWorkspace();openTool('bac-eps')});
   assert.equal(await p.locator('[data-bac-open]').count(),11);
-  for(const spec of Object.values(S).filter(spec=>spec.id!=='volley_ball')){
+  for(const spec of Object.values(S).filter(spec=>!['volley_ball','gymnastique'].includes(spec.id))){
    await p.evaluate(()=>openTool('bac-eps'));await p.locator(`[data-bac-open="${spec.id}"]`).click();await p.waitForSelector('#wfClass');await p.locator('#wfClass').selectOption('cl-3e6');await p.locator('#wfStart').click();await p.waitForSelector('#bacGridTotal');
    await p.waitForTimeout(100);assert.equal(await p.locator('.modern-tool-hero #wfClass').count(),1);assert.equal(await p.locator('#wfPeriod:visible').count(),0);
    for(let i=0;i<2;i++)for(let d=0;d<4;d++){

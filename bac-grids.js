@@ -14,7 +14,7 @@
   let all=[];
   const value=s=>state.values[s.id]||{};
   const documentData=()=>({title:state.title||spec.label+' · Bac AFL1',context:(toolClasses.find(c=>c.id===state.classId)?.name||'Usage libre')+' · AFL1 /12 uniquement · Référentiel local',headers:['Élève',...spec.criteria.flatMap(c=>['Degré · '+c.title,'Base','Choix du barème',c.title+' /'+c.max]),'Paramètres','Observations','AFL1 /12'],rows:all.map(s=>{const v=value(s);return[studentLabel(s),...spec.criteria.flatMap((c,i)=>[v.degrees?.[i]==null?'':v.degrees[i]+1,M().base(spec,v,i)??'',c.choices?.[v.degrees?.[i]]?.[v.choices?.[i]]?.label||'',M().result(spec,v,i)?.score??'']),(spec.fields||[]).map(field=>field.label+': '+(field.options.find(o=>o[0]===v.params?.[field.key])?.[1]||'—')).join(' ; '),v.observation||'',M().total(spec,v)??'']})});
-  const volleyTable=id==='volley_ball'?EpsBacVolleyTable.create({state,spec,host,alive,documentData,setAnchor:()=>{anchor=host.firstElementChild;}}):null;
+  const volleyTable=['volley_ball','gymnastique'].includes(id)?EpsBacVolleyTable.create({state,spec,host,alive,documentData,setAnchor:()=>{anchor=host.firstElementChild;}}):null;
   async function draw(){
    all=await W().pupils(state);if(!alive())return;
    if(volleyTable){volleyTable.draw(all,draw,renderBacGridWeb);return;}
