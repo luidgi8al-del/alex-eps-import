@@ -35,6 +35,8 @@
 .bac-volley-table .bac-climb-inline-range output{font-size:12px}.bac-volley-work .bac-climb-options{font-size:14px;color:#55758e}
 .bac-volley-note-details{font-size:12px;color:#55758e;max-width:100%;margin:0}.bac-volley-note-details summary{min-height:32px;display:list-item;cursor:pointer}.bac-volley-note-details[open]{flex-basis:100%}.bac-volley-note-details button{margin-top:8px}.bac-volley-result{min-height:32px}
 .bac-volley-observation-short{display:none}
+.bac-class-no-params .bac-volley-match-column,.bac-class-no-params .bac-volley-mobile-match{display:none!important}.bac-climb-table [data-class-params]{max-width:100%;min-height:44px;font-size:13px;padding:7px 4px!important;white-space:normal}.bac-climb-table [data-class-params-summary]{display:block;color:#55758e;font-size:12px;font-weight:400;margin-top:5px}
+@media(min-width:761px){.bac-class-no-params [data-criterion]{width:35%}}
 .bac-gym-parameters{display:grid;gap:6px;min-width:0}.bac-gym-table [data-gym-difficulty]{width:100%;min-width:0;min-height:44px;box-sizing:border-box;margin:0;padding:7px 4px;font-size:14px}.bac-gym-table .bac-gym-round{display:flex!important;align-items:center;gap:6px;white-space:normal;font-size:12px;font-weight:400;color:#55758e;min-height:32px;margin:0}.bac-gym-table [data-gym-round]{width:20px!important;height:20px!important;min-height:20px!important;margin:0;flex-shrink:0;accent-color:#007fc8}
 @media(max-width:760px){.bac-gym-table [data-gym-difficulty]{font-size:12px;padding:6px 2px}.bac-gym-table .bac-gym-round{font-size:11px;gap:3px;overflow-wrap:normal}}
 @media(max-width:760px){.bac-volley-observation-long{display:none}.bac-volley-observation-short{display:inline}}

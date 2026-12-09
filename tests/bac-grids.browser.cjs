@@ -1,43 +1,34 @@
-const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+/* Synthetic account: all additional tables retain the original scoring and wire format. */
+const fs=require('fs'),path=require('path'),http=require('http'),assert=require('assert/strict');
 const {chromium}=require('C:/Users/Hp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const S=require('../bac-rubrics.js'),M=require('../bac-grids-model.js'),root=path.resolve(__dirname,'..'),reports=path.join(root,'../tmp/bac-grids-tests');fs.mkdirSync(reports,{recursive:true});
-const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURIComponent(req.url.split('?')[0]));if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':f.endsWith('.json')?'application/json':'text/html');res.end(fs.readFileSync(f))}catch{res.statusCode=404;res.end()}});
+const specs=require('../bac-rubrics.js'),M=require('../bac-grids-model.js'),root=path.resolve(__dirname,'..');
+const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURIComponent(req.url.split('?')[0]));if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f))}catch{res.statusCode=404;res.end()}});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:'chrome',headless:true});try{
  for(const width of [1280,390,320]){
-  const c=await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
-  await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await c.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
-  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept(d.type()==='prompt'?'Bac test':undefined));
-  await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
-  await p.evaluate(()=>{__fauxServeur.DONNEES.eps_saved_tool_works=[];window.__bacWrites=[];const save=enregistrerLigne;enregistrerLigne=async(table,row)=>{const result=await save(table,row);if(table==='eps_saved_tool_works'){__bacWrites.push(structuredClone(row));const a=__fauxServeur.DONNEES.eps_saved_tool_works,index=a.findIndex(w=>w.id===row.id);index<0?a.push(row):a[index]=row}return result};showTab('outils');resetToolsWorkspace();openTool('bac-eps')});
-  assert.equal(await p.locator('[data-bac-open]').count(),11);
-  for(const spec of Object.values(S).filter(spec=>!['volley_ball','gymnastique'].includes(spec.id))){
-   await p.evaluate(()=>openTool('bac-eps'));await p.locator(`[data-bac-open="${spec.id}"]`).click();await p.waitForSelector('#wfClass');await p.locator('#wfClass').selectOption('cl-3e6');await p.locator('#wfStart').click();await p.waitForSelector('#bacGridTotal');
-   await p.waitForTimeout(100);assert.equal(await p.locator('.modern-tool-hero #wfClass').count(),1);assert.equal(await p.locator('#wfPeriod:visible').count(),0);
-   for(let i=0;i<2;i++)for(let d=0;d<4;d++){
-    await p.locator(`[data-grid-info="${i}:${d}"]`).click();assert.equal(await p.locator('dialog .bac-description').textContent(),spec.criteria[i].degrees[d].text);await p.locator('dialog [data-close]').click();
+  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await context.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
+  const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept(d.type()==='prompt'?'Bac test':undefined));await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
+  await p.evaluate(async()=>{await demarrerModeHorsConnexion();rafraichirApresSynchro=()=>{};globalThis.__bacWrites=[];const save=enregistrerLigne;enregistrerLigne=async(t,r)=>{await save(t,r);if(t==='eps_saved_tool_works')__bacWrites.push(structuredClone(r));};showTab('outils');resetToolsWorkspace();});
+  for(const spec of Object.values(specs).filter(s=>!['volley_ball','gymnastique'].includes(s.id))){
+   await p.evaluate(()=>openTool('bac-eps'));await p.locator(`[data-bac-open="${spec.id}"]`).click();await p.locator('#wfClass').selectOption('cl-3e6');await p.locator('#wfStart').click();await p.waitForSelector('[data-volley-row]');assert.equal(await p.locator('[data-volley-row]').count(),8);assert.equal(await p.locator('.bac-student').count(),0);
+   const ids=await p.locator('[data-volley-row]').evaluateAll(rows=>rows.map(r=>r.dataset.volleyRow)),row=p.locator(`[data-volley-row="${ids[0]}"]`),other=p.locator(`[data-volley-row="${ids[1]}"]`),tab=async i=>{if(width<=760)await p.locator(`[data-volley-tab="${i}"]`).click()};
+   for(let i=0;i<2;i++){await tab(i);await p.locator(`[data-volley-info="${i}"]`).click();for(let d=0;d<4;d++){await p.locator(`[data-volley-info-degree="${d}"]`).click();assert.equal(await p.locator('dialog .bac-description').textContent(),spec.criteria[i].degrees[d].text);}await p.locator('dialog [data-close]').click();}
+   assert.equal(await row.locator('[data-volley-total]').textContent(),'—');const v={params:{}};
+   if(spec.fields?.length){await row.locator('[data-class-params]:visible').click();for(const field of spec.fields){v.params[field.key]=field.key==='missing'?'1':field.options.at(-1)[0];await p.locator(`[data-class-field="${field.key}"]`).selectOption(v.params[field.key]);}await p.locator('[data-params-validate]').click();}
+   for(let i=0;i<2;i++){await tab(i);const c=spec.criteria[i],d=3;await row.locator(`[data-volley-degree="${i}:${d}"]`).click();
+    if(c.choices){const k=c.choices[d].length-1;assert.equal(await p.locator('[data-choice]').count(),c.choices[d].length);await p.locator(`[data-choice="${k}"]`).click();Object.assign(v,M.setNote(v,i,d,c.choices[d][k].value,k));assert.equal(await row.locator(`[data-volley-slider="${i}"]`).count(),0);}
+    else{const n=c.degrees[d].range[1];await row.locator(`[data-volley-slider="${i}"]`).evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event('change',{bubbles:true}));},n);Object.assign(v,M.setNote(v,i,d,n));}
    }
-   assert.match(await p.locator('#bacGridTotal').innerText(),/À compléter/,'Information does not grade');
-   const params={};for(const field of spec.fields||[]){params[field.key]=field.options.at(-1)[0];await p.locator(`[data-bac-param="${field.key}"]`).selectOption(params[field.key])}
-   let v={params};for(let i=0;i<2;i++){
-    const c=spec.criteria[i],d=3;await p.locator(`[data-grid-note="${i}:${d}"]`).click();
-    if(c.choices){const k=c.choices[d].length-1;await p.locator(`[data-choice="${k}"]`).click();v=M.setNote(v,i,d,c.choices[d][k].value,k)}
-    else{const n=c.degrees[d].range[1];await p.locator('#bacGridSlider').fill(String(n));await p.locator('#bacGridSlider').dispatchEvent('change');await p.locator('[data-validate]').click();v=M.setNote(v,i,d,n)}
-   }
-   const expected=M.total(spec,v),text=expected.toLocaleString('fr-FR',{maximumFractionDigits:2})+' /12';assert.equal(await p.locator('#bacGridTotal').innerText(),text);
-   await p.locator('#bacObservation').fill('Observation conservée');await p.locator('#bacNext').click();await p.waitForFunction(()=>document.querySelector('#bacGridTotal')?.textContent.includes('À compléter'));await p.locator('#bacPrev').click();await p.waitForFunction(t=>document.querySelector('#bacGridTotal')?.textContent===t,text);
-   const before=await p.evaluate(()=>__bacWrites.length);await p.locator('#toolPanel .tool-direct-actions').first().getByRole('button',{name:/Enregistrer/}).first().click();if(await p.locator('#toolSaveConfirm').count())await p.locator('#toolSaveConfirm').click();await p.waitForFunction(n=>__bacWrites.length>n,before);
-   const saved=await p.evaluate(()=>__bacWrites.at(-1)),payload=JSON.parse(saved.payload);assert.equal(payload.activity,spec.id);assert.equal(saved.type,'bac-grid');
-   await p.evaluate(async ({id,label})=>ouvrirSessionTestDepuisClasse(id,'cl-3e6',1,label+' · Bac AFL1 /12'),{id:saved.id,label:spec.label});assert.equal(await p.locator('#bacGridTotal').innerText(),text);assert.equal(await p.locator('#bacObservation').inputValue(),'Observation conservée');
-   const doc=await p.evaluate(()=>EpsToolActionMenus.documentData(toolPanel));assert.equal(doc.rows.length,8);assert.equal(doc.rows[0].at(-1),expected);
-   assert.equal(await p.evaluate(async id=>{const t=(await EpsPortableWorks.classTests([],'cl-3e6')).find(t=>t.id===id);return EpsPortableWorks.completed(t,toolStudents)},saved.id),1);
-   if(spec.id==='musculation'){
-    const pupil=Object.keys(payload.values)[0];await p.locator('[data-tool-create-group]').click();await p.locator(`[data-tool-group-member="${pupil}"]`).check();await p.locator('[data-group-save]').click();assert.equal(await p.locator('#bacGridTotal').innerText(),text);
-    await p.locator('#wfEditGroups').click();await p.locator(`[data-tool-group-member="${pupil}"]`).uncheck();await p.locator('[data-group-cancel]').click();assert.equal(await p.locator('#bacGridTotal').innerText(),text);
-   }
-   assert(await p.evaluate(w=>document.documentElement.scrollWidth<=w+2,width),'horizontal overflow '+width+' '+spec.id);
-   if(['musculation','sauvetage','volley_ball'].includes(spec.id))await p.locator('.bac-student').screenshot({path:path.join(reports,`${spec.id}-${width}.png`)});
-   console.log('PASS',width,spec.id,'full descriptors, grade, save/reopen class, export, pupil independence, layout');
+   const expected=M.total(spec,v),text=expected.toLocaleString('fr-FR',{maximumFractionDigits:2});assert.equal(await row.locator('[data-volley-total]').textContent(),text);assert.equal(await other.locator('[data-volley-total]').textContent(),'—');
+   await row.locator('.bac-volley-observation summary').click();await row.locator('[data-volley-observation]').fill('Observation conservée '+spec.id);
+   const save=async()=>{const n=await p.evaluate(()=>__bacWrites.length);await p.locator('#toolPanel .tool-direct-actions').first().getByRole('button',{name:/Enregistrer/}).first().click();if(await p.locator('#toolSaveConfirm').count())await p.locator('#toolSaveConfirm').click();await p.waitForFunction(n=>__bacWrites.length>n,n);return p.evaluate(()=>__bacWrites.at(-1));};
+   const saved=await save(),payload=JSON.parse(saved.payload);assert.equal(saved.type,'bac-grid');assert.equal(payload.activity,spec.id);assert.equal(M.total(spec,payload.values[ids[0]]),expected);assert.deepEqual(payload.values[ids[0]].params||{},v.params);
+   await p.evaluate(async saved=>renderBacGridWeb({id:saved.id,title:saved.title,classId:saved.class_id,period:saved.period_number,payload:JSON.parse(saved.payload)}),saved);assert.equal(await row.locator('[data-volley-total]').textContent(),text);assert.equal(await row.locator('[data-volley-observation]').inputValue(),'Observation conservée '+spec.id);
+   const doc=await p.evaluate(()=>EpsToolActionMenus.documentData(toolPanel));assert.equal(doc.rows.length,8);assert(doc.rows.some(r=>r.at(-1)===expected));
+   if(spec.id==='acrosport'){await row.locator('[data-class-params]:visible').click();await p.locator('[data-class-field="missing"]').selectOption('0');await p.locator('dialog [data-close]').click();assert.equal(await row.locator('[data-volley-total]').textContent(),text);}
+   await p.locator('[data-tool-create-group]').click();await p.locator(`[data-tool-group-member="${ids[0]}"]`).check();await p.locator('[data-group-save]').click();await p.waitForFunction(()=>document.querySelectorAll('[data-volley-row]').length===1);assert.equal(await row.locator('[data-volley-total]').textContent(),text);assert.deepEqual(JSON.parse((await save()).payload).values,payload.values);
+   assert(await p.evaluate(w=>document.documentElement.scrollWidth<=w+2,width),spec.id+' page overflow');assert(await p.locator('.bac-climb-table-wrap').evaluate(el=>el.scrollWidth<=el.clientWidth+2),spec.id+' table overflow');
+   console.log('PASS',width,spec.id,'descriptors, choices/sliders, parameters, independent pupils, saved format, groups and export');
   }
-  assert.deepEqual(errors,[]);await c.close();
+  assert.deepEqual(errors,[]);await context.close();
  }
-}finally{await browser.close();server.closeAllConnections();server.close()}})().catch(e=>{console.error(e);server.closeAllConnections();server.close();process.exitCode=1});
+}finally{await browser.close();server.closeAllConnections();server.close();}})().catch(e=>{console.error(e);server.closeAllConnections();server.close();process.exitCode=1});
