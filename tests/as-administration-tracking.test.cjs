@@ -8,7 +8,7 @@ const t=ctx.AsAdministrationTracking,event={id:'sortie-1',user_id:'prof-a',label
  assert.equal(t.reminders([event],new Date('2027-01-04T12:00:00')).length,0);
  assert.equal(t.reminders([event],new Date('2027-01-05T12:00:00')).length,1);
  assert.equal(t.reminders([event],new Date('2027-01-09T12:00:00')).length,1);
- assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,2);
+ assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,1,'one line per outing');assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00'))[0].label,'Formulaire et liste des participants à envoyer');
  const first=t.snapshot(event);await t.save(t.receipt(first,'form',{source:'gmail'}),'receipt-1');
  assert(t.status(first).form);assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,1);
  const selected={...event,comment:JSON.stringify({...JSON.parse(event.comment),participantStudentIds:['p1','p2']})};

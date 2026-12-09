@@ -102,27 +102,10 @@
       if(!snapshot.eventId)throw Error('Enregistrez d’abord la date AS.');
       if(!current())throw Error('Le compte EPS a changé. Aucun nouvel envoi n’a été lancé.');
     }
-    async function sendTeacherReminderIfComplete(){
-      const state=track.status(snapshot);
-      if(!state.form||!state.participants||state.teacherReminder)return {sent:false,reason:'not-ready'};
-      const emails=[...(snapshot.details?.accompanyingTeacherEmails||[])].map(v=>String(v).trim().toLowerCase()).filter(v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v));
-      if(!emails.length)return {sent:false,reason:'no-email'};
-      const gmail=typeof gmailDraftState==='function'?gmailDraftState():{connected:false,email:''};
-      if(!gmail.connected)return {sent:false,reason:'gmail-offline'};
-      const model=docs.model(snapshot,'participants'),blob=await docs.pdf(model),content=await base64(blob);
-      if(blob.size>3*1024*1024)throw Error('La liste PDF dépasse 3 Mo ; le rappel des professeurs n’a pas été envoyé.');
-      const subject='Rappel — '+model.label+' — '+model.dateLabel;
-      const message='Bonjour,\n\nRappel : la sortie « '+model.label+' » aura lieu le '+model.dateLabel+'. Vous êtes indiqué(e) comme professeur accompagnant.\n\nLa liste des élèves concernés est jointe à ce message.\n\nCordialement,\n'+(model.values.responsible==='À compléter'?'':model.values.responsible);
-      const draft=await createGmailDraft({to:emails.join(', '),subject,message,expectedSenderEmail:gmail.email,attachment:{name:docs.filename(model,'pdf'),type:blob.type,content}});
-      const response=await sendGmailDraft(draft.id,{expectedSenderEmail:gmail.email});
-      await track.save(track.receipt(snapshot,'teacherReminder',{source:'automatic',sender:gmail.email,recipients:emails,messageId:response?.id||''} ),undefined,actor);
-      return {sent:true,emails};
-    }
     async function persistReceipt(){
       await track.save(pendingReceipt.payload,pendingReceipt.id,actor);pendingReceipt=null;showTracking();onSaved();
-      try{const reminder=await sendTeacherReminderIfComplete();if(reminder.sent)result.textContent='Envoi enregistré. Le rappel et la liste PDF ont été envoyés aux professeurs accompagnants.';else if(reminder.reason==='no-email')result.textContent='Envoi enregistré. Les professeurs sont sélectionnés, mais leur adresse mail n’est pas disponible.';else if(reminder.reason==='gmail-offline')result.textContent='Envoi enregistré. Connectez Gmail professionnel pour envoyer automatiquement le rappel aux professeurs.';return reminder;}catch(e){result.textContent='Envoi enregistré, mais le rappel des professeurs n’a pas pu être envoyé : '+e.message;return {sent:false,reason:'error',error:e};}
     }
-    q('[data-admin-save-receipt]').onclick=async()=>{if(busy||!pendingReceipt||!current())return;lock(true);try{const reminder=await persistReceipt();if(reminder.reason==='not-ready')result.textContent='Suivi sauvegardé. Le mail de rappel sera proposé après validation des deux envois.';else if(reminder.reason==='gmail-offline'||reminder.reason==='no-email'){} }catch(e){result.textContent=e.message;}finally{lock(false);}};
+    q('[data-admin-save-receipt]').onclick=async()=>{if(busy||!pendingReceipt||!current())return;lock(true);try{await persistReceipt();result.textContent='Suivi sauvegardé. Le mail n’a pas été renvoyé.';}catch(e){result.textContent=e.message;}finally{lock(false);}};
     q('[data-admin-manual-date]').value=track.day(new Date());
     q('[data-admin-mark]').onclick=async()=>{
       if(busy||pendingReceipt||uncertain||!current())return;
@@ -166,7 +149,7 @@
         const response=await sendGmailDraft(draftId,{expectedSenderEmail:expectedSender});sent=true;sendStarted=false;
         pendingReceipt={id:'as-admin-delivery-'+crypto.randomUUID(),payload:track.receipt(snapshot,kind(),{source:'gmail',sender:expectedSender,recipients:to,messageId:response?.id||''})};
         try{await persistReceipt();}catch(e){if(current()){result.textContent='Document envoyé, mais son suivi n’a pas été sauvegardé. Réessayez uniquement la sauvegarde du suivi. '+e.message;showTracking();}return;}
-        if(current()&&!/rappel et la liste PDF/.test(result.textContent)){result.textContent='Document envoyé depuis '+expectedSender+' à '+to.join(', ')+'.';q('[data-admin-send]').textContent='Document envoyé';}
+        if(current()){result.textContent='Document envoyé depuis '+expectedSender+' à '+to.join(', ')+'.';q('[data-admin-send]').textContent='Document envoyé';}
       }catch(e){if(sendStarted)uncertain=true;if(current()){result.textContent=uncertain?'Envoi non confirmé. Vérifiez les messages envoyés dans Gmail avant de recommencer. '+e.message:e.message;q('[data-admin-gmail]').hidden=false;}}
       finally{lock(false);}
     };

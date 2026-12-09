@@ -19,7 +19,7 @@
     }catch{store.loaded=false;store.error='Le suivi des envois ne peut pas être chargé pour le moment.';return false;}finally{store.pending=null;}})();return store.pending;
   }
   function status(s){const store=entry();if(!store.loaded)return{known:false,error:store.error,form:null,participants:null};const sig=signatures(s),rows=store.rows.filter(r=>r.eventId===s.eventId&&r.eventDate===s.date).reverse().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)));
-    const latest=kind=>{const row=rows.find(r=>kind==='teacherReminder'?r.kind===kind&&r.participantSignature===sig.participants:[kind,'both'].includes(r.kind)&&(kind==='form'?r.formSignature===sig.form:r.participantSignature===sig.participants));return row?.sent===false?null:row||null;};
+    const latest=kind=>{const row=rows.find(r=>kind==='teacherReminder'?r.kind===kind:[kind,'both'].includes(r.kind)&&(kind==='form'?r.formSignature===sig.form:r.participantSignature===sig.participants));return row?.sent===false?null:row||null;};
     return{known:true,form:latest('form'),participants:latest('participants'),teacherReminder:latest('teacherReminder'),history:store.rows.filter(r=>r.eventId===s.eventId).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
   }
   function receipt(s,kind,extra={}){if(!s.eventId)throw Error('Enregistrez la date AS avant de conserver son suivi.');const sig=signatures(s);return{version:1,eventId:String(s.eventId),eventDate:s.date,kind,formSignature:sig.form,participantSignature:sig.participants,sentAt:new Date().toISOString(),...extra};}
@@ -33,15 +33,38 @@
     const state=status(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     if(!state.known)return '<p class="as-admin-status">'+esc(state.error||'Chargement du suivi de vos envois…')+'</p>';
     const line=(kind,label)=>{const row=state[kind],text=row?'envoyé le '+esc(new Date(row.sentAt).toLocaleDateString('fr-FR')):'à envoyer';return editable?`<label class="as-admin-check ${row?'sent':'waiting'}"><input type="checkbox" data-admin-sent="${kind}" ${row?'checked':''}><span>${label} envoyé${kind==='participants'?'e':''}<small>${text}</small></span></label>`:`<p class="as-admin-status ${row?'sent':'waiting'}">${row?'✓':'○'} ${label} : ${row?`${row.source==='manual'?'déclaré envoyé':'envoyé'} le ${esc(new Date(row.sentAt).toLocaleDateString('fr-FR'))}`:'à envoyer'}</p>`;};
+    const reminder=state.teacherReminder?`<p class="as-admin-status sent">✓ Rappel envoyé aux professeurs accompagnants le ${esc(new Date(state.teacherReminder.sentAt).toLocaleDateString('fr-FR'))}</p>`:'';
     const history=state.history?.length&&!state.form&&!state.participants?'<p class="muted">Un envoi antérieur est conservé ; les informations de la sortie ont changé depuis.</p>':'';
-    return '<div class="as-admin-statuses"><b>Vos envois à l’administration</b>'+line('form','Formulaire')+line('participants','Liste des participants')+history+'</div>';
+    return '<div class="as-admin-statuses"><b>Vos envois à l’administration</b>'+line('form','Formulaire')+line('participants','Liste des participants')+reminder+history+'</div>';
+  }
+  // Une seule alerte par sortie. Formulaire à J-15, liste à J-10 ; à J-7, tout ce qui manque
+  // encore rend la sortie urgente : le serveur n'envoie le rappel aux professeurs que pour
+  // une fiche complète (formulaire et liste transmis, élèves et professeur renseignés).
+  function missing(s,state,days){
+    const d=s.details||{},send=[],complete=[];
+    if(!state.form&&days<=15)send.push('formulaire');
+    if(!state.participants&&days<=10)send.push('liste des participants');
+    if(days<=7){
+      if(!(d.participantStudentIds||[]).length)complete.push('élèves participants');
+      if(!String(d.accompanyingTeacher||'').trim()&&!(d.accompanyingTeacherIds||[]).length)complete.push('professeur accompagnant');
+      if(typeof dateAsComplete==='function'&&!dateAsComplete(d))complete.push('informations de la fiche');
+    }
+    return{send,complete};
+  }
+  function reminderLabel({send,complete}){
+    const join=list=>list.length>1?list.slice(0,-1).join(', ')+' et '+list[list.length-1]:list[0]||'';
+    const parts=[];
+    if(send.length){const t=join(send);parts.push(t.charAt(0).toUpperCase()+t.slice(1)+' à envoyer');}
+    if(complete.length)parts.push((parts.length?'à compléter : ':'À compléter : ')+complete.join(', '));
+    return parts.join(' · ');
   }
   function reminders(events,today=new Date()){
     const current=day(today),ordinal=s=>Date.parse(s+'T00:00:00Z')/86400000,result=[];
     for(const event of events.filter(e=>!e.deleted&&relevant(e))){const s=snapshot(event),days=ordinal(s.date)-ordinal(current);if(!Number.isFinite(days)||days<0)continue;const state=status(s);if(!state.known)continue;
-      for(const [kind,limit,sent] of [['form',15,state.form],['participants',10,state.participants]])if(days<=limit&&!sent)result.push({event,kind,days,deadline:day(new Date(Date.parse(s.date+'T12:00:00')-limit*86400000)),label:kind==='form'?'Formulaire administratif à envoyer':(s.details.participantStudentIds||[]).length?'Liste des participants à envoyer':'Liste des participants à préparer et envoyer'});
-      if(days<=7&&(!state.form||!state.participants))result.push({event,kind:'completion',days,deadline:day(new Date(Date.parse(s.date+'T12:00:00')-7*86400000)),urgent:true,label:'Formulaire et liste à valider rapidement'});
-    }return result.sort((a,b)=>a.days-b.days||(a.kind==='form'?-1:1));
+      const parts=missing(s,state,days);if(!parts.send.length&&!parts.complete.length)continue;
+      const urgent=days<=7&&event.user_id===account();
+      result.push({event,kind:'event',days,urgent,missing:[...parts.send,...parts.complete],deadline:day(new Date(Date.parse(s.date+'T12:00:00')-(urgent?7:parts.send.includes('formulaire')?15:10)*86400000)),label:reminderLabel(parts)});
+    }return result.sort((a,b)=>a.days-b.days);
   }
-  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,relevant,day,TYPE,describe};
+  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,reminderLabel,relevant,day,TYPE,describe};
 })();
