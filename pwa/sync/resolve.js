@@ -154,7 +154,7 @@ export async function retryRejection(conflictId, generation = generationLocale()
 export async function retryAllRejections() {
   const generation = generationLocale();
   const refus = (await listConflicts()).filter(item => item.kind === "refus").sort((a, b) => {
-    const priorite = entity => entity === "unss_sessions" ? 0 : entity === "unss_attendance" ? 1 : 2;
+    const priorite = entity => ["unss_sessions", "eps_test_sessions"].includes(entity) ? 0 : ["unss_attendance", "eps_test_results"].includes(entity) ? 1 : 2;
     return priorite(a.entity) - priorite(b.entity) || String(a.detectedAt).localeCompare(String(b.detectedAt));
   });
   assertGeneration(generation);
