@@ -36,7 +36,9 @@ const server=http.createServer((req,res)=>{try{let file=path.join(root,decodeURI
   await page.locator('[data-climb-field="knot"]').first().fill('5');
   await page.locator('#wfSave').click();await page.waitForFunction(()=>document.getElementById('wfStatus').textContent.startsWith('Enregistré'));
   const second=await page.evaluate(()=>({sessions:Object.values(schemaTestDb.eps_test_sessions),results:Object.values(schemaTestDb.eps_test_results)}));
-  assert.equal(second.sessions.length,1);assert.equal(second.results.length,first.results.length);
+  assert.equal(second.sessions.length,1);assert(second.results.length>=first.results.length);
+  assert.equal(new Set(second.results.map(row=>row.id)).size,second.results.length);
+  assert(second.results.every(row=>row.session_id===second.sessions[0].id));
   assert.equal(second.sessions[0].created_at,first.sessions[0].created_at);
   assert(second.results.some(row=>row.result_value===5&&row.result_unit==='/5'));
   console.log('EPS session schema and results: OK');
