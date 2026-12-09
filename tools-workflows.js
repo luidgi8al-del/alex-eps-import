@@ -142,7 +142,11 @@
       EpsToolActionMenus.register(document.getElementById('wfSave').closest('.tool-savebar'),{final:state.classId?()=>openRunningFinal({classId:state.classId,period:state.period,testName,scale}):null,document:documentData});
       if(state.classId)document.getElementById('wfSave').onclick=async()=>{
         if(!toolPanel.querySelector('input:invalid')){const button=document.getElementById('wfSave'),msg=document.getElementById('wfStatus');button.disabled=true;try{
-          const now=new Date().toISOString();state.sessionId??=crypto.randomUUID();state.createdAt??=Date.now();
+          const now=new Date().toISOString();state.sessionId??=crypto.randomUUID();
+          // eps_test_sessions.created_at est un bigint (millisecondes), contrairement aux travaux sauvegardés.
+          const createdAt=state.createdAt==null?Date.now():Number(state.createdAt)||Date.parse(state.createdAt);
+          if(!Number.isSafeInteger(createdAt)||createdAt<=0)throw Error('Date de séance invalide. Rouvrez ce test avant de l’enregistrer.');
+          state.createdAt=createdAt;
           await enregistrerLigne('eps_test_sessions',{id:state.sessionId,user_id:session.user_id,class_id:state.classId,period_number:state.period,test_name:testName,class_label:className(state.classId),created_at:state.createdAt,updated_at:now,deleted:false});
           for(const s of all){const v=state.values[s.id]||{},total=score(v);state.resultIds[s.id]??=crypto.randomUUID();await enregistrerLigne('eps_test_results',{id:state.resultIds[s.id],user_id:session.user_id,session_id:state.sessionId,student_id:s.id,input_value:total??0,result_value:total??0,input_unit:'climb:'+JSON.stringify({version:1,variant:state.variant,climbGrading:state.climbGrading,color:colorMode?colorFor(total)?.code||null:null,value:v,groups:state.groups,assignments:state.assignments,activeGroup:state.activeGroup}),result_unit:total==null?'brouillon · À compléter':colorMode?'couleur · '+colorFor(total).label:'/'+scale,updated_at:now,deleted:false})}msg.textContent=`Enregistré dans Tests EPS · ${className(state.classId)} · P${state.period}.`;
         }catch(e){msg.textContent='Enregistrement impossible : '+e.message}finally{button.disabled=false}}else toolPanel.querySelector('input:invalid').reportValidity();

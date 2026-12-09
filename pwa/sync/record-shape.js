@@ -2,9 +2,12 @@
 export function normalizeRecordShape(entity, data) {
   if (entity === 'eps_test_sessions' && data && typeof data === 'object') {
     const normalized = { ...data };
-    if (typeof normalized.created_at === 'string' && !/^\d+$/.test(normalized.created_at)) {
-      const timestamp = Date.parse(normalized.created_at);
-      if (Number.isFinite(timestamp)) normalized.created_at = timestamp;
+    if (typeof normalized.created_at === 'string') {
+      normalized.created_at = /^\d+$/.test(normalized.created_at)
+        ? Number(normalized.created_at) : Date.parse(normalized.created_at);
+    }
+    if (Object.hasOwn(normalized, 'created_at') && (!Number.isSafeInteger(normalized.created_at) || normalized.created_at <= 0)) {
+      throw new Error('Date de séance invalide : enregistrement interrompu avant la synchronisation.');
     }
     return normalized;
   }
