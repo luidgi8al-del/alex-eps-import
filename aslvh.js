@@ -4432,6 +4432,13 @@ function dateAsComplete(details) {
     : !!(details.meetingTime && details.endTime);
 }
 
+function dateAsAdministrationComplete(event) {
+  const details = lireDetailsDateAs(event.comment);
+  if (!dateAsComplete(details) || !globalThis.AsAdministrationTracking) return false;
+  const status = AsAdministrationTracking.status(AsAdministrationTracking.snapshot(event, unssStudents));
+  return !!(status.known && status.form && status.participants);
+}
+
 async function loadUnssDates() {
   unssCalendarEvents = await lireTable("institution_calendar_events",
     "institution_calendar_events?deleted=eq.false&select=*&order=start_date_epoch_millis.asc",
@@ -4468,10 +4475,10 @@ function renderUnssDatesTab() {
   const cartes = rows => rows.map(e => {
     const d = new Date(Number(e.start_date_epoch_millis));
     const details = lireDetailsDateAs(e.comment);
-    const complete = dateAsComplete(details);
+    const complete = dateAsAdministrationComplete(e);
     return `<button class="as-date-card" data-as-date="${e.id}"><span class="as-date-day"><b>${d.getDate()}</b><small>${d.toLocaleDateString("fr-FR", { month:"short" }).replace(".", "")}</small></span><span><b>${unssText(e.label || "Sortie AS")}</b><small>${unssText(d.toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long", year:"numeric" }))}</small>${details.activity ? `<em>${unssText(details.activity)}${details.exactLocation ? ` · ${unssText(details.exactLocation)}` : ""}</em>` : ""}</span><i class="${complete ? "complete" : "pending"}">${complete ? "Fiche complétée" : "À remplir"}</i><strong>›</strong></button>`;
   }).join("");
-  wrap.innerHTML = `<div class="as-dates-page"><nav class="as-call-breadcrumb" aria-label="Fil d’Ariane"><span>ASLVH</span><i>›</i><b>Dates AS</b></nav><header class="as-dates-compact"><div><h1>Dates AS</h1><p>Rencontres, déplacements et besoins partagés avec l’application.</p></div><button id="asDateAdd">＋ Ajouter une date AS</button></header><section class="as-dates-summary ui-indicator-grid"><article class="ui-indicator"><i>📅</i><span><b>${aVenir.length}</b><small>À venir</small></span></article><article class="ui-indicator"><i>✓</i><span><b>${unssDateEvents.filter(e => dateAsComplete(lireDetailsDateAs(e.comment))).length}</b><small>Fiches complétées</small></span></article><article class="ui-indicator"><i>↻</i><span><b>${unssDateEvents.length}</b><small>Dates partagées</small></span></article></section><section class="as-dates-section"><div class="as-dates-heading"><div><span>PROCHAINES DATES</span><h2>Événements à préparer</h2></div></div>${aVenir.length ? `<div class="as-date-list">${cartes(aVenir)}</div>` : `<div class="as-call-empty">Aucune date AS à venir.</div>`}</section>${passees.length ? `<details class="as-dates-past ui-accordion"><summary>Dates passées (${passees.length})</summary><div class="as-date-list ui-accordion-body">${cartes(passees.reverse())}</div></details>` : ""}</div>`;
+  wrap.innerHTML = `<div class="as-dates-page"><nav class="as-call-breadcrumb" aria-label="Fil d’Ariane"><span>ASLVH</span><i>›</i><b>Dates AS</b></nav><header class="as-dates-compact"><div><h1>Dates AS</h1><p>Rencontres, déplacements et besoins partagés avec l’application.</p></div><button id="asDateAdd">＋ Ajouter une date AS</button></header><section class="as-dates-summary ui-indicator-grid"><article class="ui-indicator"><i>📅</i><span><b>${aVenir.length}</b><small>À venir</small></span></article><article class="ui-indicator"><i>✓</i><span><b>${unssDateEvents.filter(dateAsAdministrationComplete).length}</b><small>Fiches complétées</small></span></article><article class="ui-indicator"><i>↻</i><span><b>${unssDateEvents.length}</b><small>Dates partagées</small></span></article></section><section class="as-dates-section"><div class="as-dates-heading"><div><span>PROCHAINES DATES</span><h2>Événements à préparer</h2></div></div>${aVenir.length ? `<div class="as-date-list">${cartes(aVenir)}</div>` : `<div class="as-call-empty">Aucune date AS à venir.</div>`}</section>${passees.length ? `<details class="as-dates-past ui-accordion"><summary>Dates passées (${passees.length})</summary><div class="as-date-list ui-accordion-body">${cartes(passees.reverse())}</div></details>` : ""}</div>`;
   document.getElementById("asDateAdd").onclick = () => openUnssDatePanel(null);
   if(globalThis.AsAdministrationTracking){
     const reminders=AsAdministrationTracking.reminders(unssDateEvents);
