@@ -322,6 +322,7 @@ async function loadHomeModuleSummaries() {
       if(epoch!==homeAlertsEpoch||session?.user_id!==owner)return;
       const reminders=AsAdministrationTracking.reminders(datesAs),first=reminders[0];
       alerts('as',reminders.map(r=>({target:'as',id:r.event.id,eventLabel:r.event.label,days:r.days,urgent:r.urgent,detail:r.label,label:r.event.label+' : '+r.label})));
+      globalThis.EpsEmailBackground?.rappels?.(AsAdministrationTracking.sentReminders(datesAs));
       if(first){homeSummaryText('homeAsSummary',first.label);homeSummaryText('homeAsMeta',first.event.label+' · '+(first.days===0?'aujourd’hui':'dans '+first.days+' j'));}
       const mobile=document.querySelector('#mobileHome .mobile-home-link[data-mobile-tab="unss"] small');
       if(mobile){mobile.textContent=first?first.label.split(' · ')[0]+' · J−'+first.days:'Inscriptions et activités';mobile.closest('button').dataset.asReminder=first?'true':'false';}

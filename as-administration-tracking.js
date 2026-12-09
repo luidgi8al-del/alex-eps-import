@@ -14,13 +14,13 @@
     return{form:hash(values),participants:hash([s.date,[...(d.participantStudentIds||s.participants?.map(p=>p.id)||[])].map(String).sort()])};}
   async function load(refresh=false){const owner=account(),store=entry();if(!owner)return false;if(store.pending)return store.pending;if(store.loaded&&!refresh)return true;
     store.pending=(async()=>{try{const rows=await lireTable('eps_saved_tool_works',`eps_saved_tool_works?type=eq.${TYPE}&user_id=eq.${encodeURIComponent(owner)}&deleted=eq.false&select=*`,{ou:r=>r.user_id===owner&&r.type===TYPE&&!r.deleted});if(account()!==owner)return false;
-      store.rows=[];for(const row of rows.filter(r=>r.user_id===owner&&r.type===TYPE&&!r.deleted)){try{const p=typeof row.payload==='string'?JSON.parse(row.payload):row.payload;if(p?.version===1&&p.eventId&&['form','participants','both','teacherReminder'].includes(p.kind)&&['gmail','manual','automatic'].includes(p.source))store.rows.push({...p,deliveryId:row.id});}catch{}}
+      store.rows=[];for(const row of rows.filter(r=>r.user_id===owner&&r.type===TYPE&&!r.deleted)){try{const p=typeof row.payload==='string'?JSON.parse(row.payload):row.payload;if(p?.version===1&&p.eventId&&['form','participants','both','teacherReminder','teacherReminderSeen'].includes(p.kind)&&['gmail','manual','automatic'].includes(p.source))store.rows.push({...p,deliveryId:row.id});}catch{}}
       store.loaded=true;store.error='';return true;
     }catch{store.loaded=false;store.error='Le suivi des envois ne peut pas être chargé pour le moment.';return false;}finally{store.pending=null;}})();return store.pending;
   }
   function status(s){const store=entry();if(!store.loaded)return{known:false,error:store.error,form:null,participants:null};const sig=signatures(s),rows=store.rows.filter(r=>r.eventId===s.eventId&&r.eventDate===s.date).reverse().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)));
     const latest=kind=>{const row=rows.find(r=>kind==='teacherReminder'?r.kind===kind:[kind,'both'].includes(r.kind)&&(kind==='form'?r.formSignature===sig.form:r.participantSignature===sig.participants));return row?.sent===false?null:row||null;};
-    return{known:true,form:latest('form'),participants:latest('participants'),teacherReminder:latest('teacherReminder'),history:store.rows.filter(r=>r.eventId===s.eventId).sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
+    return{known:true,form:latest('form'),participants:latest('participants'),teacherReminder:latest('teacherReminder'),history:store.rows.filter(r=>r.eventId===s.eventId&&r.kind!=='teacherReminderSeen').sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
   }
   function receipt(s,kind,extra={}){if(!s.eventId)throw Error('Enregistrez la date AS avant de conserver son suivi.');const sig=signatures(s);return{version:1,eventId:String(s.eventId),eventDate:s.date,kind,formSignature:sig.form,participantSignature:sig.participants,sentAt:new Date().toISOString(),...extra};}
   async function save(payload,id='as-admin-delivery-'+crypto.randomUUID(),expectedOwner=account()){
@@ -68,5 +68,15 @@
       result.push({event,kind:'event',days,urgent,missing:[...parts.send,...parts.complete],deadline:day(new Date(Date.parse(s.date+'T12:00:00')-(urgent?7:parts.send.includes('formulaire')?15:10)*86400000)),label:reminderLabel(parts)});
     }return result.sort((a,b)=>a.days-b.days);
   }
-  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,reminderLabel,relevant,canManage,day,TYPE,describe};
+  // Rappels partis du serveur, à annoncer une fois à l'ouverture (comme « E-mails envoyés »).
+  // La croix enregistre un reçu « teacherReminderSeen » sur le compte : la fenêtre ne revient
+  // ni sur ce navigateur ni dans l'application. Au-delà de 14 jours, on ne l'annonce plus.
+  function sentReminders(events=[],now=new Date()){const store=entry();if(!store.loaded)return[];
+    const seen=new Set(store.rows.filter(r=>r.kind==='teacherReminderSeen').map(r=>String(r.reminderId)));
+    return store.rows.filter(r=>r.kind==='teacherReminder'&&r.source==='automatic'&&r.sent!==false&&!seen.has(String(r.deliveryId))&&+now-Date.parse(r.sentAt)<=14*86400000)
+      .map(r=>{const event=events.find(e=>String(e.id)===String(r.eventId));return{deliveryId:r.deliveryId,eventId:String(r.eventId),eventDate:r.eventDate,label:event?.label||r.label||'Sortie AS',recipients:Array.isArray(r.recipients)?r.recipients:[],sentAt:r.sentAt};})
+      .sort((a,b)=>String(a.sentAt).localeCompare(String(b.sentAt)));
+  }
+  function acknowledgeReminder(r){return save({version:1,eventId:String(r.eventId),eventDate:r.eventDate,kind:'teacherReminderSeen',source:'manual',reminderId:String(r.deliveryId),sentAt:new Date().toISOString()});}
+  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,reminderLabel,relevant,canManage,day,TYPE,describe,sentReminders,acknowledgeReminder};
 })();

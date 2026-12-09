@@ -10,7 +10,7 @@
   const SELECTION = 'campaign_id,status,total,error_message,created_at,updated_at,finished_at,'
     + 'eps_email_campaigns(subject,sent_count,failed_count,missing_count)';
   const ACTIF = ['queued', 'running'];
-  const etat = { jobs: [], timer: null, masques: new Set(), deja: new Set(), relance: 0, indisponible: false };
+  const etat = { jobs: [], timer: null, masques: new Set(), deja: new Set(), relance: 0, indisponible: false, rappels: [] };
   try { JSON.parse(sessionStorage.getItem('eps_email_jobs_masques') || '[]').forEach(id => etat.masques.add(id)); } catch { /* rien */ }
 
   const connecte = () => typeof session !== 'undefined' && session && session.access_token;
@@ -104,15 +104,47 @@
     return element;
   }
 
+  /** Rappel AS parti du serveur aux professeurs accompagnants (voir eps-as-event-reminders). */
+  function carteRappel(rappel) {
+    const element = document.createElement('div');
+    element.className = 'eps-email-job';
+    element.dataset.etat = 'done';
+    const cle = `rappel:${rappel.deliveryId}`;
+    if (!etat.deja.has(cle)) { etat.deja.add(cle); element.classList.add('nouvelle'); }
+    const jour = new Date(rappel.sentAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(rappel.eventDate || '')
+      ? new Date(rappel.eventDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    const n = rappel.recipients.length;
+    element.innerHTML = `<b>✓ Rappel envoyé aux professeurs accompagnants</b>`
+      + `<div class="sujet">« ${texte(rappel.label)} »${date ? ' — ' + texte(date) : ''}</div>`
+      + `<div class="note">Envoyé le ${texte(jour)}${n ? ` à ${texte(rappel.recipients.join(', '))}` : ''}, avec la liste des élèves en PDF.</div>`
+      + '<button type="button" class="fermer" aria-label="Fermer">×</button>';
+    element.querySelector('.fermer').onclick = () => fermerRappel(rappel);
+    return element;
+  }
+
+  async function fermerRappel(rappel) {
+    etat.rappels = etat.rappels.filter(r => r.deliveryId !== rappel.deliveryId);
+    afficher();
+    try { await globalThis.AsAdministrationTracking?.acknowledgeReminder(rappel); }
+    catch { /* la fenetre reviendra au prochain chargement : rien n'est perdu */ }
+  }
+
+  /** Appele par l'accueil avec les rappels pas encore vus. */
+  function rappels(liste) {
+    etat.rappels = Array.isArray(liste) ? liste : [];
+    if (document.body) afficher();
+  }
+
   function afficher() {
     const visibles = etat.jobs.filter(job => !(ACTIF.includes(job.status) && etat.masques.has(job.campaign_id)));
-    const zone = visibles.length || document.getElementById('epsEmailJobs') ? conteneur() : null;
+    const zone = visibles.length || etat.rappels.length || document.getElementById('epsEmailJobs') ? conteneur() : null;
     if (!zone) return;
     // Sur telephone, au-dessus de la barre de navigation du bas plutot que par-dessus.
     const nav = document.getElementById('mobileBottomNav');
     const hauteurNav = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0;
     zone.style.bottom = `${16 + hauteurNav}px`;
-    zone.replaceChildren(...visibles.map(carte));
+    zone.replaceChildren(...etat.rappels.map(carteRappel), ...visibles.map(carte));
   }
 
   async function fermer(job) {
@@ -185,5 +217,5 @@
   window.addEventListener('online', () => actualiser());
   window.addEventListener('load', () => setTimeout(actualiser, 2500));
 
-  globalThis.EpsEmailBackground = { disponible, suivre, actualiser };
+  globalThis.EpsEmailBackground = { disponible, suivre, actualiser, rappels };
 })();
