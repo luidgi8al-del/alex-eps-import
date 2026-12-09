@@ -28,7 +28,9 @@
     await enregistrerLigne('eps_saved_tool_works',{id,user_id:owner,type:TYPE,title:'Suivi administratif AS',class_id:null,period_number:1,payload:JSON.stringify(payload),created_at:now,updated_at:now,deleted:false});
     if(account()!==owner)throw Error('Le compte a changé pendant la sauvegarde du suivi.');const store=entry();store.rows=store.rows.filter(r=>r.deliveryId!==id);store.rows.push({...payload,deliveryId:id});store.loaded=true;if(globalThis.document)document.dispatchEvent(new CustomEvent('eps:as-admin-delivery'));return id;
   }
+  function isModerator(){const id=account();try{return !!id&&localStorage.getItem(`eps:installation-manager-role:${id}`)==='true';}catch{return false;}}
   function relevant(event){const d=typeof lireDetailsDateAs==='function'?lireDetailsDateAs(event.comment):{};return event.user_id===account()||(d.accompanyingTeacherIds||[]).map(String).includes(String(account()));}
+  function canManage(event){return !!account()&&(isModerator()||relevant(event));}
   function describe(s,{editable=false}={}){
     const state=status(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     if(!state.known)return '<p class="as-admin-status">'+esc(state.error||'Chargement du suivi de vos envois…')+'</p>';
@@ -66,5 +68,5 @@
       result.push({event,kind:'event',days,urgent,missing:[...parts.send,...parts.complete],deadline:day(new Date(Date.parse(s.date+'T12:00:00')-(urgent?7:parts.send.includes('formulaire')?15:10)*86400000)),label:reminderLabel(parts)});
     }return result.sort((a,b)=>a.days-b.days);
   }
-  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,reminderLabel,relevant,day,TYPE,describe};
+  globalThis.AsAdministrationTracking={load,status,receipt,save,snapshot,reminders,reminderLabel,relevant,canManage,day,TYPE,describe};
 })();

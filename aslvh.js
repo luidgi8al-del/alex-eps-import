@@ -4560,6 +4560,7 @@ function exporterParticipantsDateAs(label, eleves) {
 
 async function openUnssDatePanel(event) {
   const nouveau = !event;
+  const gestionAutorisee = nouveau || !globalThis.AsAdministrationTracking || AsAdministrationTracking.canManage(event);
   const details = lireDetailsDateAs(event?.comment);
   const contexte = await loadTeamContext().catch(() => null);
   const nomsEnregistres = String(details.accompanyingTeacher || "").split(/\r?\n|;/).map(v => v.trim()).filter(Boolean);
@@ -4582,6 +4583,10 @@ async function openUnssDatePanel(event) {
   panel.classList.add("as-date-panel", "ui-modal-panel");
   panel.closest(".searchSheet")?.classList.add("ui-modal-wide");
   panel.innerHTML = `<div class="as-panel-title ui-modal-head"><button class="ui-modal-close" id="asDateClose" aria-label="Fermer">×</button><div><small>DATE AS</small><h2>${nouveau ? "Nouvelle date AS" : unssText(event.label)}</h2></div><b>📅</b></div><div class="as-date-form ui-modal-body"><section class="as-date-selection-summary ui-indicator-grid"><article class="ui-indicator"><i>👤</i><span><b id="asDateTeacherSummary">0</b><small>accompagnateur</small></span></article><article class="ui-indicator"><i>👥</i><span><b id="asDateStudentSummary">0</b><small>participant</small></span></article></section><section class="as-date-form-card"><h3>🏆 L’événement</h3><div class="as-form-grid"><label>Date<input id="asDateValue" type="date" value="${dateIso}"></label><label>Intitulé<input id="asDateLabel" value="${unssText(event?.label || "")}" placeholder="Ex : Cross départemental"></label><label>Activité<input id="asDateActivity" value="${unssText(details.activity || "")}" placeholder="Ex : Cross-country"></label></div><details class="as-date-picker ui-accordion" id="asDateTeacherPicker"><summary><span>Professeurs accompagnants</span><small id="asDateTeacherCount"></small></summary><div class="as-date-choice-list ui-accordion-body">${professeurs.length ? professeurs.map(prof => { const nom=prof.name || prof.email; const choisi=idsProfesseurs.has(String(prof.id)) || nomsEnregistres.includes(nom); return `<label><input type="checkbox" data-date-teacher value="${unssText(prof.id)}" data-name="${unssText(nom)}" ${choisi ? "checked" : ""}><span>${unssText(nom)}</span></label>`; }).join("") : `<div class="muted">Aucun compte professeur enregistré dans cet établissement.</div>`}</div></details></section><section class="as-date-form-card"><div class="as-date-card-title"><h3>👥 Élèves participants</h3><button type="button" class="secondary" id="asDateExportStudents" ${participantsSelectionnes.size ? "" : "disabled"}>⇩ Télécharger la liste</button></div><div id="asDateSelectedStudents" class="as-date-selected-students"></div><details class="as-date-picker ui-accordion" id="asDateStudentPicker"><summary><span>Ajouter des élèves de l’AS</span><small id="asDateStudentCount"></small></summary><div class="ui-accordion-body"><div class="as-date-student-filters"><select id="asDateSlotFilter"><option value="">Tous les créneaux AS</option>${creneauxDisponibles.map(slot => `<option value="${slot.id}">${unssText(unssSlotLabel(slot))}</option>`).join("")}</select><select id="asDateClassFilter"><option value="">Toutes les classes</option>${classesDisponibles.map(classe => `<option value="${unssText(classe)}">${unssText(classe)}</option>`).join("")}</select><button type="button" id="asDateAddSlot" disabled>Ajouter tout le créneau</button></div><input type="search" id="asDateStudentSearch" placeholder="Rechercher un nom ou un prénom" autocomplete="off"><div id="asDateStudentResults" class="as-date-choice-list"></div></div></details></section><section class="as-date-form-card"><h3>⌖ Destination</h3><label>Lieu exact de la sortie<input id="asDateLocation" value="${unssText(details.exactLocation || "")}"></label></section><section class="as-date-form-card"><h3>🚌 Déplacement</h3><label class="as-travel-toggle"><input id="asDateTravel" type="checkbox" ${details.travelRequired ? "checked" : ""}><span>Un déplacement est nécessaire</span></label><div id="asDateTravelFields" class="as-form-grid"><label>Lieu de départ<input id="asDateDepartureLocation" value="${unssText(details.departureLocation || "")}"></label><label>Départ<input id="asDateDeparture" type="time" value="${unssText(details.departureTime || "")}"></label><label>Retour<input id="asDateReturn" type="time" value="${unssText(details.returnTime || "")}"></label><label>Moyen de déplacement<input id="asDateTransport" value="${unssText(details.transportMethod || "")}"></label></div><div id="asDateNoTravelFields" class="as-form-grid"><label>Heure de rendez-vous<input id="asDateMeeting" type="time" value="${unssText(details.meetingTime || "")}"></label><label>Heure de fin<input id="asDateEnd" type="time" value="${unssText(details.endTime || "")}"></label></div></section><div class="as-needs-grid"><section class="as-date-form-card"><h3>🏫 Besoins établissement</h3><textarea id="asDateSchoolNeeds" rows="5" placeholder="Un besoin par ligne">${unssText(details.schoolNeeds || "")}</textarea></section><section class="as-date-form-card needs"><h3>⭐ Besoins AS</h3><textarea id="asDateAsNeeds" rows="5" placeholder="Un besoin par ligne">${unssText(details.asNeeds || "")}</textarea></section></div><div class="as-date-actions ui-modal-footer"><button id="asDateSave">Enregistrer la fiche</button>${nouveau ? "" : `<button class="danger" id="asDateDelete">Supprimer la date</button>`}<button class="secondary" id="asDateCancel">Annuler</button></div><div class="error" id="asDateError"></div></div>`;
+  if(!gestionAutorisee){
+    const notice=document.createElement('p');notice.className='as-date-readonly-notice';notice.textContent='Consultation seule : cette sortie est accessible uniquement à son créateur, aux professeurs sélectionnés et au modérateur.';panel.querySelector('.as-date-form')?.prepend(notice);
+    panel.querySelectorAll('input,textarea,select,button').forEach(control=>{if(!['asDateClose','asDateCancel','asDateExportStudents'].includes(control.id))control.disabled=true;});
+  }
   panel.querySelectorAll("[data-date-teacher]").forEach(input => {
     const prof = professeurs.find(p => String(p.id) === String(input.value));
     if (prof?.email) input.dataset.email = prof.email;
@@ -4651,7 +4656,7 @@ async function openUnssDatePanel(event) {
   const travel = document.getElementById("asDateTravel");
   const toggleTravel = () => { document.getElementById("asDateTravelFields").style.display = travel.checked ? "grid" : "none"; document.getElementById("asDateNoTravelFields").style.display = travel.checked ? "none" : "grid"; };
   travel.onchange = toggleTravel; toggleTravel();
-  if (globalThis.AsAdministration) AsAdministration.mount(panel, { details, getSnapshot: () => {
+  if (globalThis.AsAdministration) AsAdministration.mount(panel, { details, editable:gestionAutorisee, getSnapshot: () => {
     const value = id => panel.querySelector('#'+id).value.trim();
     const selected = [...panel.querySelectorAll('[data-date-teacher]:checked')];
     return {
@@ -4669,6 +4674,7 @@ async function openUnssDatePanel(event) {
   document.getElementById("asDateClose").onclick = fermerFenetreUnss;
   document.getElementById("asDateCancel").onclick = fermerFenetreUnss;
   const saveDateAs = async ({close=true,forAdministration=false}={}) => {
+    if(!gestionAutorisee){ document.getElementById("asDateError").textContent='Vous n’êtes pas autorisé à modifier cette sortie.'; return; }
     const error = document.getElementById("asDateError");
     const date = document.getElementById("asDateValue").value;
     const label = document.getElementById("asDateLabel").value.trim();
@@ -4709,6 +4715,7 @@ async function openUnssDatePanel(event) {
   };
   document.getElementById("asDateSave").onclick=()=>saveDateAs();
   document.getElementById("asDateDelete")?.addEventListener("click", async () => {
+    if(!gestionAutorisee)return;
     if (!confirm(`Supprimer la date AS « ${event.label} » ?`)) return;
     await supprimerLigne("institution_calendar_events", event.id); await loadUnssDates(); if (typeof loadInstitutionCalendar === "function") await loadInstitutionCalendar(); fermerFenetreUnss(); renderUnssDatesTab();
   });
