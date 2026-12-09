@@ -153,6 +153,18 @@ async function lireTable(entite, cheminDirect, { ou, trier, avecSupprimes = fals
  */
 async function enregistrerLigne(entite, ligne, originalData) {
   try {
+  // La colonne eps_test_sessions.created_at est un bigint (millisecondes).
+  // Tous les outils passent par cette fonction : on protège donc aussi les anciens
+  // écrans qui pourraient encore conserver une date ISO dans leur état local.
+  if (entite === "eps_test_sessions" && ligne && Object.hasOwn(ligne, "created_at")) {
+    const valeur = typeof ligne.created_at === "string"
+      ? (/^\d+$/.test(ligne.created_at) ? Number(ligne.created_at) : Date.parse(ligne.created_at))
+      : ligne.created_at;
+    if (!Number.isSafeInteger(valeur) || valeur <= 0) {
+      throw Error("Date de séance invalide : enregistrement interrompu avant la synchronisation.");
+    }
+    ligne = { ...ligne, created_at: valeur };
+  }
   if (tableSuivie(entite)) {
     const result=await modeHorsConnexion.enregistrer(entite, ligne.id, ligne, originalData);
     globalThis.EpsToolSave?.written(true);return result;

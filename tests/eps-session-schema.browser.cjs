@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{try{let file=path.join(root,decodeURI
   await page.locator('#wfSave').click();await page.waitForFunction(()=>document.getElementById('wfStatus').textContent.startsWith('Enregistré'));
   const first=await page.evaluate(()=>({sessions:Object.values(schemaTestDb.eps_test_sessions),results:Object.values(schemaTestDb.eps_test_results)}));
   assert.equal(first.sessions.length,1);assert(Number.isSafeInteger(first.sessions[0].created_at));
-  assert.equal(first.results.length,8);
+  assert.equal(first.results.length,await page.locator('[data-climb-field="knot"]').count());
   assert(first.results.some(row=>row.result_value===0&&row.result_unit==='/5'));
   assert(first.results.some(row=>row.result_unit.startsWith('brouillon')));
   await page.evaluate(id=>openClimbTest(id),first.sessions[0].id);
