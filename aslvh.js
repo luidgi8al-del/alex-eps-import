@@ -1850,6 +1850,50 @@ function downloadAllSlotsCsv(mode) {
   asDownloadBlob(new Blob([csv], { type:"text/csv;charset=utf-8" }), exportData.filename);
 }
 
+function asDirectoryRows({categories = [], studentMail = false, parentMail = false} = {}) {
+  const wanted = new Set(categories.map(String));
+  const students = unssStudents.filter(s => s.licensed && !s.deleted && (!wanted.size || wanted.has(String(s.category || s.sex || ""))));
+  const headers = ["Nom", "Prénom", "Classe", "Catégorie"];
+  if (studentMail) headers.push("Mail élève");
+  if (parentMail) headers.push("Mail parent");
+  const parent = s => [...new Set([s.parent_email, s.parent1_email, s.parent2_email].flatMap(v => String(v || "").split(/[;,\n]+/)).map(v => v.trim()).filter(Boolean))].join(" ; ");
+  const rows = students.map(s => {
+    const row = [String(s.last_name || "").toUpperCase(), s.first_name || "", classeTableurAs(s), unssCategoryLabel(s.category, s.sex)];
+    if (studentMail) row.push(s.student_email || "");
+    if (parentMail) row.push(parent(s));
+    return row;
+  });
+  return {headers, rows, count: students.length};
+}
+
+function downloadAsDirectory(format, options) {
+  const data = asDirectoryRows(options);
+  if (format === "csv") {
+    const csv = "\ufeff" + [data.headers, ...data.rows].map(row => row.map(celluleCsvAs).join(";")).join("\r\n");
+    asDownloadBlob(new Blob([csv], {type:"text/csv;charset=utf-8"}), "eleves-aslvh-selection.csv");
+    return;
+  }
+  const pages = [];
+  for (let i = 0; i < Math.max(1, data.rows.length); i += 25) {
+    const chunk = data.rows.slice(i, i + 25), lines = [
+      {type:"title", values:["ASLVH · Élèves sélectionnés", `${data.count} élève(s)`]},
+      {type:"head", values:data.headers},
+      ...chunk.map(values => ({type:"student", values}))
+    ];
+    pages.push(lines);
+  }
+  const widths = data.headers.map((_, i) => i === 0 ? 120 : i === 1 ? 115 : i === 2 ? 100 : 90);
+  const xs = []; widths.reduce((sum, width, i) => {xs[i] = 45 + sum; return sum + width;}, 0);
+  const contents = pages.map(lines => {
+    const text = (size, x, y, value) => `BT /F1 ${size} Tf ${x} ${y} Td (${asPdfText(value)}) Tj ET\\n`;
+    let content = text(18, 42, 550, lines[0].values[0]) + text(9, 600, 550, lines[0].values[1]);
+    let y = 520;
+    lines.slice(1).forEach(line => {content += line.type === "head" ? `0.91 0.96 0.99 rg 36 ${y-6} 770 20 re f\\n` : `0.82 0.87 0.91 RG 36 ${y-6} 770 19 re S\\n`;line.values.forEach((v, i) => content += text(line.type === "head" ? 8 : 7, xs[i], y, String(v).slice(0, i >= 4 ? 30 : 19)));y -= 20;});
+    return content;
+  });
+  asDownloadBlob(asPdfDocument(contents), "eleves-aslvh-selection.pdf");
+}
+
 function allSlotsPdfLines(mode) {
   if (mode === "students") {
     const lines = [];
@@ -1951,7 +1995,17 @@ async function showAllSlotsExport() {
       <button class="export-choice share" data-export-content="students"><b>♟</b><span><strong>Élèves par créneau</strong><small>Nom, prénom et classe de tous les élèves inscrits</small></span><em>›</em></button>
       <button class="export-cancel" data-close>Annuler</button></main></section>`;
     bindClose();
-    overlay.querySelectorAll("[data-export-content]").forEach(button => button.onclick = () => chooseFormat(button.dataset.exportContent));
+    overlay.querySelectorAll("[data-export-content]").forEach(button => button.onclick = () => button.dataset.exportContent === "students" ? chooseStudentSelection() : chooseFormat(button.dataset.exportContent));
+  };
+  const chooseStudentSelection = () => {
+    const values = [...new Set(unssStudents.filter(s => s.licensed && !s.deleted).map(s => String(s.category || s.sex || "")).filter(Boolean))];
+    overlay.innerHTML = `<section class="unified-export-dialog" role="dialog" aria-modal="true"><header><div><h3>Élèves ASLVH</h3><p>Choisissez les élèves et les informations à exporter</p></div><button data-close aria-label="Fermer">×</button></header><main><label class="as-export-all"><input type="checkbox" id="asExportAll" checked> Tous les élèves inscrits</label><fieldset class="as-export-categories"><legend>Catégories d’âge</legend>${values.map(value => `<label><input type="checkbox" data-as-category value="${unssText(value)}"><span>${unssText(unssCategoryLabel(value, value))}</span></label>`).join("") || '<span class="muted">Aucune catégorie disponible</span>'}</fieldset><label class="as-export-check"><input type="checkbox" id="asExportStudentMail"> Ajouter le mail élève</label><label class="as-export-check"><input type="checkbox" id="asExportParentMail"> Ajouter le mail parent</label><div class="as-export-selection-count" id="asExportSelectionCount"></div><div class="as-export-format-actions"><button type="button" class="export-choice save" data-directory-format="csv"><b>▦</b><span><strong>Excel</strong><small>Fichier CSV compatible Excel</small></span><em>›</em></button><button type="button" class="export-choice share" data-directory-format="pdf"><b>▤</b><span><strong>PDF</strong><small>Liste imprimable</small></span><em>›</em></button></div><button class="export-cancel" data-back>← Retour</button></main></section>`;
+    bindClose();
+    const all = overlay.querySelector('#asExportAll'), cats = [...overlay.querySelectorAll('[data-as-category]')], count = overlay.querySelector('#asExportSelectionCount');
+    const refresh = () => {const selected = all.checked ? [] : cats.filter(c => c.checked).map(c => c.value);count.textContent = `${asDirectoryRows({categories:selected}).count} élève(s) sélectionné(s)`;};
+    all.onchange = () => {cats.forEach(c => c.checked = false);refresh();}; cats.forEach(c => c.onchange = () => {all.checked = false;refresh();}); refresh();
+    overlay.querySelector('[data-back]').onclick = chooseContent;
+    overlay.querySelectorAll('[data-directory-format]').forEach(button => button.onclick = () => {const selected = all.checked ? [] : cats.filter(c => c.checked).map(c => c.value);if(!all.checked && !selected.length){count.textContent = 'Choisissez au moins une catégorie ou cochez tous les élèves.';return;}downloadAsDirectory(button.dataset.directoryFormat,{categories:selected,studentMail:overlay.querySelector('#asExportStudentMail').checked,parentMail:overlay.querySelector('#asExportParentMail').checked});close();});
   };
   const chooseFormat = mode => {
     const eleves = mode === "students";
