@@ -17,7 +17,7 @@
       const slot = hasSlot ? slots.get(String(m.slot_id)) : groups.get(String(m.group_id));
       if (!slot || !String(slot.activity_name || '').trim()) continue;
       const activity = {key:key(slot.activity_name),label:String(slot.activity_name).trim()};
-      const entry = {activity, label:label(slot)};
+      const entry = {activity, label:label(slot), slotKey:key(label(slot))};
       const entries = enrollments.get(String(m.student_id)) || [];
       if (!entries.some(e => e.activity.key === activity.key && e.label === entry.label)) entries.push(entry);
       enrollments.set(String(m.student_id),entries);
@@ -34,8 +34,10 @@
     const sorted = [...snapshot.students].sort((a,b) => compare(a.last_name,b.last_name) || compare(a.first_name,b.first_name) || compare(a.id,b.id));
     for (const student of sorted) {
       const actual = snapshot.enrollments.get(String(student.id)) || [];
-      const selectedSet = Array.isArray(selected) ? new Set(selected.map(String)) : new Set(selected ? [String(selected)] : []);
-      const matching = actual.filter(e => !selectedSet.size || selectedSet.has(e.activity.key));
+      const filters = selected && typeof selected === 'object' && !Array.isArray(selected) ? selected : {activities:Array.isArray(selected)?selected:(selected?[String(selected)]:[])};
+      const activitySet = new Set((filters.activities || []).map(String)), slotSet = new Set((filters.slots || []).map(String)), categorySet = new Set((filters.categories || []).map(String));
+      if (categorySet.size && !categorySet.has(String(student.category || student.sex || ''))) continue;
+      const matching = actual.filter(e => (!activitySet.size || activitySet.has(e.activity.key)) && (!slotSet.size || slotSet.has(e.slotKey)));
       if (kind !== 'all' && selected && !matching.length) continue;
       const identity = [String(student.last_name || '').toLocaleUpperCase('fr'),student.first_name || '',student.division || student.school_class_label || student.class_label || ''];
       if (kind === 'all') {
@@ -121,9 +123,9 @@
       <header><div><h3 id="asDownloadTitle">Télécharger une liste AS</h3></div><button type="button" data-as-close aria-label="Fermer">×</button></header>
       <main><fieldset><legend>Quelle liste souhaitez-vous ?</legend>
       <label><input type="radio" name="asDownloadKind" value="all" checked> Tous les élèves inscrits</label>
-      <label><input type="radio" name="asDownloadKind" value="activity"> Les inscrits par activité AS</label>
+      <label><input type="radio" name="asDownloadKind" value="activity"> Sélection personnalisée</label>
       <label><input type="radio" name="asDownloadKind" value="missing"> Les dossiers incomplets</label></fieldset>
-      <fieldset data-as-activity-wrap hidden><legend>Créneaux AS (plusieurs choix possibles)</legend><div data-as-activities></div></fieldset>
+      <fieldset data-as-activity-wrap hidden><legend>Filtres combinables</legend><div class="as-download-filter-columns"><div><strong>Activités</strong><div data-as-activities></div></div><div><strong>Créneaux</strong><div data-as-slots></div></div><div><strong>Catégories d’âge</strong><div data-as-categories></div></div></div></fieldset>
       <fieldset data-as-details-wrap><legend>Informations à ajouter</legend><label><input type="checkbox" data-as-student-mail> Ajouter le mail élève</label><label><input type="checkbox" data-as-parent-mail> Ajouter le mail parent</label></fieldset>
       <p data-as-description></p><p data-as-count role="status" aria-live="polite">Chargement des inscriptions…</p>
       <fieldset><legend>Format</legend><div class="as-download-formats"><label><input type="radio" name="asDownloadFormat" value="xlsx" checked> Excel (.xlsx)</label><label><input type="radio" name="asDownloadFormat" value="pdf"> PDF</label></div></fieldset>
@@ -133,7 +135,7 @@
     let snapshot=null, currentReport=null, loading=false, generation=0;
     const current=()=>overlay.isConnected && options.isCurrent();
     const count=overlay.querySelector('[data-as-count]'), error=overlay.querySelector('[data-as-error]'), download=overlay.querySelector('[data-as-download]');
-    const activities=overlay.querySelector('[data-as-activities]'), retry=overlay.querySelector('[data-as-retry]');
+    const activities=overlay.querySelector('[data-as-activities]'), slots=overlay.querySelector('[data-as-slots]'), categories=overlay.querySelector('[data-as-categories]'), retry=overlay.querySelector('[data-as-retry]');
     const kind=()=>overlay.querySelector('[name="asDownloadKind"]:checked').value;
     const interval=setInterval(()=>{if(!current())close()},500);
     function close(){clearInterval(interval);generation++;overlay.remove();document.removeEventListener('keydown',keys);if(previous?.isConnected)previous.focus()}
@@ -153,13 +155,13 @@
     function update(){
       const chosen=kind();overlay.querySelector('[data-as-activity-wrap]').hidden=chosen!=='activity';
       overlay.querySelector('[data-as-description]').textContent={all:'Une ligne par licencié, avec ses activités AS et sa taille de maillot.',activity:'Les inscriptions effectives, regroupées par activité, avec les créneaux. Les vœux seuls ne sont pas des inscriptions.',missing:'Paiement et/ou certificat médical manquant, avec les activités de chaque élève.'}[chosen];
-      const selected=[...overlay.querySelectorAll('[data-as-activity]:checked')].map(input=>input.value);
+      const selected={activities:[...overlay.querySelectorAll('[data-as-activity]:checked')].map(input=>input.value),slots:[...overlay.querySelectorAll('[data-as-slot]:checked')].map(input=>input.value),categories:[...overlay.querySelectorAll('[data-as-category]:checked')].map(input=>input.value)};
       const includeDetails={studentMail:overlay.querySelector('[data-as-student-mail]').checked,parentMail:overlay.querySelector('[data-as-parent-mail]').checked};
       currentReport=snapshot?report(snapshot,chosen,selected,includeDetails):null;
       download.disabled=loading || !currentReport?.rows.length;
       if(currentReport)count.textContent=currentReport.rows.length?currentReport.context+' à télécharger.':chosen==='missing'?'Aucun dossier incomplet pour cette sélection.':'Aucune inscription pour cette sélection.';
     }
-    overlay.querySelectorAll('[name="asDownloadKind"]').forEach(input=>input.onchange=()=>{overlay.querySelectorAll('[data-as-activity]').forEach(c=>c.checked=false);update()});
+    overlay.querySelectorAll('[name="asDownloadKind"]').forEach(input=>input.onchange=()=>{overlay.querySelectorAll('[data-as-activity],[data-as-slot],[data-as-category]').forEach(c=>c.checked=false);update()});
     overlay.querySelector('[data-as-student-mail]').onchange=update;overlay.querySelector('[data-as-parent-mail]').onchange=update;
     async function load(){
       const token=++generation;loading=true;snapshot=null;currentReport=null;retry.hidden=true;error.textContent='';count.textContent='Chargement des inscriptions…';update();
@@ -167,6 +169,8 @@
         const data=await options.load(current);
         if(!current() || token!==generation)return;
         snapshot=createSnapshot(data);activities.replaceChildren(...snapshot.activities.map(a=>{const label=document.createElement('label');label.innerHTML=`<input type="checkbox" data-as-activity value="${String(a.key).replace(/"/g,'&quot;')}"><span>${a.label}</span>`;label.querySelector('input').onchange=update;return label;}));
+        const slotValues=[...new Map([...snapshot.enrollments.values()].flat().map(e=>[e.slotKey,e.label])).entries()].sort((a,b)=>compare(a[1],b[1]));slots.replaceChildren(...slotValues.map(([value,text])=>{const label=document.createElement('label');label.innerHTML=`<input type="checkbox" data-as-slot value="${value.replace(/"/g,'&quot;')}"><span>${text}</span>`;label.querySelector('input').onchange=update;return label;}));
+        const categoryValues=[...new Set(snapshot.students.map(s=>String(s.category||s.sex||'')).filter(Boolean))].sort();categories.replaceChildren(...categoryValues.map(value=>{const label=document.createElement('label');label.innerHTML=`<input type="checkbox" data-as-category value="${value.replace(/"/g,'&quot;')}"><span>${unssCategoryLabel(value,value)}</span>`;label.querySelector('input').onchange=update;return label;}));
       } catch (_) {
         if(!current() || token!==generation)return;
         count.textContent='Liste non disponible pour le moment.';
