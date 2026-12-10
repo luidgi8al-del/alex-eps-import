@@ -293,7 +293,7 @@ async function loadInstitution() {
   }
   let res;
   try {
-    res = await apiFetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${session.user_id}&select=institution_id,institutions(name,code)`);
+    res = await apiFetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${session.user_id}&select=institution_id,institutions(name,code,created_by)`);
   } catch (e) {
     rattachementIncertain = true;
     renderInstitutionCard();
@@ -322,9 +322,12 @@ function renderInstitutionCard() {
   document.getElementById("institutionCard")?.removeAttribute("hidden");
   const statusEl = document.getElementById("institutionStatus");
   if (currentInstitution) {
-    statusEl.innerHTML = `Rattaché à <strong>${currentInstitution.name}</strong> (code ${currentInstitution.code}).
-      <button class="secondary" id="institutionLeaveBtn" style="margin-top:10px">Quitter cet établissement</button>`;
-    document.getElementById("institutionLeaveBtn").addEventListener("click", async () => {
+    const isAdministrator=currentInstitution.created_by && currentInstitution.created_by===session?.user_id;
+    statusEl.innerHTML = `Rattaché à <strong>${currentInstitution.name}</strong> (code ${currentInstitution.code}).${isAdministrator
+      ? ` <span class="muted">Compte administrateur de l’établissement.</span>`
+      : ` <button class="secondary" id="institutionLeaveBtn" style="margin-top:10px">Quitter cet établissement</button>`}`;
+    if(!isAdministrator) document.getElementById("institutionLeaveBtn").addEventListener("click", async () => {
+      if(!confirm("Quitter cet établissement retirera l’accès au Planning et aux données partagées. Continuer ?"))return;
       await apiFetch(`${SUPABASE_URL}/rest/v1/rpc/leave_institution`, { method: "POST", body: JSON.stringify({}) });
       currentInstitution = null;
       renderInstitutionCard();
