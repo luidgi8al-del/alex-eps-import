@@ -317,6 +317,9 @@ async function loadInstitution() {
 }
 
 function renderInstitutionCard() {
+  // La carte était initialement masquée et n'était jamais réaffichée après le chargement.
+  // Le bouton « Gérer mon établissement » pouvait donc fermer les réglages sans rien montrer.
+  document.getElementById("institutionCard")?.removeAttribute("hidden");
   const statusEl = document.getElementById("institutionStatus");
   if (currentInstitution) {
     statusEl.innerHTML = `Rattaché à <strong>${currentInstitution.name}</strong> (code ${currentInstitution.code}).

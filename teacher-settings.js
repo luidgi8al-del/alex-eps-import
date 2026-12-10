@@ -326,7 +326,26 @@
     document.querySelectorAll(".deleteTeacherBtn").forEach(button=>button.onclick=async()=>{const row=button.closest(".teacherAdminRow"),name=row.querySelector("strong").textContent;if(!confirm(`Supprimer définitivement le compte de ${name} et toutes ses données personnelles ? Les groupes et appels AS seront conservés.`))return;button.disabled=true;try{const result=await teamAdminAction({action:"delete",target_id:row.dataset.teacherId,confirm:true});row.remove();document.getElementById("settingsOk").textContent=result.message;}catch(e){document.getElementById("settingsOk").textContent=e.message;}finally{button.disabled=false;}});
     bind("settingsLogoutBtn",()=>document.getElementById("logoutBtn").click());
     bind("logoutAndEraseBtn",deconnecterEtEffacerCetAppareil);
-    bind("settingsInstitutionBtn",()=>{document.getElementById("settingsOverlay").classList.remove("open");showTab("home");if(currentInstitution){document.getElementById("institutionCard").scrollIntoView({block:"center"});}else openInstitutionChooser();});
+    bind("settingsInstitutionBtn",()=>{
+      // Pour l'administrateur, la gestion des comptes se trouve déjà dans cette fenêtre.
+      // Fermer les réglages puis faire défiler vers une carte masquée donnait l'impression
+      // que le bouton ne fonctionnait pas.
+      const administration=document.getElementById("teacherAdminSection");
+      if(currentInstitution && administration){
+        const parent=administration.closest("details.settingsSection");
+        if(parent) parent.open=true;
+        administration.open=true;
+        administration.scrollIntoView({block:"center"});
+        return;
+      }
+      if(currentInstitution){
+        document.getElementById("settingsOverlay").classList.remove("open");
+        showTab("home");
+        const card=document.getElementById("institutionCard");
+        card?.removeAttribute("hidden");
+        card?.scrollIntoView({block:"center"});
+      } else openInstitutionChooser();
+    });
     bind("exportDataBtn",exportAllData);
     bind("exportDeviceBtn",exportDeviceBackup);
     const restoreFile=document.getElementById("restoreDeviceFile");
