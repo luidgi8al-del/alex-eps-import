@@ -326,11 +326,17 @@
     document.querySelectorAll(".deleteTeacherBtn").forEach(button=>button.onclick=async()=>{const row=button.closest(".teacherAdminRow"),name=row.querySelector("strong").textContent;if(!confirm(`Supprimer définitivement le compte de ${name} et toutes ses données personnelles ? Les groupes et appels AS seront conservés.`))return;button.disabled=true;try{const result=await teamAdminAction({action:"delete",target_id:row.dataset.teacherId,confirm:true});row.remove();document.getElementById("settingsOk").textContent=result.message;}catch(e){document.getElementById("settingsOk").textContent=e.message;}finally{button.disabled=false;}});
     bind("settingsLogoutBtn",()=>document.getElementById("logoutBtn").click());
     bind("logoutAndEraseBtn",deconnecterEtEffacerCetAppareil);
-    bind("settingsInstitutionBtn",()=>{
+    bind("settingsInstitutionBtn",async()=>{
       // Pour l'administrateur, la gestion des comptes se trouve déjà dans cette fenêtre.
       // Fermer les réglages puis faire défiler vers une carte masquée donnait l'impression
       // que le bouton ne fonctionnait pas.
-      const administration=document.getElementById("teacherAdminSection");
+      let administration=document.getElementById("teacherAdminSection");
+      // Le contexte peut avoir été chargé avant que les droits de l'établissement ne
+      // soient disponibles (ou après une invitation). On le relit une fois au clic.
+      if(currentInstitution && !administration){
+        try { await openSettings(); } catch {}
+        administration=document.getElementById("teacherAdminSection");
+      }
       if(currentInstitution && administration){
         const parent=administration.closest("details.settingsSection");
         if(parent) parent.open=true;
@@ -339,11 +345,12 @@
         return;
       }
       if(currentInstitution){
-        document.getElementById("settingsOverlay").classList.remove("open");
-        showTab("home");
-        const card=document.getElementById("institutionCard");
-        card?.removeAttribute("hidden");
-        card?.scrollIntoView({block:"center"});
+        const status=document.getElementById("settingsOk");
+        if(status){
+          status.className="error";
+          status.textContent="Ce compte n’est pas reconnu comme administrateur de l’établissement. Le panneau reste ouvert : actualisez les réglages ou connectez-vous avec le compte qui a créé l’établissement.";
+        }
+        return;
       } else openInstitutionChooser();
     });
     bind("exportDataBtn",exportAllData);
