@@ -338,6 +338,11 @@
         administration=document.getElementById("teacherAdminSection");
       }
       if(currentInstitution && administration){
+        // La navigation par catégories peut avoir laissé l'onglet « Mon compte »
+        // actif : la section d'administration existe alors mais reste masquée.
+        // Sélectionner sa catégorie avant de l'ouvrir rend le bouton réellement
+        // visible et évite un clic qui semble sans effet.
+        document.querySelector('[data-settings-category="admin"]')?.click();
         const parent=administration.closest("details.settingsSection");
         if(parent) parent.open=true;
         administration.open=true;
