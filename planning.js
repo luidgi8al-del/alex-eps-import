@@ -57,6 +57,32 @@ let planningCommunityLoading = false;
 let planningCommunityError = null;
 let planningConflictOverrides = []; // paires (slot_id_a, slot_id_b) validees malgre le chevauchement
 let planningAnalysisConflicts = null; // null = analyse pas encore lancee ; sinon liste courante
+// Le compte administrateur peut preparer le planning d'un collegue. Le compte cible reste
+// toujours un membre actif du meme etablissement ; les autres comptes ne voient jamais ce choix.
+let planningTeamContext = null;
+
+async function loadPlanningTeamContext() {
+  planningTeamContext = null;
+  if (typeof loadTeamContext !== "function") return;
+  try { planningTeamContext = await loadTeamContext(); } catch { planningTeamContext = null; }
+}
+function planningAdminMode() { return !!planningTeamContext?.is_admin; }
+function planningTeacherMembers() {
+  if (!planningAdminMode()) return [];
+  return (planningTeamContext.members || []).filter(m => m && m.id);
+}
+function planningTeacherNameFor(id) {
+  if (String(id || "") === String(session?.user_id || "")) return planningTeacherLabel();
+  const m = planningTeacherMembers().find(x => String(x.id) === String(id));
+  return String(m?.name || m?.email || "").trim() || "Enseignant";
+}
+function planningTeacherOptions(selected) {
+  if (!planningAdminMode()) return "";
+  const members = planningTeacherMembers();
+  return `<label id="planningTeacherTargetLabel">Professeur responsable<select id="planningTeacherTarget">${members.map(m =>
+    `<option value="${planningText(m.id)}"${String(m.id) === String(selected || session?.user_id) ? " selected" : ""}>${planningText(m.name || m.email || "Professeur")}</option>`
+  ).join("")}</select></label>`;
+}
 
 function planningStartMinutes(slot) {
   const [h, m] = (slot.start_time || "08:00").split(":").map(n => parseInt(n, 10) || 0);
@@ -87,6 +113,7 @@ async function initPlanningTab() {
     document.getElementById("planningFullscreenBtn").addEventListener("click", openPlanningFullscreen);
     planningTabReady = true;
   }
+  await loadPlanningTeamContext();
   await loadPlanningClasses();
   await loadPlanningSlots();
   await loadPlanningInstallations();
@@ -1942,9 +1969,11 @@ function onPlanningEmptyCellClick(day, minutes) {
 }
 
 function onPlanningSlotClick(slotId) {
-  const slot = planningSlots.find(s => s.id === slotId);
+  const source = (planningMode === "eps" || planningMode === "installations")
+    ? (planningCommunitySlots || []) : planningSlots;
+  const slot = source.find(s => s.id === slotId);
   if (!slot) return;
-  if (planningMode === "global") openPlanningEditSlotPanel(slot);
+  if (planningMode === "global" || (planningMode === "eps" && planningAdminMode())) openPlanningEditSlotPanel(slot);
   else openPlanningActivityPanel(slot);
 }
 
@@ -2021,6 +2050,7 @@ function openPlanningClassChoicePanel(day, minutes) {
   let openStep = 0;
   let selectedStartMinutes = minutes;
   let showStartTimes = false;
+  let selectedTeacherId = session?.user_id || "";
 
   function render() {
     // Une Terminale se distingue par son jour, pas par un numero : c'est la meme regle que
@@ -2029,6 +2059,7 @@ function openPlanningClassChoicePanel(day, minutes) {
     const numeroLabels = regleCreneau ? regleCreneau.choix : ["1","2","3","4","5","6","7","8","9"];
     panel.innerHTML = `
       <h2>Nouveau créneau · <button type="button" class="secondary" id="planningStartTimeBtn" style="margin-top:0">${planningMinutesLabel(selectedStartMinutes)}</button></h2>
+      ${planningTeacherOptions(selectedTeacherId)}
       ${showStartTimes ? `<div id="planningStartTimeList" style="max-height:260px; overflow-y:auto">${Array.from({length:PLANNING_ROWS}, (_,i) => PLANNING_START_HOUR * 60 + i * PLANNING_SLOT_MIN).map(value => `<button type="button" class="secondary planningStartOption" data-start="${value}" style="display:block;width:100%;text-align:left;margin-top:4px">${planningMinutesLabel(value)}</button>`).join("")}</div>` : ""}
       <details id="planningGradeStep" ${openStep === 0 ? "open" : ""}><summary><strong>Niveau</strong>${selectedGrade ? ` — ${GRADE_LABELS[selectedGrade]}` : ""}</summary>
       <div id="planningGradeChips" style="margin-top:8px">${Object.keys(GRADE_LABELS).map(g =>
@@ -2059,6 +2090,9 @@ function openPlanningClassChoicePanel(day, minutes) {
         openStep = 3; render();
       });
     });
+    panel.querySelector("#planningTeacherTarget")?.addEventListener("change", e => {
+      selectedTeacherId = e.target.value || session?.user_id || "";
+    });
     document.getElementById("planningStartTimeBtn").addEventListener("click", () => { showStartTimes = !showStartTimes; render(); });
     panel.querySelectorAll(".planningStartOption").forEach(btn => btn.addEventListener("click", () => {
       selectedStartMinutes = parseInt(btn.dataset.start, 10); showStartTimes = false; render();
@@ -2071,8 +2105,8 @@ function openPlanningClassChoicePanel(day, minutes) {
         return;
       }
       try {
-        const classId = await planningFindOrCreateClass(selectedGrade, selectedNumber);
-        await planningCreateSlot(classId, day, selectedStartMinutes, selectedDuration, null, periodPlans);
+        const classId = await planningFindOrCreateClass(selectedGrade, selectedNumber, selectedTeacherId);
+        await planningCreateSlot(classId, day, selectedStartMinutes, selectedDuration, null, periodPlans, selectedTeacherId);
         panel.style.display = "none";
       } catch (e) {
         // creationClassName refuse une Terminale sans nom d'enseignant : le message doit
@@ -2087,15 +2121,21 @@ function openPlanningClassChoicePanel(day, minutes) {
 
 /** Relie a la classe existante (meme niveau+numero+annee) si elle existe, sinon la cree vide
  * et la signale dans planningNewlyCreatedClasses (rappel affiche par renderPlanningTab). */
-async function planningFindOrCreateClass(grade, classNumber) {
+async function planningFindOrCreateClass(grade, classNumber, targetUserId = session?.user_id) {
   const schoolYear = (document.getElementById("schoolYear") || {}).value || "2026-2027";
-  const existing = planningClasses.find(c => c.grade === grade && c.class_number === classNumber && c.school_year === schoolYear);
+  const targetName = planningTeacherNameFor(targetUserId);
+  const regle = creneauxNommes(grade);
+  const expectedNamed = regle ? `${EXTRA_SCHOOL_LEVELS[grade] || regle.libelle} ${regle.choix[classNumber - 1]} — ${targetName}` : null;
+  const existing = planningClasses.find(c => c.grade === grade && c.class_number === classNumber && c.school_year === schoolYear &&
+    (!regle || c.name === expectedNamed || String(c.name || "").endsWith(`— ${targetName}`)));
   if (existing) return existing.id;
+  if (regle && !targetName) throw new Error("Le professeur responsable doit avoir un nom renseigné dans son profil.");
   const newClass = {
     id: crypto.randomUUID(), user_id: session.user_id, grade, class_number: classNumber,
     // Meme convention que le formulaire Creation classe : une Terminale porte son jour et le
     // nom de l'enseignant, pas un numero. Sans cela le Planning creait des classes "Tle3".
-    school_year: schoolYear, name: creationClassName(grade, classNumber),
+    school_year: schoolYear, name: expectedNamed || creationClassName(grade, classNumber),
+    assigned_teacher_id: targetUserId && String(targetUserId) !== String(session.user_id) ? targetUserId : null,
     updated_at: new Date().toISOString(), deleted: false
   };
   await enregistrerLigne("classes", newClass);
@@ -2152,6 +2192,7 @@ async function openPlanningEditSlotPanel(slot) {
   const panel = document.getElementById("planningPanel");
   const cl = planningClassById(slot.class_id);
   let selectedDuration = slot.duration_minutes;
+  let selectedTeacherId = slot.user_id || session?.user_id || "";
   let openStep = -1;
   const rows = await lireTable("period_activities",
     `period_activities?slot_id=eq.${slot.id}&deleted=eq.false&select=*`,
@@ -2160,6 +2201,7 @@ async function openPlanningEditSlotPanel(slot) {
   function renderEdit() {
     panel.innerHTML = `
       <h2>${planningText(planningClassLabel(cl))} · ${PLANNING_DAYS.find(d => d.key === slot.day_of_week).label}</h2>
+      ${planningTeacherOptions(selectedTeacherId)}
       <label>Durée</label><div id="planningDurationChips3">${durationChipsHtml("dur3", selectedDuration)}</div>
       ${periodPlannerHtml(cl.grade, plans, openStep, "edit")}
       <button id="planningSaveBtn">Enregistrer</button>
@@ -2169,20 +2211,27 @@ async function openPlanningEditSlotPanel(slot) {
     panel.querySelectorAll("#planningDurationChips3 .durationChip").forEach(btn => btn.addEventListener("click", () => {
       selectedDuration = parseInt(btn.dataset.dur3, 10); renderEdit();
     }));
+    panel.querySelector("#planningTeacherTarget")?.addEventListener("change", e => {
+      selectedTeacherId = e.target.value || session?.user_id || "";
+    });
     wirePeriodPlanner(panel, cl.grade, plans, "edit", next => { openStep = next; renderEdit(); });
     document.getElementById("planningCloseBtn").addEventListener("click", () => panel.style.display = "none");
     document.getElementById("planningSaveBtn").addEventListener("click", async () => {
     try {
     const cl2 = planningClassById(slot.class_id);
+    if (planningAdminMode() && selectedTeacherId && String(selectedTeacherId) !== String(session.user_id) && cl2 && cl2.assigned_teacher_id !== selectedTeacherId) {
+      await enregistrerLigne("classes", { ...cl2, assigned_teacher_id: selectedTeacherId, updated_at: new Date().toISOString() });
+    }
     await enregistrerLigne("class_schedule_slots", {
       ...slot,
       duration_minutes: selectedDuration,
-      class_label: planningClassLabel(cl2), teacher_label: planningTeacherLabel(),
+      user_id: selectedTeacherId,
+      class_label: planningClassLabel(cl2), teacher_label: planningTeacherNameFor(selectedTeacherId),
       updated_at: new Date().toISOString()
     });
     for (const [period, plan] of Object.entries(plans)) {
       if (!plan.activity) continue;
-      const body = { apsa_name:plan.activity, installation_name:plan.installation || null, updated_at:new Date().toISOString(), deleted:false };
+      const body = { apsa_name:plan.activity, installation_name:plan.installation || null, user_id:selectedTeacherId, updated_at:new Date().toISOString(), deleted:false };
       // Le controle de concurrence n'est plus celui de patchPlanningActivity, qui comparait des
       // dates posees par le client : c'est desormais le compteur de version tenu par la base, le
       // meme que pour le reste. Une modification concurrente devient un conflit a trancher au
@@ -2310,21 +2359,25 @@ function couleurEnseignant(libelle) {
   return palette[(rang < 0 ? 0 : rang) % palette.length];
 }
 
-async function planningCreateSlot(classId, day, startMinutes, durationMinutes, installationName, periodPlans = {}) {
+async function planningCreateSlot(classId, day, startMinutes, durationMinutes, installationName, periodPlans = {}, targetUserId = session?.user_id) {
   const startTime = `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`;
   const cl = planningClassById(classId);
   const newSlotId = crypto.randomUUID();
+  if (planningAdminMode() && targetUserId && String(targetUserId) !== String(session.user_id) && cl && cl.assigned_teacher_id !== targetUserId) {
+    await enregistrerLigne("classes", { ...cl, assigned_teacher_id: targetUserId, updated_at: new Date().toISOString() });
+    cl.assigned_teacher_id = targetUserId;
+  }
   await enregistrerLigne("class_schedule_slots", {
-    id: newSlotId, user_id: session.user_id, class_id: classId,
+    id: newSlotId, user_id: targetUserId || session.user_id, class_id: classId,
     day_of_week: day, start_time: startTime, duration_minutes: durationMinutes,
     installation_name: installationName || null,
-    class_label: planningClassLabel(cl), teacher_label: planningTeacherLabel(),
+    class_label: planningClassLabel(cl), teacher_label: planningTeacherNameFor(targetUserId),
     updated_at: new Date().toISOString(), deleted: false
   });
   for (const [period, plan] of Object.entries(periodPlans)) {
     if (!plan.activity) continue;
     await enregistrerLigne("period_activities", {
-      id: crypto.randomUUID(), user_id: session.user_id, slot_id: newSlotId,
+      id: crypto.randomUUID(), user_id: targetUserId || session.user_id, slot_id: newSlotId,
       period_number: parseInt(period, 10), apsa_name: plan.activity,
       installation_name: plan.installation || null,
       updated_at: new Date().toISOString(), deleted: false
