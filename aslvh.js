@@ -3936,11 +3936,13 @@ async function envoyerEmailsParentsAbsents(sessionId, bouton, resultat) {
     await verifierAppelAvantEmails(sessionId);
     resultat.textContent = "Présences confirmées · envoi en cours…";
     const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-absence-email`, {
-      method: "POST", body: JSON.stringify({ sessionId })
+      method: "POST", body: JSON.stringify({ sessionId, background: true })
     });
     const bilan = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(bilan.error || "Envoi impossible");
-    resultat.textContent = bilan.failed > 0
+    resultat.textContent = bilan.queued
+      ? "E-mails d’absence mis en file. L’envoi continue même si vous fermez la page ou le téléphone."
+      : bilan.failed > 0
       ? `${bilan.sent || 0} e-mail(s) envoyé(s), ${bilan.failed} échec(s). Vous pourrez réessayer.`
       : bilan.sent > 0
         ? `${bilan.sent} e-mail(s) envoyé(s) aux parents.`

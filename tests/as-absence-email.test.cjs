@@ -10,7 +10,7 @@ const schema = fs.readFileSync(path.join(root, 'schema_as_absence_emails.sql'), 
   'const absents = unssAppelMembers.filter',
   'const presents = unssAppelMembers.filter', 'id="unssCallFinish"',
   'keepOpen: true', 'Envoyer le mail d’absence', 'emailsAbsenceAppelTermines',
-  'JSON.stringify({ sessionId })', 'unssCallSendAbsence',
+  'JSON.stringify({ sessionId, background: true })', 'unssCallSendAbsence',
   'Modifier l’appel', 'Pas maintenant', 'Nouvel appel',
   'String(p.session_id) === String(seance.id)',
   'Les appels se créent et se modifient uniquement depuis l’onglet <strong>Appel AS</strong>.'
@@ -19,8 +19,8 @@ const schema = fs.readFileSync(path.join(root, 'schema_as_absence_emails.sql'), 
 if (code.includes('id="asCall"')) throw new Error('La fiche créneau ne doit plus permettre de lancer un appel.');
 
 [
-  'smtp.gmail.com', 'EPS_GMAIL_APP_PASSWORD', '.eq("session_id", sessionId)',
-  'slot_id,date_epoch_millis', 'unss_slots', 'replyTo: teacherEmail',
+  'smtp.gmail.com', 'EPS_GMAIL_APP_PASSWORD', 'worker', 'EPS_ABSENCE_WORKER_SECRET',
+  'slot_id,date_epoch_millis', 'unss_slots', 'replyTo: sender',
   'Ce message est à vocation informative. Merci de ne pas y répondre.'
 ].forEach(marker => { if (!edge.includes(marker)) throw new Error(`Envoi d’absence incomplet : ${marker}`); });
 
