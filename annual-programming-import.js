@@ -21,6 +21,42 @@
     ['ML','MARDI','11:00',1,'4e3','Athlétisme'],['ML','MARDI','11:00',2,'4e3','Athlétisme'],['ML','MARDI','11:00',3,'4e3','Volley-ball'],['ML','MARDI','11:00',4,'4e3','Volley-ball'],
     ['ML','JEUDI','14:00',1,'4e3','Acrosport'],['ML','JEUDI','14:00',2,'4e3','Acrosport'],['ML','JEUDI','14:00',3,'4e3','Acrosport'],['ML','JEUDI','14:00',4,'4e3','Escalade'],
     ['ML','JEUDI','15:00',1,'4e3','Escalade'],['ML','JEUDI','15:00',2,'4e3','Escalade'],['ML','JEUDI','15:00',3,'4e3','Natation'],['ML','JEUDI','15:00',4,'4e3','Natation']
+    // Boutillier (CB)
+    ,['CB','LUNDI','08:00',1,'5e1','Rugby'],['CB','LUNDI','08:00',2,'5e1','Volley-ball'],['CB','LUNDI','08:00',3,'5e1','Cirque'],['CB','LUNDI','08:00',4,'5e1','Athlétisme'],
+    ['CB','LUNDI','10:00',1,'5e2','Rugby'],['CB','LUNDI','10:00',2,'5e2','Rugby'],['CB','LUNDI','10:00',3,'5e2','Volley-ball'],['CB','LUNDI','10:00',4,'5e2','Volley-ball'],
+    ['CB','LUNDI','11:00',1,'5e2','Cirque'],['CB','LUNDI','11:00',2,'5e2','Cirque'],['CB','LUNDI','11:00',3,'5e2','Athlétisme'],['CB','LUNDI','11:00',4,'5e2','Athlétisme'],
+    ['CB','MARDI','11:00',1,'5e7','Rugby'],['CB','MARDI','11:00',2,'5e7','Athlétisme'],['CB','MARDI','11:00',3,'5e7','Cirque'],['CB','MARDI','11:00',4,'5e7','Athlétisme'],
+    ['CB','MERCREDI','08:00',1,'5e1','Rugby'],['CB','MERCREDI','08:00',2,'5e1','Volley-ball'],['CB','MERCREDI','08:00',3,'5e1','Cirque'],['CB','MERCREDI','08:00',4,'5e1','Athlétisme'],
+    ['CB','JEUDI','08:00',1,'5e7','Rugby'],['CB','JEUDI','08:00',2,'5e7','Volley-ball'],['CB','JEUDI','08:00',3,'5e7','Cirque'],['CB','JEUDI','08:00',4,'5e7','Athlétisme'],
+    // Regnier (BR)
+    ['BR','LUNDI','14:00',1,'4e6','Acrosport'],['BR','LUNDI','14:00',2,'4e6','Acrosport'],['BR','LUNDI','14:00',3,'4e6','Acrosport'],['BR','LUNDI','14:00',4,'4e6','Escalade'],
+    ['BR','LUNDI','16:00',1,'4e1','Natation'],['BR','LUNDI','16:00',2,'4e1','Escalade'],['BR','LUNDI','16:00',3,'4e1','Volley-ball'],['BR','LUNDI','16:00',4,'4e1','Acrosport'],
+    ['BR','MARDI','08:00',1,'6e7','Natation'],['BR','MARDI','08:00',2,'6e7','Natation'],['BR','MARDI','08:00',3,'6e7','Athlétisme'],['BR','MARDI','08:00',4,'6e7','Athlétisme'],
+    ['BR','MARDI','09:00',1,'6e7','Escalade'],['BR','MARDI','09:00',2,'6e7','Escalade'],['BR','MARDI','09:00',3,'6e7','Natation'],['BR','MARDI','09:00',4,'6e7','Natation'],
+    ['BR','MARDI','10:00',1,'4e7','Natation'],['BR','MARDI','10:00',2,'4e7','Natation'],['BR','MARDI','10:00',3,'4e7','Volley-ball'],['BR','MARDI','10:00',4,'4e7','Volley-ball'],
+    ['BR','MARDI','11:00',1,'4e7','Danse'],['BR','MARDI','11:00',2,'4e7','Danse'],['BR','MARDI','11:00',3,'4e7','Escalade'],['BR','MARDI','11:00',4,'4e7','Escalade'],
+    ['BR','JEUDI','08:00',1,'4e6','Athlétisme'],['BR','JEUDI','08:00',2,'4e6','Athlétisme'],['BR','JEUDI','08:00',3,'4e6','Volley-ball'],['BR','JEUDI','08:00',4,'4e6','Volley-ball'],
+    ['BR','JEUDI','09:00',1,'4e7','Natation'],['BR','JEUDI','09:00',2,'4e7','Athlétisme'],['BR','JEUDI','09:00',3,'4e7','Danse'],['BR','JEUDI','09:00',4,'4e7','Ultimate'],
+    ['BR','JEUDI','10:00',1,'6e7','Escalade'],['BR','JEUDI','10:00',2,'6e7','Escalade'],['BR','JEUDI','10:00',3,'6e7','Badminton'],['BR','JEUDI','10:00',4,'6e7','Badminton'],
+    ['BR','VENDREDI','14:00',1,'4e1','Natation'],['BR','VENDREDI','14:00',2,'4e1','Natation'],['BR','VENDREDI','14:00',3,'4e1','Escalade'],['BR','VENDREDI','14:00',4,'4e1','Escalade'],
+    ['BR','VENDREDI','15:00',1,'4e1','Volley-ball'],['BR','VENDREDI','15:00',2,'4e1','Volley-ball'],['BR','VENDREDI','15:00',3,'4e1','Acrosport'],['BR','VENDREDI','15:00',4,'4e1','Acrosport'],
+    // Schmitt (FS)
+    ['FS','LUNDI','08:00',1,'6e','Natation'],['FS','LUNDI','08:00',2,'6e','Natation'],['FS','LUNDI','08:00',3,'6e','Basket-ball'],['FS','LUNDI','08:00',4,'6e','Basket-ball'],
+    ['FS','LUNDI','09:00',1,'6e','Gymnastique au sol'],['FS','LUNDI','09:00',2,'6e','Gymnastique au sol'],['FS','LUNDI','09:00',3,'6e','Badminton'],['FS','LUNDI','09:00',4,'6e','Badminton'],
+    ['FS','LUNDI','10:00',1,'4e','Athlétisme'],['FS','LUNDI','10:00',2,'4e','Acrosport'],['FS','LUNDI','10:00',3,'4e','Volley-ball'],['FS','LUNDI','10:00',4,'4e','Escalade'],
+    ['FS','LUNDI','11:00',1,'4e','Athlétisme'],['FS','LUNDI','11:00',2,'4e','Acrosport'],['FS','LUNDI','11:00',3,'4e','Volley-ball'],['FS','LUNDI','11:00',4,'4e','Escalade'],
+    ['FS','MERCREDI','08:00',1,'5e6','Athlétisme'],['FS','MERCREDI','08:00',2,'5e6','Athlétisme'],['FS','MERCREDI','08:00',3,'5e6','Cirque'],['FS','MERCREDI','08:00',4,'5e6','Cirque'],
+    ['FS','MERCREDI','09:00',1,'5e6','Volley-ball'],['FS','MERCREDI','09:00',2,'5e6','Volley-ball'],['FS','MERCREDI','09:00',3,'5e6','Rugby'],['FS','MERCREDI','09:00',4,'5e6','Rugby'],
+    ['FS','MERCREDI','10:00',1,'5e5','Athlétisme'],['FS','MERCREDI','10:00',2,'5e5','Athlétisme'],['FS','MERCREDI','10:00',3,'5e5','Cirque'],['FS','MERCREDI','10:00',4,'5e5','Cirque'],
+    ['FS','MERCREDI','11:00',1,'5e5','Volley-ball'],['FS','MERCREDI','11:00',2,'5e5','Volley-ball'],['FS','MERCREDI','11:00',3,'5e5','Rugby'],['FS','MERCREDI','11:00',4,'5e5','Rugby'],
+    ['FS','JEUDI','08:00',1,'6e4','Natation'],['FS','JEUDI','08:00',2,'6e4','Natation'],['FS','JEUDI','08:00',3,'6e4','Athlétisme'],['FS','JEUDI','08:00',4,'6e4','Athlétisme'],
+    ['FS','JEUDI','09:00',1,'6e4','Escalade'],['FS','JEUDI','09:00',2,'6e4','Escalade'],['FS','JEUDI','09:00',3,'6e4','Escalade'],['FS','JEUDI','09:00',4,'6e4','Escalade'],
+    ['FS','VENDREDI','10:00',1,'4e4','Natation'],['FS','VENDREDI','10:00',2,'4e4','Natation'],['FS','VENDREDI','10:00',3,'4e4','Acrosport'],['FS','VENDREDI','10:00',4,'4e4','Acrosport'],
+    ['FS','VENDREDI','11:00',1,'4e4','Volley-ball'],['FS','VENDREDI','11:00',2,'4e4','Volley-ball'],['FS','VENDREDI','11:00',3,'4e4','Escalade'],['FS','VENDREDI','11:00',4,'4e4','Escalade'],
+    ['FS','VENDREDI','12:00',1,'5e5','Volley-ball'],['FS','VENDREDI','12:00',2,'5e5','Basket-ball'],['FS','VENDREDI','12:00',3,'5e5','Gymnastique au sol'],['FS','VENDREDI','12:00',4,'5e5','Natation'],
+    ['FS','VENDREDI','14:00',1,'4e2','Volley-ball'],['FS','VENDREDI','14:00',2,'4e2','Volley-ball'],['FS','VENDREDI','14:00',3,'4e2','Acrosport'],['FS','VENDREDI','14:00',4,'4e2','Acrosport'],
+    ['FS','VENDREDI','15:00',1,'4e2','Escalade'],['FS','VENDREDI','15:00',2,'4e2','Escalade'],['FS','VENDREDI','15:00',3,'4e2','Natation'],['FS','VENDREDI','15:00',4,'4e2','Natation'],
+    ['FS','VENDREDI','16:00',1,'5e6','Volley-ball'],['FS','VENDREDI','16:00',2,'5e6','Basket-ball'],['FS','VENDREDI','16:00',3,'5e6','Gymnastique au sol'],['FS','VENDREDI','16:00',4,'5e6','Natation']
   ].map(([teacher, day, time, period, classKey, activity]) => ({teacher, day, time, period, classKey, activity}));
 
   const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -51,7 +87,7 @@
   function openAnnualExcelImport() {
     const all = candidates(), matched = all.filter(x => x.slot), missing = all.filter(x => !x.slot), pending = matched.filter(x => !x.existing);
     const list = pending.slice(0, 16).map(x => `${x.row.teacher} · ${x.row.day.slice(0,3)} ${x.row.time} · P${x.row.period} · ${x.row.activity}`).join('\n');
-    const message = `Programmation Excel · option A\n\n${pending.length} activité(s) seront ajoutée(s), ${matched.length - pending.length} déjà présente(s), ${missing.length} non trouvée(s).\n\n${list}${pending.length > 16 ? '\n…' : ''}\n\nOK pour compléter uniquement les cases vides ?`;
+    const message = `Programmation Excel · option A\n\n${pending.length} activité(s) seront ajoutée(s), ${matched.length - pending.length} déjà présente(s), ${missing.length} non trouvée(s).\n\n${list}${pending.length > 16 ? '\n…' : ''}\n\nProfesseurs concernés : Benaiges, Lemonnier, Regnier, Boutillier et Schmitt.\n\nOK pour compléter uniquement les cases vides ?`;
     if (!pending.length) { alert(`Aucune case vide correspondante. ${missing.length} ligne(s) Excel ne correspondent pas à un créneau existant.`); return; }
     if (!confirm(message)) return;
     (async () => {
