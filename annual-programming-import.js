@@ -57,7 +57,10 @@
     (async () => {
       let written = 0;
       for (const item of pending) {
-        await enregistrerLigne('period_activities', { id: crypto.randomUUID(), user_id: item.slot.user_id || session.user_id, slot_id: item.slot.id, period_number: item.row.period, apsa_name: item.row.activity, updated_at: new Date().toISOString(), deleted: false });
+        // La politique Supabase exige que l'auteur de la ligne soit le compte connecté.
+        // Le créneau conserve son professeur cible ; la ligne reste donc visible par créneau
+        // dans le Planning EPS sans contourner la RLS.
+        await enregistrerLigne('period_activities', { id: crypto.randomUUID(), user_id: session.user_id, slot_id: item.slot.id, period_number: item.row.period, apsa_name: item.row.activity, updated_at: new Date().toISOString(), deleted: false });
         written++;
       }
       try { await modeHorsConnexion?.synchroniser(); } catch {}
