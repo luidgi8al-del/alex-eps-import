@@ -75,7 +75,9 @@
   function teacherIdFor(key) {
     const members = typeof planningTeacherMembers === 'function' ? planningTeacherMembers() : [];
     const m = members.find(x => teacherMatches(x.name || x.email, key));
-    return m?.id || session?.user_id;
+    // Ne jamais replier sur le compte administrateur : sinon une ligne destinée à
+    // un collègue se retrouve dans le planning personnel de l'administrateur.
+    return m?.id || null;
   }
   function classInfo(key) {
     const value = norm(key);
@@ -106,6 +108,7 @@
     const info = classInfo(item.row.classKey);
     if (!info || typeof planningFindOrCreateClass !== 'function') return null;
     const targetTeacher = teacherIdFor(item.row.teacher);
+    if (!targetTeacher) return null;
     // Réutiliser une classe déjà connue, même si elle a été préparée par un autre compte.
     let cls = (planningClasses || []).find(c => c.grade === info.grade && c.class_number === info.number && !c.deleted);
     let classId = cls?.id;
