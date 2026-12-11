@@ -498,11 +498,60 @@ function ecDessinerTableauDeBord(panel) {
 
 // ---- Suivi permanent de la classe ------------------------------------------------------
 
+/**
+ * Les colonnes du suivi de classe : en continu sur toute l'année, sans tenir compte des périodes
+ * ni des cycles. Seulement les jours de cours de la classe, depuis la rentrée jusqu'à aujourd'hui,
+ * sauf les jours sans cours du calendrier établissement : vacances scolaires, jours fériés et
+ * dates saisies en « Vacances ». Une date déjà renseignée reste toujours affichée.
+ */
+let ecCalendrierSuivi = null;   // événements du calendrier établissement, lus une fois
+let ecCalendrierSuiviDemande = false;
+
+function ecChargerCalendrierSuivi(redessiner) {
+  if (ecCalendrierSuiviDemande) return;
+  ecCalendrierSuiviDemande = true;
+  const fusion = lignes => (globalThis.EpsLvhCalendar ? EpsLvhCalendar.merge(lignes) : lignes);
+  if (typeof calendarEvents !== "undefined" && calendarEvents.length) { ecCalendrierSuivi = calendarEvents; return; }
+  ecCalendrierSuivi = fusion([]);
+  if (typeof lireTable !== "function") return;
+  lireTable("institution_calendar_events", "institution_calendar_events?deleted=eq.false&select=*", { ou: e => !e.deleted })
+    .then(lignes => { ecCalendrierSuivi = fusion(lignes || []); redessiner?.(); })
+    .catch(() => { ecCalendrierSuiviDemande = false; });
+}
+
+const EC_FIXES_AVEC_COURS = /rentree des eleves|fin des cours|fin du calendrier/;
+function ecJourSansCoursSuivi(iso) {
+  if (typeof calEnVacances === "function" && calEnVacances(iso)) return true;
+  const fixe = typeof CAL_FIXES !== "undefined" ? CAL_FIXES[iso] : null;
+  if (fixe && !EC_FIXES_AVEC_COURS.test(String(fixe[0]).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) return true;
+  return (ecCalendrierSuivi || []).some(e => !e.deleted && e.kind === "VACANCES"
+    && normaliserDateSuiviClasse(new Date(Number(e.start_date_epoch_millis))) <= iso
+    && normaliserDateSuiviClasse(new Date(Number(e.end_date_epoch_millis || e.start_date_epoch_millis))) >= iso);
+}
+
+function ecJoursDeCoursSuivi() {
+  const jours = new Set(dashboardSlots.map(c => JOURS_SEMAINE.indexOf(String(c.day_of_week || "").toUpperCase())).filter(i => i >= 0));
+  const periodes = typeof PERIODES_STANDARD !== "undefined" ? PERIODES_STANDARD : [];
+  if (!jours.size || !periodes.length) return [];
+  const aujourdhui = dateLocaleSeance();
+  const fin = periodes[periodes.length - 1].end;
+  const dates = [];
+  const curseur = new Date(periodes[0].start + "T12:00:00");
+  for (let iso = periodes[0].start; iso <= aujourdhui && iso <= fin; curseur.setDate(curseur.getDate() + 1), iso = normaliserDateSuiviClasse(curseur)) {
+    if (jours.has(curseur.getDay()) && !ecJourSansCoursSuivi(iso)) dates.push(iso);
+  }
+  return dates;
+}
+
+/** La colonne mise en avant : aujourd'hui s'il y a cours, sinon le dernier cours passé. */
+function ecDateCibleSuivi() {
+  const dates = ecJoursDeCoursSuivi();
+  return dates[dates.length - 1] || dateLocaleSeance();
+}
+
 function ecDatesSuiviClasse() {
-  const datesCycle = (ecCoursRetenu().seance?.dates || []).map(normaliserDateSuiviClasse);
   const datesEnregistrees = EpsClassFollowupRules.observations(suiviClasse).map(x => normaliserDateSuiviClasse(x.date));
-  const dateCourante = normaliserDateSuiviClasse(ecCoursRetenu().seance?.date || dateLocaleSeance());
-  return [...new Set([...datesCycle, ...datesEnregistrees, dateCourante].filter(Boolean))].sort();
+  return [...new Set([...ecJoursDeCoursSuivi(), ...datesEnregistrees].filter(Boolean))].sort();
 }
 
 function ecLibelleDateSuivi(iso) {
@@ -590,8 +639,9 @@ function ecTraiterAlerteSuivi(eleve,motif){
 }
 
 function ecDessinerSuiviClasse(panel) {
+  ecChargerCalendrierSuivi(() => { if (panel.isConnected && panel.querySelector('.ec-suivi-table')) ecDessinerSuiviClasse(panel); });
   const dates = ecDatesSuiviClasse();
-  const dateCible = normaliserDateSuiviClasse(ecCoursRetenu().seance?.date || dateLocaleSeance());
+  const dateCible = ecDateCibleSuivi();
   const eleves = [...dashboardStudents].sort((a, b) => ecNomEleve(a).localeCompare(ecNomEleve(b), "fr"));
   const alertes=ecAlertesSuiviClasse();
   const traitements=suiviClasse.filter(x=>x.type==='traitement'&&!x.deleted).sort((a,b)=>String(b.traiteLe).localeCompare(String(a.traiteLe)));

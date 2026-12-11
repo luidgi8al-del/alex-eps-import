@@ -61,7 +61,7 @@ self.EPS_OFFLINE_ASSETS = [
   "./classe-cartes.js",
   "./classe-cartes.js?v=20261207-desktop-1",
   "./classe-ecrans.js",
-  "./classe-ecrans.js?v=20261206-cards-1",
+  "./classe-ecrans.js?v=20261211-suivi-continu-1",
   "./classe-tableau-bord.js",
   "./classe-tableau-bord.js?v=20261204-treatment-1",
   "./classe-visuel.js",

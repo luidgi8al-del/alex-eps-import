@@ -17,7 +17,7 @@ assert.ok(screens.includes('ecAfficherAlerteSuivi'), 'une répétition doit déc
 assert.ok(screens.includes('ecAlertesSuiviClasse()'), 'les alertes doivent suivre les séances consécutives et les traitements');
 assert.ok(dashboard.includes('PREFIXE_SUIVI_CLASSE'), 'le suivi doit être persisté sans se mélanger au bloc-notes');
 assert.ok(dashboard.includes('function normaliserDateSuiviClasse'), 'les objets Date des séances doivent être convertis en date ISO');
-assert.ok(screens.includes('.map(normaliserDateSuiviClasse)'), 'les colonnes doivent recevoir des dates valides');
+assert.ok(screens.includes('iso = normaliserDateSuiviClasse(curseur)'), 'les colonnes doivent recevoir des dates ISO valides (suivi continu, voir class-followup-today.test.cjs)');
 const normaliseur = dashboard.match(/function normaliserDateSuiviClasse\(valeur\) \{[\s\S]*?\n\}/)?.[0];
 assert.ok(normaliseur, 'le normaliseur de date doit rester testable');
 const contexte = {};
