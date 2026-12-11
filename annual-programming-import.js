@@ -1,6 +1,17 @@
 /* Import contrôlé de la programmation Excel 2026-2027.
- * Option A : une case sans classe reprend la classe explicite précédente du même créneau.
- * L'import ne remplace jamais une activité déjà renseignée : il complète uniquement les trous.
+ *
+ * Réécrit le 11/12/2026 après un premier passage qui avait :
+ * - posé des créneaux de collègues dans le planning personnel de l'administrateur ;
+ * - rattaché des créneaux d'un collègue à une classe de l'administrateur (même niveau) ;
+ * - tout recréé en double quand on cliquait deux fois.
+ *
+ * Règles désormais :
+ * - chaque professeur est reconnu par son nom (Benaiges, Lemonnier, Boutillier, Regnier, Schmitt) ;
+ *   sans correspondance certaine, ses lignes sont laissées de côté, jamais données à quelqu'un d'autre ;
+ * - seule une classe de ce professeur est utilisée (préparée pour lui, ou à lui) ;
+ * - tout est calculé d'abord, montré dans une fenêtre, puis écrit seulement après « Importer » ;
+ * - un créneau ou une activité déjà présents ne sont jamais recréés ni modifiés ;
+ * - les élèves viennent du répertoire (même division), copiés sans doublon ; DNL et TEPPCS restent manuels.
  */
 (function () {
   const rows = [
@@ -59,111 +70,244 @@
     ['FS','VENDREDI','16:00',1,'5e6','Volley-ball'],['FS','VENDREDI','16:00',2,'5e6','Basket-ball'],['FS','VENDREDI','16:00',3,'5e6','Gymnastique au sol'],['FS','VENDREDI','16:00',4,'5e6','Natation']
   ].map(([teacher, day, time, period, classKey, activity]) => ({teacher, day, time, period, classKey, activity}));
 
-  const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  function classMatches(label, key) {
-    const a = norm(label), b = norm(key);
-    if (!a || !b) return false;
-    if (b === 'PREMIERE') return a.includes('PREMIERE') || a.includes('1ERE') || /^1[A-Z]?/.test(a);
-    if (b === 'TERMINALE') return a.includes('TERMINALE') || a.includes('TERM');
-    const m = b.match(/^(\d)(\d)$/); // Excel notation 5e3 -> 53
-    return m ? a.includes(m[1] + 'E' + m[2]) || a.includes(m[1] + m[2]) : a.includes(b);
+  const TEACHERS = { OB: 'BENAIGES', ML: 'LEMONNIER', CB: 'BOUTILLIER', BR: 'REGNIER', FS: 'SCHMITT' };
+  const GRADES = { '6': 'SIXIEME', '5': 'CINQUIEME', '4': 'QUATRIEME', '3': 'TROISIEME', '2': 'SECONDE' };
+  const norm = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  /** Le compte du professeur, seulement si un seul membre porte ce nom. */
+  function memberFor(key, members) {
+    const surname = TEACHERS[key];
+    if (!surname) return null;
+    const found = (members || []).filter(m => m && m.id && (norm(m.name).includes(surname) || norm(m.email).includes(surname)));
+    return found.length === 1 ? found[0] : null;
   }
-  function teacherMatches(label, key) {
-    const a = norm(label), b = norm(key);
-    return a.includes(b) || (b === 'ML' && (a.includes('LEMONNIER') || a === 'ML')) || (b === 'OB' && (a.includes('BENAIGES') || a === 'OB'));
-  }
-  function teacherIdFor(key) {
-    const members = typeof planningTeacherMembers === 'function' ? planningTeacherMembers() : [];
-    const m = members.find(x => teacherMatches(x.name || x.email, key));
-    // Ne jamais replier sur le compte administrateur : sinon une ligne destinée à
-    // un collègue se retrouve dans le planning personnel de l'administrateur.
-    return m?.id || null;
-  }
-  function classInfo(key) {
-    const value = norm(key);
-    const m = value.match(/^([2-6])E([1-8])$/);
-    if (m) {
-      const grades = { '6':'SIXIEME', '5':'CINQUIEME', '4':'QUATRIEME', '3':'TROISIEME', '2':'SECONDE' };
-      return { grade: grades[m[1]], number: Number(m[2]) };
-    }
-    if (value === 'PREMIERE' || value === '1ERE') return { grade:'PREMIERE', number:1 };
-    if (value === 'TERMINALE' || value === 'TERM') return { grade:'TERMINALE', number:1 };
+  function manualOnly(key) { const v = norm(key); return v === 'DNL' || v === 'TEPPCS' || v === '2M'; }
+  /** Niveau et numéro. Une Terminale porte son jour (Lundi = 1, Jeudi = 2), comme à la création. */
+  function classInfo(key, day) {
+    const v = norm(key);
+    const m = v.match(/^([2-6])E([1-9])$/);
+    if (m) return { grade: GRADES[m[1]], number: Number(m[2]), digits: m[1] + m[2], named: false };
+    if (v === 'PREMIERE') return { grade: 'PREMIERE', number: 1, named: true };
+    if (v === 'TERMINALE') return { grade: 'TERMINALE', number: day === 'JEUDI' ? 2 : 1, named: true };
     return null;
   }
-  function manualOnly(key) { const value = norm(key); return value === 'DNL' || value === 'TEPPCS' || value === '2M'; }
-  function slotTime(slot) { return String(slot?.start_time || '').slice(0, 5); }
-  function candidates() {
-    const slots = (Array.isArray(planningCommunitySlots) && planningCommunitySlots.length ? planningCommunitySlots : planningSlots || []).filter(s => !s.deleted);
-    const acts = (Array.isArray(planningCommunityActivities) && planningCommunityActivities.length ? planningCommunityActivities : planningActivities || []).filter(a => !a.deleted);
-    return rows.map(row => {
-      const matching = slots.filter(s => String(s.day_of_week).toUpperCase() === row.day && slotTime(s) === row.time && teacherMatches(s.teacher_label || s.teacher_name, row.teacher));
-      const byClass = matching.filter(s => classMatches(s.class_label || s.class_name, row.classKey));
-      const slot = byClass[0] || null;
-      const existing = slot && acts.find(a => String(a.slot_id) === String(slot.id) && Number(a.period_number) === row.period);
-      return {row, slot, existing, ambiguous: matching.length > 1 && !slot};
-    });
+  /** « 6e3 » du répertoire : 6E3, 6EME3, 603, 6°3… */
+  function divisionMatches(division, info) {
+    const m = norm(division).match(/^([2-6])(?:E|EME|IEME)?0?([1-9])$/);
+    return Boolean(m && info?.digits && m[1] + m[2] === info.digits);
   }
-  async function createMissingSlot(item, groupRows) {
-    if (manualOnly(item.row.classKey)) return null;
-    const info = classInfo(item.row.classKey);
-    if (!info || typeof planningFindOrCreateClass !== 'function') return null;
-    const targetTeacher = teacherIdFor(item.row.teacher);
-    if (!targetTeacher) return null;
-    // Réutiliser une classe déjà connue, même si elle a été préparée par un autre compte.
-    let cls = (planningClasses || []).find(c => c.grade === info.grade && c.class_number === info.number && !c.deleted);
-    let classId = cls?.id;
-    if (!classId) classId = await planningFindOrCreateClass(info.grade, info.number, targetTeacher);
-    const existingSlot = (planningSlots || []).find(s => !s.deleted && String(s.class_id) === String(classId) && String(s.day_of_week).toUpperCase() === item.row.day && slotTime(s) === item.row.time);
-    if (existingSlot) return existingSlot;
-    const id = crypto.randomUUID();
-    const hhmm = item.row.time.split(':').map(Number);
-    const startMinutes = hhmm[0] * 60 + hhmm[1];
-    const teacherLabel = typeof planningTeacherNameFor === 'function' ? planningTeacherNameFor(targetTeacher) : item.row.teacher;
-    await enregistrerLigne('class_schedule_slots', { id, user_id: targetTeacher || session.user_id, class_id: classId, day_of_week: item.row.day, start_time: item.row.time, duration_minutes: 60, installation_name: null, class_label: planningClassLabel(cls || planningClassById?.(classId)), teacher_label: teacherLabel, updated_at: new Date().toISOString(), deleted: false });
-    const slot = { id, user_id: targetTeacher || session.user_id, class_id: classId, day_of_week: item.row.day, start_time: item.row.time, duration_minutes: 60, class_label: item.row.classKey, teacher_label: teacherLabel, deleted:false };
-    // La classe existait déjà : les élèves y sont déjà attachés. Si elle vient d'être créée,
-    // on recopie les élèves de la classe source de même niveau/numéro quand elle existe.
-    if (!cls) {
-      const source = (planningClasses || []).find(c => c.id !== classId && c.grade === info.grade && c.class_number === info.number && !c.deleted);
-      if (source) {
-        const students = await lireTable('students', `students?class_id=eq.${encodeURIComponent(source.id)}&deleted=eq.false&select=*`, { ou: s => s.class_id === source.id && !s.deleted });
-        for (const student of students) await enregistrerLigne('students', { ...student, class_id: classId, updated_at: new Date().toISOString() });
-      }
+  function labelMatches(label, info) {
+    const a = norm(label);
+    if (!info || !a) return false;
+    if (info.grade === 'PREMIERE') return a.includes('PREMIERE');
+    if (info.grade === 'TERMINALE') return a.includes('TERMINALE') && !a.includes('EPPCS');
+    const m = a.match(/^([2-6])(?:E|EME|IEME)?0?([1-9])$/);
+    return Boolean(m && m[1] + m[2] === info.digits);
+  }
+  const slotTime = s => String(s?.start_time || '').slice(0, 5);
+  const studentKey = e => [String(e.last_name || '').trim().toLowerCase(), String(e.first_name || '').trim().toLowerCase(), e.birth_date_epoch_millis || ''].join('|');
+  /** Le professeur qui fait cours dans la classe : celui à qui elle est préparée, sinon son propriétaire. */
+  const effectiveTeacher = c => String(c.assigned_teacher_id || c.user_id || '');
+
+  /**
+   * Calcule tout ce que l'import ferait, sans rien écrire.
+   * ctx : { members, classes, slots, activities, classStudents, roster, schoolYear, teacherName(id) }
+   */
+  function buildPlan(ctx) {
+    const plan = { classesToCreate: [], slotsToCreate: [], activitiesToCreate: [], studentsToAttach: [], present: 0, skipped: [] };
+    const classes = (ctx.classes || []).filter(c => !c.deleted);
+    const slots = (ctx.slots || []).filter(s => !s.deleted);
+    const activities = (ctx.activities || []).filter(a => !a.deleted);
+    const classRefs = new Map();
+    const groups = new Map();
+    for (const row of rows) {
+      const key = `${row.teacher}|${row.day}|${row.time}|${row.classKey}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
     }
-    return slot;
-  }
-  async function openAnnualExcelImport() {
-    const all = candidates(), matched = all.filter(x => x.slot), missing = all.filter(x => !x.slot), pending = matched.filter(x => !x.existing);
-    const list = pending.slice(0, 16).map(x => `${x.row.teacher} · ${x.row.day.slice(0,3)} ${x.row.time} · P${x.row.period} · ${x.row.activity}`).join('\n');
-    const message = `Programmation Excel · option A\n\n${pending.length} activité(s) seront ajoutée(s), ${matched.length - pending.length} déjà présente(s), ${missing.length} créneau(x) à créer.\n\n${list}${pending.length > 16 ? '\n…' : ''}\n\nProfesseurs concernés : Benaiges, Lemonnier, Regnier, Boutillier et Schmitt.\nDNL et TEPPCS seront laissés de côté.\n\nOK pour compléter et créer les créneaux manquants ?`;
-    if (!pending.length && !missing.length) { alert('Aucune modification nécessaire : la programmation est déjà complète.'); return; }
-    if (!confirm(message)) return;
-    (async () => {
-      let written = 0;
-      const groups = new Map();
-      for (const item of all) {
-        const key = `${item.row.teacher}|${item.row.day}|${item.row.time}|${item.row.classKey}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(item);
-      }
-      for (const groupRows of groups.values()) {
-        const first = groupRows[0];
-        let slot = first.slot;
-        if (!slot) slot = await createMissingSlot(first, groupRows);
-        if (!slot) continue;
-        for (const item of groupRows) {
-          const existing = (planningActivities || []).find(a => String(a.slot_id) === String(slot.id) && Number(a.period_number) === item.row.period && !a.deleted);
-          if (existing || manualOnly(item.row.classKey)) continue;
-          // La politique Supabase exige que l'auteur de la ligne soit le compte connecté.
-          await enregistrerLigne('period_activities', { id: crypto.randomUUID(), user_id: session.user_id, slot_id: slot.id, period_number: item.row.period, apsa_name: item.row.activity, updated_at: new Date().toISOString(), deleted: false });
-          written++;
+    const skip = (first, reason) => plan.skipped.push({ teacher: TEACHERS[first.teacher] || first.teacher, day: first.day, time: first.time, classKey: first.classKey, reason });
+
+    function resolveClass(member, info, classKey, teacherKey) {
+      const ref = `${member.id}|${info.grade}|${info.number}`;
+      if (classRefs.has(ref)) return classRefs.get(ref);
+      const name = ctx.teacherName(member.id);
+      const ownClass = classes.find(c => effectiveTeacher(c) === String(member.id) && c.grade === info.grade &&
+        Number(c.class_number) === info.number && (!ctx.schoolYear || !c.school_year || c.school_year === ctx.schoolYear) &&
+        (!info.named || String(c.name || '').endsWith(`— ${name}`)));
+      let result;
+      if (ownClass) result = { id: ownClass.id, label: ownClass.name, visible: true, created: false };
+      else {
+        // Une classe que le collègue a créée lui-même : invisible ici, mais ses créneaux la désignent.
+        const viaSlot = slots.find(s => String(s.user_id) === String(member.id) && labelMatches(s.class_label, info));
+        if (viaSlot) result = { id: viaSlot.class_id, label: viaSlot.class_label, visible: false, created: false };
+        else {
+          const label = info.named
+            ? `${info.grade === 'PREMIERE' ? 'Première 14h' : (info.number === 2 ? 'Terminale Jeudi' : 'Terminale Lundi')} — ${name}`
+            : `${info.digits[0]}e${info.digits[1]}`;
+          const created = { id: crypto.randomUUID(), grade: info.grade, class_number: info.number, name: label, teacherId: member.id, teacher: name };
+          plan.classesToCreate.push(created);
+          result = { id: created.id, label, visible: true, created: true };
         }
       }
+      // Élèves : seulement les classes de collège qu'on voit (une classe de collègue reste la sienne).
+      if (result.visible && !info.named) {
+        const already = new Set((ctx.classStudents || []).filter(s => !s.deleted && String(s.class_id) === String(result.id)).map(studentKey));
+        const fromRoster = (ctx.roster || []).filter(e => !e.deleted && divisionMatches(e.division, info) && !already.has(studentKey(e)));
+        const seen = new Set();
+        const unique = fromRoster.filter(e => { const k = studentKey(e); if (seen.has(k)) return false; seen.add(k); return true; });
+        plan.studentsToAttach.push({ classId: result.id, label: result.label, classKey, students: unique, alreadyIn: already.size });
+      }
+      classRefs.set(ref, result);
+      return result;
+    }
+
+    for (const groupRows of groups.values()) {
+      const first = groupRows[0];
+      if (manualOnly(first.classKey)) { skip(first, 'à ajouter à la main (DNL / TEPPCS)'); continue; }
+      const member = memberFor(first.teacher, ctx.members);
+      if (!member) { skip(first, 'professeur introuvable (ou plusieurs comptes à ce nom)'); continue; }
+      const info = classInfo(first.classKey, first.day);
+      if (!info) { skip(first, `classe « ${first.classKey} » sans numéro`); continue; }
+      const cls = resolveClass(member, info, first.classKey, first.teacher);
+      const sameTime = slots.filter(s => String(s.user_id) === String(member.id) && String(s.day_of_week).toUpperCase() === first.day && slotTime(s) === first.time);
+      let slot = sameTime.find(s => String(s.class_id) === String(cls.id));
+      if (!slot && sameTime.length) { skip(first, `le professeur a déjà un autre créneau à cette heure (${sameTime[0].class_label || 'classe'})`); continue; }
+      if (!slot) {
+        slot = { id: crypto.randomUUID(), user_id: member.id, class_id: cls.id, day_of_week: first.day, start_time: first.time,
+          duration_minutes: 60, installation_name: null, class_label: cls.label, teacher_label: ctx.teacherName(member.id) };
+        plan.slotsToCreate.push(slot);
+      }
+      for (const row of groupRows) {
+        if (activities.some(a => String(a.slot_id) === String(slot.id) && Number(a.period_number) === row.period)) { plan.present++; continue; }
+        plan.activitiesToCreate.push({ slot_id: slot.id, period_number: row.period, apsa_name: row.activity, teacher: TEACHERS[row.teacher], day: row.day, time: row.time, classLabel: cls.label });
+      }
+    }
+    plan.studentsToAttach = plan.studentsToAttach.filter(x => x.students.length || x.alreadyIn === 0);
+    return plan;
+  }
+
+  function planText(plan) {
+    const lines = [];
+    const byTeacher = new Map();
+    for (const s of plan.slotsToCreate) {
+      const t = s.teacher_label || '?';
+      if (!byTeacher.has(t)) byTeacher.set(t, []);
+      byTeacher.get(t).push(`${s.day_of_week.slice(0, 3)} ${s.start_time} · ${s.class_label}`);
+    }
+    lines.push(`Classes à créer : ${plan.classesToCreate.length}`);
+    plan.classesToCreate.forEach(c => lines.push(`  • ${c.name} (préparée pour ${c.teacher || 'le professeur'})`));
+    lines.push(`Créneaux à créer : ${plan.slotsToCreate.length}`);
+    byTeacher.forEach((list, t) => lines.push(`  ${t} : ${list.join(', ')}`));
+    lines.push(`Activités à ajouter : ${plan.activitiesToCreate.length} (déjà présentes : ${plan.present})`);
+    lines.push(`Élèves à ajouter depuis le répertoire :`);
+    plan.studentsToAttach.forEach(x => lines.push(`  • ${x.label} : ${x.students.length ? x.students.length + ' élève(s)' : 'aucun élève de cette division dans le répertoire'}${x.alreadyIn ? ` (déjà ${x.alreadyIn})` : ''}`));
+    if (plan.skipped.length) {
+      lines.push(`Laissé de côté :`);
+      plan.skipped.forEach(s => lines.push(`  • ${s.teacher} ${s.day.slice(0, 3)} ${s.time} ${s.classKey} : ${s.reason}`));
+    }
+    return lines.join('\n');
+  }
+
+  let importRunning = false;
+
+  async function loadContext() {
+    await loadPlanningClasses();
+    await loadPlanningSlots();
+    await loadPlanningActivities();
+    await loadPlanningCommunity();
+    const byId = new Map();
+    [...(planningSlots || []), ...(planningCommunitySlots || [])].forEach(s => byId.set(String(s.id), s));
+    const actKey = a => `${a.slot_id}|${a.period_number}`;
+    const acts = new Map();
+    [...(planningActivities || []), ...(planningCommunityActivities || [])].filter(a => !a.deleted).forEach(a => acts.set(actKey(a), a));
+    const roster = await lireTable('unss_students', 'unss_students?deleted=eq.false&select=*', { ou: e => !e.deleted });
+    const classStudents = await lireTable('students', 'students?deleted=eq.false&select=class_id,last_name,first_name,birth_date_epoch_millis', { ou: s => !s.deleted });
+    return {
+      members: planningTeacherMembers(), classes: planningClasses || [], slots: [...byId.values()], activities: [...acts.values()],
+      classStudents, roster, schoolYear: (document.getElementById('schoolYear') || {}).value || '2026-2027',
+      teacherName: id => planningTeacherNameFor(id)
+    };
+  }
+
+  function showPreview(text, canImport) {
+    return new Promise(resolve => {
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+      overlay.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff;color:#1e293b;border-radius:12px;max-width:760px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:18px;gap:12px">
+        <h2 style="margin:0">Programmation Excel : ce qui va être fait</h2>
+        <p style="margin:0">Rien n'est encore écrit. Vérifiez la liste, puis importez ou annulez.</p>
+        <pre id="annualImportPreview" style="overflow:auto;white-space:pre-wrap;background:#f1f5f9;padding:12px;border-radius:8px;margin:0;font-size:13px"></pre>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="secondary" id="annualImportCancel">Annuler</button>
+          ${canImport ? '<button id="annualImportGo">Importer</button>' : ''}
+        </div></div>`;
+      overlay.querySelector('#annualImportPreview').textContent = text;
+      const close = value => { overlay.remove(); resolve(value); };
+      overlay.querySelector('#annualImportCancel').addEventListener('click', () => close(false));
+      overlay.querySelector('#annualImportGo')?.addEventListener('click', () => close(true));
+      document.body.appendChild(overlay);
+    });
+  }
+
+  async function writePlan(plan) {
+    const now = () => new Date().toISOString();
+    const counts = { classes: 0, slots: 0, activities: 0, students: 0 };
+    for (const c of plan.classesToCreate) {
+      await enregistrerLigne('classes', { id: c.id, user_id: session.user_id, assigned_teacher_id: c.teacherId, grade: c.grade, class_number: c.class_number,
+        school_year: (document.getElementById('schoolYear') || {}).value || '2026-2027', name: c.name, updated_at: now(), deleted: false });
+      counts.classes++;
+    }
+    for (const s of plan.slotsToCreate) {
+      await enregistrerLigne('class_schedule_slots', { ...s, updated_at: now(), deleted: false });
+      counts.slots++;
+    }
+    for (const a of plan.activitiesToCreate) {
+      // La politique Supabase exige que l'auteur de la ligne soit le compte connecté.
+      await enregistrerLigne('period_activities', { id: crypto.randomUUID(), user_id: session.user_id, slot_id: a.slot_id, period_number: a.period_number,
+        apsa_name: a.apsa_name, updated_at: now(), deleted: false });
+      counts.activities++;
+    }
+    for (const group of plan.studentsToAttach) {
+      for (const e of group.students) {
+        // Une copie : la fiche du répertoire n'est jamais déplacée ni modifiée.
+        await enregistrerLigne('students', { id: crypto.randomUUID(), class_id: group.classId, user_id: session.user_id,
+          last_name: e.last_name, first_name: e.first_name,
+          sex: (typeof sexFromValue === 'function' ? sexFromValue(e.sex) : null) || 'NON_PRECISE',
+          birth_date_epoch_millis: e.birth_date_epoch_millis || null, student_email: e.student_email || null,
+          parent1_email: e.parent_email || null, updated_at: now(), deleted: false });
+        counts.students++;
+      }
+    }
+    return counts;
+  }
+
+  async function openAnnualExcelImport() {
+    if (importRunning) { alert('Un import est déjà en cours.'); return; }
+    if (typeof planningAdminMode === 'function' && !planningAdminMode()) { alert("Cet import est réservé à l'administrateur."); return; }
+    importRunning = true;
+    try {
+      let plan = buildPlan(await loadContext());
+      const empty = !plan.classesToCreate.length && !plan.slotsToCreate.length && !plan.activitiesToCreate.length && !plan.studentsToAttach.some(x => x.students.length);
+      const go = await showPreview(empty ? 'Rien à faire : tout est déjà en place.\n\n' + planText(plan) : planText(plan), !empty);
+      if (!go) return;
+      // Recalcul juste avant d'écrire : un autre appareil a pu compléter entre-temps.
+      const before = planText(plan);
+      plan = buildPlan(await loadContext());
+      if (planText(plan).replace(/[0-9a-f-]{36}/g, '') !== before.replace(/[0-9a-f-]{36}/g, '')) {
+        alert('Le planning a changé pendant la vérification. Rien n\'a été écrit : relancez l\'import pour voir la nouvelle liste.');
+        return;
+      }
+      const counts = await writePlan(plan);
       try { await modeHorsConnexion?.synchroniser(); } catch {}
       try { await loadPlanningSlots(); await loadPlanningActivities(); await loadPlanningCommunity(); } catch {}
-      alert(`${written} activité(s) ajoutée(s). Les classes et créneaux manquants ont été créés quand une classe correspondante était identifiable.`);
-      if (typeof loadAnnualPlan === 'function') await loadAnnualPlan({silent: true});
-    })().catch(error => alert(`Import interrompu : ${error?.message || error}`));
+      alert(`Import terminé : ${counts.classes} classe(s), ${counts.slots} créneau(x), ${counts.activities} activité(s), ${counts.students} élève(s).`);
+      if (typeof loadAnnualPlan === 'function') await loadAnnualPlan({ silent: true });
+    } catch (error) {
+      alert(`Import interrompu : ${error?.message || error}`);
+    } finally {
+      importRunning = false;
+    }
   }
   globalThis.openAnnualExcelImport = openAnnualExcelImport;
+  globalThis.annualExcelImport = { buildPlan, planText, memberFor, classInfo, divisionMatches, labelMatches };
 })();

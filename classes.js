@@ -536,6 +536,12 @@ function nomCollegue(id) {
   return trouve ? (trouve.name || trouve.email) : "un collègue";
 }
 
+/** Classe attribuée à un autre professeur : préparée pour lui, elle n'est pas « à moi ». */
+function classePrepareePourCollegue(classe) {
+  const attribue = classe?.assigned_teacher_id;
+  return Boolean(attribue) && String(attribue) !== String(session?.user_id || "");
+}
+
 async function loadImports(options = {}) {
   const owner = session?.user_id;
   const isCurrent = () => session?.user_id === owner && (!options.isCurrent || options.isCurrent());
@@ -561,7 +567,13 @@ async function loadImports(options = {}) {
     }
     if (!isCurrent()) return false;
     classesConnues = rows;
-    if (rows.length === 0) {
+    // « Mes classes » : une classe que j'ai préparée pour un collègue (attribuée à quelqu'un
+    // d'autre) n'est pas la mienne. Elle reste accessible, repliée en fin de liste, pour que
+    // l'administrateur puisse encore la gérer ; le planning global l'affiche toujours.
+    const preparees = rows.filter(r => classePrepareePourCollegue(r));
+    const toutes = rows;
+    rows = rows.filter(r => !classePrepareePourCollegue(r));
+    if (toutes.length === 0) {
       classeOuverteId = null;
       document.getElementById("classDashboardPanel").style.display = "none";
       document.getElementById("classSchedulePanel").style.display = "none";
@@ -570,7 +582,7 @@ async function loadImports(options = {}) {
       toggleClasseAccordeon(true);
       return;
     }
-    if (!rows.some(r => r.id === classeOuverteId)) classeOuverteId = null;
+    if (!toutes.some(r => r.id === classeOuverteId)) classeOuverteId = null;
     const barre = document.createElement("div");
     barre.className = "classeBarre";
     const choisir = (r, label, puce) => {
@@ -581,7 +593,7 @@ async function loadImports(options = {}) {
       // La classe est ouverte : la liste n'a plus a rester affichee au-dessus.
       toggleClasseAccordeon(false);
     };
-    rows.forEach(r => {
+    const ajouterPuce = (r, hote) => {
       const label = planningText(planningClassLabel(r));
       const puce = document.createElement("button");
       puce.type = "button";
@@ -606,9 +618,22 @@ async function loadImports(options = {}) {
         if (r.id === classeOuverteId) { if (typeof ecAller === "function") ecAller("bord"); return; }
         choisir(r, label, puce);
       });
-      barre.appendChild(puce);
-    });
+      hote.appendChild(puce);
+    };
+    rows.forEach(r => ajouterPuce(r, barre));
     barre.appendChild(boutonNouvelleClasse());
+    if (preparees.length) {
+      const groupe = document.createElement("details");
+      groupe.className = "classePreparees";
+      groupe.open = preparees.some(r => r.id === classeOuverteId);
+      const resume = document.createElement("summary");
+      resume.textContent = `Préparées pour vos collègues (${preparees.length})`;
+      const grille = document.createElement("div");
+      grille.className = "classeBarre";
+      preparees.forEach(r => ajouterPuce(r, grille));
+      groupe.append(resume, grille);
+      barre.appendChild(groupe);
+    }
     listEl.innerHTML = "";
     listEl.appendChild(barre);
     // Les effectifs sont relus sans retarder l'ouverture de la classe ; aucun nombre n'est inventé.
@@ -619,9 +644,10 @@ async function loadImports(options = {}) {
       barre.querySelectorAll('[data-class-count]').forEach(el=>{const suffixe=el.textContent,n=comptes.get(String(el.dataset.classCount))||0;el.textContent=`${n} élève${n>1?'s':''}${suffixe?' · '+suffixe:''}`;});
     }catch{}})();
     // La recherche choisit ensuite l'identifiant exact, sans ouvrir d'abord la première classe.
-    if (options.skipAutoOpen) return rows;
+    if (options.skipAutoOpen) return toutes;
     // Toujours une classe ouverte : sans cela, le bandeau bleu qui sert d'entete et de bouton
     // pour choisir une autre classe n'aurait rien a afficher a la premiere visite.
+    if (!classeOuverteId && !rows.length) { toggleClasseAccordeon(true); return toutes; }
     if (!classeOuverteId) {
       const premiere = rows[0];
       choisir(premiere, planningText(planningClassLabel(premiere)),

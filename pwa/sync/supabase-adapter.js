@@ -327,6 +327,23 @@ export function createSupabaseAdapter({ url, anonKey, session, renouveler = null
     }));
   }
 
+  /**
+   * Tous les identifiants d'une table, sans filtre de date (une ligne sans updated_at doit y
+   * figurer) : sert a reperer les lignes effacees physiquement sur le serveur.
+   */
+  async function tousLesIdentifiants(table) {
+    const check = accountGuard();
+    const trouves = [];
+    for (let debut = 0; ; debut += 1000) {
+      const page = await lire(`/rest/v1/${table}?select=id&order=id.asc&limit=1000&offset=${debut}`, check);
+      trouves.push(...page);
+      if (page.length < 1000) break;
+    }
+    return trouves;
+  }
+  /** Tables du planning : petites, et touchees par le nettoyage SQL du 11/12/2026. */
+  const tablesPurgeables = tables.filter(t => ["classes", "class_schedule_slots", "period_activities"].includes(t));
+
   // Le moteur a besoin de connaitre la liste : elle determine ce que le curseur couvre.
-  return { pullChanges, pushOperation, lireLigne, tables, tablesRattrapables, identifiantsRecents, lireParIdentifiants };
+  return { pullChanges, pushOperation, lireLigne, tables, tablesRattrapables, identifiantsRecents, lireParIdentifiants, tousLesIdentifiants, tablesPurgeables };
 }

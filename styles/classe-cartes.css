@@ -46,3 +46,7 @@
 @media(min-width:800px){.ec-mode-compact .ec-cards-overview{grid-template-columns:minmax(180px,.8fr) minmax(0,1.5fr);align-items:center;gap:24px}.ec-mode-compact .ec-cards-session{max-width:none;min-width:0}}
 @media(max-width:600px){.ec-mode-compact .ec-cards-head{padding:14px 15px 0}.ec-mode-compact .ec-cards-body{padding:16px 15px}.ec-mode-compact .ec-cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-mode-compact .ec-cards-title h2{font-size:24px}#classeSelecteurOverlay .searchSheet{padding:17px}#classeSelecteurOverlay .classePuce strong{font-size:21px}}
 @media(max-width:350px){#classeSelecteurOverlay .searchSheet{padding:12px}#classeSelecteurOverlay .classeBarre{gap:9px}#classeSelecteurOverlay .classePuce strong{font-size:19px}.ec-mode-compact .ec-cards-tile b{font-size:17px}.ec-mode-compact .ec-cards-grid{gap:9px}}
+/* Classes préparées pour un collègue : repliées sous « Mes classes ». */
+.classePreparees{grid-column:1/-1;margin-top:6px;border-top:1px solid #dce6ee;padding-top:8px}
+.classePreparees>summary{cursor:pointer;font-size:14px;font-weight:600;color:#607d90;padding:6px 2px;list-style-position:inside}
+.classePreparees>.classeBarre{margin-top:8px}

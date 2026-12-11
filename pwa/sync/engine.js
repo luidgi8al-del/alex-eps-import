@@ -2,7 +2,7 @@ import { DEFAULT_BATCH_SIZE, MAX_TENTATIVES_ENVOI, PAGE_LECTURE, SYNC_STATE } fr
 import { publishSyncState } from "../core/events.js";
 import { estPanneReseau } from "../core/connectivity.js";
 import { getMeta, setMeta, assertGeneration } from "../storage/database.js";
-import { saveLocalRecord, countLocalRecords, generationLocale, readLocalRecordMeta } from "../storage/records.js";
+import { saveLocalRecord, countLocalRecords, generationLocale, readLocalRecordMeta, listLocalRecords } from "../storage/records.js";
 import { acknowledgeOperation, countPendingOperations, deferOperation, operationsForRecord, pendingOperations, replaceOperation } from "./outbox.js";
 import { countConflicts, storeConflict, storeRejection } from "./conflicts.js";
 import { mergeOfflineChange } from "./merge.js";
@@ -184,6 +184,7 @@ export class OfflineSyncEngine {
           for (const record of records) { await this.#applyServerRecord(record, generation); recuperees++; }
         }
       }
+      recuperees += await this.#retirerLignesDisparues(generation);
       await setMeta(RATTRAPAGE_KEY, Date.now(), generation);
     } catch (error) {
       if (error?.name === 'AccountChangedError') throw error;
@@ -191,6 +192,49 @@ export class OfflineSyncEngine {
       throw error;
     }
     return recuperees;
+  }
+  /**
+   * Retire de la copie locale les lignes effacees physiquement sur le serveur.
+   *
+   * La lecture par date ne voit que ce qui change : une ligne effacee par un DELETE (au lieu
+   * d'etre marquee deleted) ne redescend jamais, et l'ecran continue de l'afficher. C'est ce qui
+   * est arrive le 11/12/2026 apres le nettoyage SQL de l'import Excel du planning.
+   *
+   * Prudence, parce qu'une erreur ici ferait disparaitre une vraie ligne de l'ecran :
+   * - seulement les tables declarees purgeables par l'adaptateur (planning) ;
+   * - la liste complete des identifiants du serveur, sans filtre de date ;
+   * - jamais une ligne qui attend un envoi (saisie hors connexion pas encore partie) ;
+   * - chaque ligne candidate est redemandee au serveur par son identifiant avant d'etre retiree ;
+   * - la ligne est seulement marquee supprimee en local : rien n'est envoye au serveur.
+   */
+  async #retirerLignesDisparues(generation) {
+    if (!this.#adapter.tousLesIdentifiants || !this.#adapter.tablesPurgeables?.length) return 0;
+    let retirees = 0;
+    for (const table of this.#adapter.tablesPurgeables) {
+      assertGeneration(generation);
+      const serveur = new Set((await this.#adapter.tousLesIdentifiants(table)).map(r => String(r.id)));
+      assertGeneration(generation);
+      const locales = await listLocalRecords(table);
+      assertGeneration(generation);
+      const candidates = [];
+      for (const ligne of locales) {
+        if (serveur.has(String(ligne.id))) continue;
+        if ((await operationsForRecord(`${table}:${ligne.id}`)).length) continue;
+        candidates.push(ligne);
+      }
+      for (let i = 0; i < candidates.length; i += 50) {
+        const lot = candidates.slice(i, i + 50);
+        const encorePresentes = new Set((await this.#adapter.lireParIdentifiants(table, lot.map(l => l.id))).map(r => String(r.id)));
+        assertGeneration(generation);
+        for (const ligne of lot) {
+          if (encorePresentes.has(String(ligne.id))) continue;
+          if ((await operationsForRecord(`${table}:${ligne.id}`)).length) continue;
+          await saveLocalRecord({ entity: table, id: ligne.id, data: ligne.data, version: ligne.version, updatedAt: ligne.updatedAt, deleted: true }, generation);
+          retirees++;
+        }
+      }
+    }
+    return retirees;
   }
   async #applyServerRecord(serverRecord, generation) {
     assertGeneration(generation);

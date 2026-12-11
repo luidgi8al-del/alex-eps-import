@@ -809,3 +809,41 @@ test("parcours croise APK site APK : dispense, evaluation et document restent co
   assertEgal(documentRecu.data.title, "Autorisation signee", "l'autre appareil retrouve le titre");
   assertEgal(documentRecu.data.archived, true, "l'autre appareil retrouve l'archivage");
 });
+
+test("une ligne effacée physiquement sur le serveur disparaît de la copie locale, jamais une saisie en attente", async () => {
+  const date = "2026-12-10T23:19:33.000Z";
+  for (const id of ["c-ok", "c-fantome", "c-attente", "c-revenue"])
+    await saveLocalRecord({ entity: "classes", id, data: { id, name: id }, version: 1, updatedAt: date });
+  await saveLocalRecord({ entity: "students", id: "s-hors-planning", data: { id: "s-hors-planning" }, version: 1, updatedAt: date });
+  // Une saisie hors connexion pas encore partie : elle ne doit jamais être retirée.
+  await saveOfflineEdit({ entity: "classes", id: "c-attente", originalData: { id: "c-attente", name: "c-attente" },
+    data: { id: "c-attente", name: "renommée" }, baseVersion: 1 });
+  const verifiees = [];
+  const adapter = {
+    async pullChanges() { return { records: [], hasMore: false }; },
+    async pushOperation() { return { status: "ok", record: null }; },
+    tablesRattrapables: ["classes"],
+    async identifiantsRecents() { return [{ id: "c-ok", updated_at: date, version: 1 }]; },
+    tablesPurgeables: ["classes"],
+    // La liste complète a « raté » c-revenue (page décalée) : la vérification une par une la sauve.
+    async tousLesIdentifiants() { return [{ id: "c-ok" }]; },
+    async lireParIdentifiants(table, ids) {
+      verifiees.push(...ids);
+      return ids.filter(id => id === "c-revenue").map(id => ({ entity: table, id, version: 1, updatedAt: date, deleted: false, data: { id, name: id } }));
+    }
+  };
+  await new OfflineSyncEngine({ adapter }).rattraper({ force: true });
+  const restantes = (await listLocalRecords("classes")).map(r => r.id).sort();
+  assertEgal(JSON.stringify(restantes), JSON.stringify(["c-attente", "c-ok", "c-revenue"]), "seule la ligne fantôme disparaît");
+  const fantome = await readLocalRecord("classes", "c-fantome");
+  assertEgal(fantome.deleted, true, "la ligne fantôme est marquée supprimée en local");
+  assertEgal(fantome.data.name, "c-fantome", "son contenu est conservé (rien n'est effacé)");
+  assert(!verifiees.includes("c-attente"), "une saisie en attente n'est même pas candidate");
+  assertEgal(await countPendingOperations(), 1, "la saisie en attente reste dans la file");
+  assert(await readLocalRecord("students", "s-hors-planning"), "les tables hors planning ne sont pas touchées");
+  // Une erreur de lecture du serveur ne retire rien.
+  await saveLocalRecord({ entity: "classes", id: "c-fantome-2", data: { id: "c-fantome-2" }, version: 1, updatedAt: date });
+  const enPanne = { ...adapter, async tousLesIdentifiants() { throw new Error("Lecture refusée (HTTP 500)."); } };
+  await assertRejette(() => new OfflineSyncEngine({ adapter: enPanne }).rattraper({ force: true }), "la panne est signalée");
+  assert(!(await readLocalRecord("classes", "c-fantome-2")).deleted, "une panne serveur ne retire aucune ligne");
+});
