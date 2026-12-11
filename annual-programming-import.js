@@ -6,7 +6,7 @@
  * - tout recréé en double quand on cliquait deux fois.
  *
  * Règles désormais :
- * - chaque professeur est reconnu par son nom (Benaiges, Lemonnier, Boutillier, Regnier, Schmitt) ;
+ * - chaque professeur est reconnu par son nom (Benaiges, Lemonnier, Boutillien, Regnier, Schmitt) ;
  *   sans correspondance certaine, ses lignes sont laissées de côté, jamais données à quelqu'un d'autre ;
  * - seule une classe de ce professeur est utilisée (préparée pour lui, ou à lui) ;
  * - tout est calculé d'abord, montré dans une fenêtre, puis écrit seulement après « Importer » ;
@@ -14,63 +14,51 @@
  * - les élèves viennent du répertoire (même division), copiés sans doublon ; DNL et TEPPCS restent manuels.
  */
 (function () {
+  // Relu dans « Programmation Annuelle 26-27.xlsx » le 11/12/2026 et validé par l'administrateur :
+  // 4 activités sur 4 lignes = 1 h ; 4 activités sur 2 lignes chacune = 2 h ; 3 activités = 2 h en
+  // 3 périodes (Terminale, et les 4e alignées sur elle). Libellés d'athlétisme sans accent, comme les
+  // contenus du site. P4 de la 3e4 du mercredi (Gymnase Gym) : activité à préciser, laissée vide. DNL, TEPPCS, 2M, Golf, AS et 2nde8 restent manuels.
+  // [professeur, jour, début, durée en minutes, classe, activités P1..Pn]
   const rows = [
-    // Benaiges (OB)
-    ['OB','MARDI','08:00',1,'6e3','Escalade'],['OB','MARDI','08:00',2,'6e3','Escalade'],['OB','MARDI','08:00',3,'6e3','Basket-ball'],['OB','MARDI','08:00',4,'6e3','Basket-ball'],
-    ['OB','MARDI','14:00',1,'PREMIERE','Rugby'],['OB','MARDI','14:00',2,'PREMIERE','Rugby'],['OB','MARDI','14:00',3,'PREMIERE','Course de duree'],['OB','MARDI','14:00',4,'PREMIERE','Course de duree'],
-    ['OB','MARDI','15:00',1,'PREMIERE','Volley-ball'],['OB','MARDI','15:00',2,'PREMIERE','Volley-ball'],['OB','MARDI','15:00',3,'PREMIERE','Musculation'],['OB','MARDI','15:00',4,'PREMIERE','Musculation'],
-    ['OB','MARDI','16:00',1,'PREMIERE','Rugby'],['OB','MARDI','16:00',2,'PREMIERE','Rugby'],['OB','MARDI','16:00',3,'PREMIERE','Course de duree'],['OB','MARDI','16:00',4,'PREMIERE','Course de duree'],
-    ['OB','MARDI','17:00',1,'PREMIERE','Volley-ball'],['OB','MARDI','17:00',2,'PREMIERE','Volley-ball'],['OB','MARDI','17:00',3,'PREMIERE','Musculation'],['OB','MARDI','17:00',4,'PREMIERE','Musculation'],
-    ['OB','MERCREDI','08:00',1,'5e3','Volley-ball'],['OB','MERCREDI','08:00',2,'5e3','Volley-ball'],['OB','MERCREDI','08:00',3,'5e3','Rugby'],['OB','MERCREDI','08:00',4,'5e3','Rugby'],
-    ['OB','MERCREDI','11:00',1,'3e4','Rugby'],['OB','MERCREDI','11:00',2,'3e4','Athlétisme'],['OB','MERCREDI','11:00',3,'3e4','Rugby'],
-    ['OB','JEUDI','14:00',1,'TERMINALE','Musculation'],['OB','JEUDI','14:00',2,'TERMINALE','Musculation'],['OB','JEUDI','14:00',3,'TERMINALE','Musculation'],['OB','JEUDI','14:00',4,'TERMINALE','Gymnastique au sol'],
-    ['OB','JEUDI','15:00',1,'TERMINALE','Volley-ball'],['OB','JEUDI','15:00',2,'TERMINALE','Volley-ball'],['OB','JEUDI','15:00',3,'TERMINALE','Volley-ball'],['OB','JEUDI','15:00',4,'TERMINALE','Volley-ball'],
-    ['OB','VENDREDI','14:00',1,'3e4','Escalade'],['OB','VENDREDI','14:00',2,'3e4','Escalade'],['OB','VENDREDI','14:00',3,'3e4','Aquathlon'],['OB','VENDREDI','14:00',4,'3e4','Aquathlon'],
-    ['OB','VENDREDI','15:00',1,'3e4','Rugby'],['OB','VENDREDI','15:00',2,'3e4','Rugby'],['OB','VENDREDI','15:00',3,'3e4','Badminton'],['OB','VENDREDI','15:00',4,'3e4','Badminton'],
-    ['OB','VENDREDI','16:00',1,'5e3','Athlétisme'],['OB','VENDREDI','16:00',2,'5e3','Rugby'],['OB','VENDREDI','16:00',3,'5e3','Athlétisme'],['OB','VENDREDI','16:00',4,'5e3','Cirque'],
-    // Lemonnier (ML)
-    ['ML','MARDI','11:00',1,'4e3','Athlétisme'],['ML','MARDI','11:00',2,'4e3','Athlétisme'],['ML','MARDI','11:00',3,'4e3','Volley-ball'],['ML','MARDI','11:00',4,'4e3','Volley-ball'],
-    ['ML','JEUDI','14:00',1,'4e3','Acrosport'],['ML','JEUDI','14:00',2,'4e3','Acrosport'],['ML','JEUDI','14:00',3,'4e3','Acrosport'],['ML','JEUDI','14:00',4,'4e3','Escalade'],
-    ['ML','JEUDI','15:00',1,'4e3','Escalade'],['ML','JEUDI','15:00',2,'4e3','Escalade'],['ML','JEUDI','15:00',3,'4e3','Natation'],['ML','JEUDI','15:00',4,'4e3','Natation']
-    // Boutillier (CB)
-    ,['CB','LUNDI','08:00',1,'5e1','Rugby'],['CB','LUNDI','08:00',2,'5e1','Volley-ball'],['CB','LUNDI','08:00',3,'5e1','Cirque'],['CB','LUNDI','08:00',4,'5e1','Athlétisme'],
-    ['CB','LUNDI','10:00',1,'5e2','Rugby'],['CB','LUNDI','10:00',2,'5e2','Rugby'],['CB','LUNDI','10:00',3,'5e2','Volley-ball'],['CB','LUNDI','10:00',4,'5e2','Volley-ball'],
-    ['CB','LUNDI','11:00',1,'5e2','Cirque'],['CB','LUNDI','11:00',2,'5e2','Cirque'],['CB','LUNDI','11:00',3,'5e2','Athlétisme'],['CB','LUNDI','11:00',4,'5e2','Athlétisme'],
-    ['CB','MARDI','11:00',1,'5e7','Rugby'],['CB','MARDI','11:00',2,'5e7','Athlétisme'],['CB','MARDI','11:00',3,'5e7','Cirque'],['CB','MARDI','11:00',4,'5e7','Athlétisme'],
-    ['CB','MERCREDI','08:00',1,'5e1','Rugby'],['CB','MERCREDI','08:00',2,'5e1','Volley-ball'],['CB','MERCREDI','08:00',3,'5e1','Cirque'],['CB','MERCREDI','08:00',4,'5e1','Athlétisme'],
-    ['CB','JEUDI','08:00',1,'5e7','Rugby'],['CB','JEUDI','08:00',2,'5e7','Volley-ball'],['CB','JEUDI','08:00',3,'5e7','Cirque'],['CB','JEUDI','08:00',4,'5e7','Athlétisme'],
-    // Regnier (BR)
-    ['BR','LUNDI','14:00',1,'4e6','Acrosport'],['BR','LUNDI','14:00',2,'4e6','Acrosport'],['BR','LUNDI','14:00',3,'4e6','Acrosport'],['BR','LUNDI','14:00',4,'4e6','Escalade'],
-    ['BR','LUNDI','16:00',1,'4e1','Natation'],['BR','LUNDI','16:00',2,'4e1','Escalade'],['BR','LUNDI','16:00',3,'4e1','Volley-ball'],['BR','LUNDI','16:00',4,'4e1','Acrosport'],
-    ['BR','MARDI','08:00',1,'6e7','Natation'],['BR','MARDI','08:00',2,'6e7','Natation'],['BR','MARDI','08:00',3,'6e7','Athlétisme'],['BR','MARDI','08:00',4,'6e7','Athlétisme'],
-    ['BR','MARDI','09:00',1,'6e7','Escalade'],['BR','MARDI','09:00',2,'6e7','Escalade'],['BR','MARDI','09:00',3,'6e7','Natation'],['BR','MARDI','09:00',4,'6e7','Natation'],
-    ['BR','MARDI','10:00',1,'4e7','Natation'],['BR','MARDI','10:00',2,'4e7','Natation'],['BR','MARDI','10:00',3,'4e7','Volley-ball'],['BR','MARDI','10:00',4,'4e7','Volley-ball'],
-    ['BR','MARDI','11:00',1,'4e7','Danse'],['BR','MARDI','11:00',2,'4e7','Danse'],['BR','MARDI','11:00',3,'4e7','Escalade'],['BR','MARDI','11:00',4,'4e7','Escalade'],
-    ['BR','JEUDI','08:00',1,'4e6','Athlétisme'],['BR','JEUDI','08:00',2,'4e6','Athlétisme'],['BR','JEUDI','08:00',3,'4e6','Volley-ball'],['BR','JEUDI','08:00',4,'4e6','Volley-ball'],
-    ['BR','JEUDI','09:00',1,'4e7','Natation'],['BR','JEUDI','09:00',2,'4e7','Athlétisme'],['BR','JEUDI','09:00',3,'4e7','Danse'],['BR','JEUDI','09:00',4,'4e7','Ultimate'],
-    ['BR','JEUDI','10:00',1,'6e7','Escalade'],['BR','JEUDI','10:00',2,'6e7','Escalade'],['BR','JEUDI','10:00',3,'6e7','Badminton'],['BR','JEUDI','10:00',4,'6e7','Badminton'],
-    ['BR','VENDREDI','14:00',1,'4e1','Natation'],['BR','VENDREDI','14:00',2,'4e1','Natation'],['BR','VENDREDI','14:00',3,'4e1','Escalade'],['BR','VENDREDI','14:00',4,'4e1','Escalade'],
-    ['BR','VENDREDI','15:00',1,'4e1','Volley-ball'],['BR','VENDREDI','15:00',2,'4e1','Volley-ball'],['BR','VENDREDI','15:00',3,'4e1','Acrosport'],['BR','VENDREDI','15:00',4,'4e1','Acrosport'],
-    // Schmitt (FS)
-    ['FS','LUNDI','08:00',1,'6e','Natation'],['FS','LUNDI','08:00',2,'6e','Natation'],['FS','LUNDI','08:00',3,'6e','Basket-ball'],['FS','LUNDI','08:00',4,'6e','Basket-ball'],
-    ['FS','LUNDI','09:00',1,'6e','Gymnastique au sol'],['FS','LUNDI','09:00',2,'6e','Gymnastique au sol'],['FS','LUNDI','09:00',3,'6e','Badminton'],['FS','LUNDI','09:00',4,'6e','Badminton'],
-    ['FS','LUNDI','10:00',1,'4e','Athlétisme'],['FS','LUNDI','10:00',2,'4e','Acrosport'],['FS','LUNDI','10:00',3,'4e','Volley-ball'],['FS','LUNDI','10:00',4,'4e','Escalade'],
-    ['FS','LUNDI','11:00',1,'4e','Athlétisme'],['FS','LUNDI','11:00',2,'4e','Acrosport'],['FS','LUNDI','11:00',3,'4e','Volley-ball'],['FS','LUNDI','11:00',4,'4e','Escalade'],
-    ['FS','MERCREDI','08:00',1,'5e6','Athlétisme'],['FS','MERCREDI','08:00',2,'5e6','Athlétisme'],['FS','MERCREDI','08:00',3,'5e6','Cirque'],['FS','MERCREDI','08:00',4,'5e6','Cirque'],
-    ['FS','MERCREDI','09:00',1,'5e6','Volley-ball'],['FS','MERCREDI','09:00',2,'5e6','Volley-ball'],['FS','MERCREDI','09:00',3,'5e6','Rugby'],['FS','MERCREDI','09:00',4,'5e6','Rugby'],
-    ['FS','MERCREDI','10:00',1,'5e5','Athlétisme'],['FS','MERCREDI','10:00',2,'5e5','Athlétisme'],['FS','MERCREDI','10:00',3,'5e5','Cirque'],['FS','MERCREDI','10:00',4,'5e5','Cirque'],
-    ['FS','MERCREDI','11:00',1,'5e5','Volley-ball'],['FS','MERCREDI','11:00',2,'5e5','Volley-ball'],['FS','MERCREDI','11:00',3,'5e5','Rugby'],['FS','MERCREDI','11:00',4,'5e5','Rugby'],
-    ['FS','JEUDI','08:00',1,'6e4','Natation'],['FS','JEUDI','08:00',2,'6e4','Natation'],['FS','JEUDI','08:00',3,'6e4','Athlétisme'],['FS','JEUDI','08:00',4,'6e4','Athlétisme'],
-    ['FS','JEUDI','09:00',1,'6e4','Escalade'],['FS','JEUDI','09:00',2,'6e4','Escalade'],['FS','JEUDI','09:00',3,'6e4','Escalade'],['FS','JEUDI','09:00',4,'6e4','Escalade'],
-    ['FS','VENDREDI','10:00',1,'4e4','Natation'],['FS','VENDREDI','10:00',2,'4e4','Natation'],['FS','VENDREDI','10:00',3,'4e4','Acrosport'],['FS','VENDREDI','10:00',4,'4e4','Acrosport'],
-    ['FS','VENDREDI','11:00',1,'4e4','Volley-ball'],['FS','VENDREDI','11:00',2,'4e4','Volley-ball'],['FS','VENDREDI','11:00',3,'4e4','Escalade'],['FS','VENDREDI','11:00',4,'4e4','Escalade'],
-    ['FS','VENDREDI','12:00',1,'5e5','Volley-ball'],['FS','VENDREDI','12:00',2,'5e5','Basket-ball'],['FS','VENDREDI','12:00',3,'5e5','Gymnastique au sol'],['FS','VENDREDI','12:00',4,'5e5','Natation'],
-    ['FS','VENDREDI','14:00',1,'4e2','Volley-ball'],['FS','VENDREDI','14:00',2,'4e2','Volley-ball'],['FS','VENDREDI','14:00',3,'4e2','Acrosport'],['FS','VENDREDI','14:00',4,'4e2','Acrosport'],
-    ['FS','VENDREDI','15:00',1,'4e2','Escalade'],['FS','VENDREDI','15:00',2,'4e2','Escalade'],['FS','VENDREDI','15:00',3,'4e2','Natation'],['FS','VENDREDI','15:00',4,'4e2','Natation'],
-    ['FS','VENDREDI','16:00',1,'5e6','Volley-ball'],['FS','VENDREDI','16:00',2,'5e6','Basket-ball'],['FS','VENDREDI','16:00',3,'5e6','Gymnastique au sol'],['FS','VENDREDI','16:00',4,'5e6','Natation']
-  ].map(([teacher, day, time, period, classKey, activity]) => ({teacher, day, time, period, classKey, activity}));
+    ["OB", "MARDI", "08:00", 120, "6e3", ["Escalade", "Basket-ball", "Athletisme - sprint / relais", "Natation"]],
+    ["OB", "MARDI", "14:00", 120, "PREMIERE-1", ["Rugby", "3 x 500 m", "Volley-ball", "Musculation"]],
+    ["OB", "MARDI", "16:00", 120, "PREMIERE-2", ["Rugby", "3 x 500 m", "Volley-ball", "Musculation"]],
+    ["OB", "MERCREDI", "08:00", 120, "5e3", ["Volley-ball", "Rugby", "Athletisme - relais / sprint", "Cirque"]],
+    ["OB", "MERCREDI", "11:00", 60, "3e4", ["Rugby", "Athletisme - sprint / duree", "Rugby"]],
+    ["OB", "JEUDI", "14:00", 120, "TERMINALE-2", ["Musculation", "Gymnastique au sol", "Volley-ball"]],
+    ["OB", "VENDREDI", "14:00", 120, "3e4", ["Escalade", "Aquathlon", "Rugby", "Badminton"]],
+    ["OB", "VENDREDI", "16:00", 60, "5e3", ["Athletisme - relais / sprint", "Rugby", "Athletisme - relais / sprint", "Cirque"]],
+    ["ML", "MARDI", "11:00", 60, "4e3", ["Athlétisme", "Athlétisme", "Volley-ball", "Volley-ball"]],
+    ["ML", "JEUDI", "14:00", 120, "4e3", ["Acrosport", "Escalade", "Natation"]],
+    ["CB", "LUNDI", "08:00", 60, "5e1", ["Rugby", "Volley-ball", "Cirque", "Athletisme - relais / sprint"]],
+    ["CB", "LUNDI", "10:00", 120, "5e2", ["Rugby", "Volley-ball", "Cirque", "Athletisme - relais / sprint"]],
+    ["CB", "MARDI", "11:00", 60, "5e7", ["Rugby", "Athletisme - relais / sprint", "Cirque", "Athletisme - relais / sprint"]],
+    ["CB", "MERCREDI", "08:00", 120, "5e1", ["Rugby", "Volley-ball", "Cirque", "Athletisme - relais / sprint"]],
+    ["CB", "MERCREDI", "10:00", 60, "5e2", ["Rugby", "Renforcement", "Cirque", "Athletisme - relais / sprint"]],
+    ["CB", "JEUDI", "08:00", 120, "5e7", ["Rugby", "Volley-ball", "Cirque", "Athletisme - relais / sprint"]],
+    ["BR", "LUNDI", "14:00", 120, "4e6", ["Acrosport", "Escalade", "Natation"]],
+    ["BR", "LUNDI", "16:00", 60, "4e1", ["Natation", "Escalade", "Volley-ball", "Acrosport"]],
+    ["BR", "MARDI", "08:00", 120, "6e7", ["Natation", "Athletisme - sprint / relais", "Escalade", "Natation"]],
+    ["BR", "MARDI", "10:00", 120, "4e7", ["Natation", "Volley-ball", "Danse", "Escalade"]],
+    ["BR", "JEUDI", "08:00", 60, "4e6", ["Athlétisme", "Athlétisme", "Volley-ball", "Volley-ball"]],
+    ["BR", "JEUDI", "09:00", 60, "4e7", ["Natation", "Athlétisme", "Danse", "Ultimate"]],
+    ["BR", "JEUDI", "10:00", 120, "6e7", ["Escalade", "Badminton", "Basket-ball", "Danse"]],
+    ["BR", "VENDREDI", "14:00", 120, "4e1", ["Natation", "Escalade", "Volley-ball", "Acrosport"]],
+    ["FS", "LUNDI", "08:00", 120, "6e4", ["Natation", "Basket-ball", "Gymnastique au sol", "Badminton"]],
+    ["FS", "LUNDI", "10:00", 60, "4e4", ["Athlétisme", "Acrosport", "Volley-ball", "Escalade"]],
+    ["FS", "LUNDI", "11:00", 60, "4e2", ["Athlétisme", "Acrosport", "Volley-ball", "Escalade"]],
+    ["FS", "LUNDI", "14:00", 120, "TERMINALE-1", ["Natation sauvetage", "Pentabond", "Badminton"]],
+    ["FS", "MERCREDI", "08:00", 120, "5e6", ["Athletisme - relais / sprint", "Cirque", "Volley-ball", "Rugby"]],
+    ["FS", "MERCREDI", "10:00", 120, "5e5", ["Athletisme - relais / sprint", "Cirque", "Volley-ball", "Rugby"]],
+    ["FS", "JEUDI", "08:00", 120, "6e4", ["Natation", "Athletisme - sprint / relais", "Escalade", "Escalade"]],
+    ["FS", "JEUDI", "14:00", 120, "TERMINALE-2", ["Natation sauvetage", "Pentabond", "Badminton"]],
+    ["FS", "VENDREDI", "10:00", 120, "4e4", ["Natation", "Acrosport", "Volley-ball", "Escalade"]],
+    ["FS", "VENDREDI", "13:00", 60, "5e5", ["Volley-ball", "Basket-ball", "Gymnastique au sol", "Natation"]],
+    ["FS", "VENDREDI", "14:00", 120, "4e2", ["Volley-ball", "Acrosport", "Escalade", "Natation"]],
+    ["FS", "VENDREDI", "16:00", 60, "5e6", ["Volley-ball", "Basket-ball", "Gymnastique au sol", "Natation"]],
+  ].map(([teacher, day, time, duration, classKey, activities]) => ({ teacher, day, time, duration, classKey, activities }));
 
-  const TEACHERS = { OB: 'BENAIGES', ML: 'LEMONNIER', CB: 'BOUTILLIER', BR: 'REGNIER', FS: 'SCHMITT' };
+  const TEACHERS = { OB: 'BENAIGES', ML: 'LEMONNIER', CB: 'BOUTILLIEN', BR: 'REGNIER', FS: 'SCHMITT' };
   const GRADES = { '6': 'SIXIEME', '5': 'CINQUIEME', '4': 'QUATRIEME', '3': 'TROISIEME', '2': 'SECONDE' };
   const norm = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -87,8 +75,8 @@
     const v = norm(key);
     const m = v.match(/^([2-6])E([1-9])$/);
     if (m) return { grade: GRADES[m[1]], number: Number(m[2]), digits: m[1] + m[2], named: false };
-    if (v === 'PREMIERE') return { grade: 'PREMIERE', number: 1, named: true };
-    if (v === 'TERMINALE') return { grade: 'TERMINALE', number: day === 'JEUDI' ? 2 : 1, named: true };
+    const n = v.match(/^(PREMIERE|TERMINALE)([12])$/);
+    if (n) return { grade: n[1], number: Number(n[2]), named: true };
     return null;
   }
   /** « 6e3 » du répertoire : 6E3, 6EME3, 603, 6°3… */
@@ -99,8 +87,8 @@
   function labelMatches(label, info) {
     const a = norm(label);
     if (!info || !a) return false;
-    if (info.grade === 'PREMIERE') return a.includes('PREMIERE');
-    if (info.grade === 'TERMINALE') return a.includes('TERMINALE') && !a.includes('EPPCS');
+    if (info.grade === 'PREMIERE') return a.includes('PREMIERE') && !a.includes('EPPCS') && a.includes(info.number === 2 ? '16H' : '14H');
+    if (info.grade === 'TERMINALE') return a.includes('TERMINALE') && !a.includes('EPPCS') && a.includes(info.number === 2 ? 'JEUDI' : 'LUNDI');
     const m = a.match(/^([2-6])(?:E|EME|IEME)?0?([1-9])$/);
     return Boolean(m && m[1] + m[2] === info.digits);
   }
@@ -119,12 +107,6 @@
     const slots = (ctx.slots || []).filter(s => !s.deleted);
     const activities = (ctx.activities || []).filter(a => !a.deleted);
     const classRefs = new Map();
-    const groups = new Map();
-    for (const row of rows) {
-      const key = `${row.teacher}|${row.day}|${row.time}|${row.classKey}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(row);
-    }
     const skip = (first, reason) => plan.skipped.push({ teacher: TEACHERS[first.teacher] || first.teacher, day: first.day, time: first.time, classKey: first.classKey, reason });
 
     function resolveClass(member, info, classKey, teacherKey) {
@@ -142,7 +124,7 @@
         if (viaSlot) result = { id: viaSlot.class_id, label: viaSlot.class_label, visible: false, created: false };
         else {
           const label = info.named
-            ? `${info.grade === 'PREMIERE' ? 'Première 14h' : (info.number === 2 ? 'Terminale Jeudi' : 'Terminale Lundi')} — ${name}`
+            ? `${info.grade === 'PREMIERE' ? (info.number === 2 ? 'Première 16h' : 'Première 14h') : (info.number === 2 ? 'Terminale Jeudi' : 'Terminale Lundi')} — ${name}`
             : `${info.digits[0]}e${info.digits[1]}`;
           const created = { id: crypto.randomUUID(), grade: info.grade, class_number: info.number, name: label, teacherId: member.id, teacher: name };
           plan.classesToCreate.push(created);
@@ -161,26 +143,41 @@
       return result;
     }
 
-    for (const groupRows of groups.values()) {
-      const first = groupRows[0];
+    const minutes = t => { const [h, m] = String(t || '').slice(0, 5).split(':').map(Number); return h * 60 + (m || 0); };
+    for (const first of rows) {
       if (manualOnly(first.classKey)) { skip(first, 'à ajouter à la main (DNL / TEPPCS)'); continue; }
       const member = memberFor(first.teacher, ctx.members);
       if (!member) { skip(first, 'professeur introuvable (ou plusieurs comptes à ce nom)'); continue; }
       const info = classInfo(first.classKey, first.day);
-      if (!info) { skip(first, `classe « ${first.classKey} » sans numéro`); continue; }
-      const cls = resolveClass(member, info, first.classKey, first.teacher);
-      const sameTime = slots.filter(s => String(s.user_id) === String(member.id) && String(s.day_of_week).toUpperCase() === first.day && slotTime(s) === first.time);
-      let slot = sameTime.find(s => String(s.class_id) === String(cls.id));
-      if (!slot && sameTime.length) { skip(first, `le professeur a déjà un autre créneau à cette heure (${sameTime[0].class_label || 'classe'})`); continue; }
-      if (!slot) {
+      if (!info) { skip(first, `classe « ${first.classKey} » non reconnue`); continue; }
+      const mine = slots.filter(s => String(s.user_id) === String(member.id) && String(s.day_of_week).toUpperCase() === first.day);
+      // Un créneau déjà saisi par le professeur, à la même heure : on le garde tel quel (horaire,
+      // durée, classe) et on complète seulement ses activités manquantes.
+      let slot = mine.find(s => slotTime(s) === first.time);
+      let label;
+      if (slot) {
+        label = slot.class_label || first.classKey;
+        const cls = classes.find(c => String(c.id) === String(slot.class_id));
+        const sameClass = labelMatches(slot.class_label, info) || (cls && labelMatches(cls.name, info)) ||
+          (cls && cls.grade === info.grade && Number(cls.class_number) === info.number);
+        if (!sameClass) { skip(first, `le professeur a déjà un créneau à cette heure pour une autre classe (${label})`); continue; }
+      } else {
+        const debut = minutes(first.time), fin = debut + first.duration;
+        const chevauche = mine.find(s => { const d = minutes(s.start_time); return d < fin && debut < d + Number(s.duration_minutes || 60); });
+        if (chevauche) { skip(first, `chevauche le créneau ${slotTime(chevauche)} déjà saisi (${chevauche.class_label || 'classe'})`); continue; }
+        const cls = resolveClass(member, info, first.classKey, first.teacher);
+        label = cls.label;
         slot = { id: crypto.randomUUID(), user_id: member.id, class_id: cls.id, day_of_week: first.day, start_time: first.time,
-          duration_minutes: 60, installation_name: null, class_label: cls.label, teacher_label: ctx.teacherName(member.id) };
+          duration_minutes: first.duration, installation_name: null, class_label: cls.label, teacher_label: ctx.teacherName(member.id) };
         plan.slotsToCreate.push(slot);
       }
-      for (const row of groupRows) {
-        if (activities.some(a => String(a.slot_id) === String(slot.id) && Number(a.period_number) === row.period)) { plan.present++; continue; }
-        plan.activitiesToCreate.push({ slot_id: slot.id, period_number: row.period, apsa_name: row.activity, teacher: TEACHERS[row.teacher], day: row.day, time: row.time, classLabel: cls.label });
-      }
+      first.activities.forEach((activity, i) => {
+        const period = i + 1;
+        if (activities.some(a => String(a.slot_id) === String(slot.id) && Number(a.period_number) === period)) { plan.present++; return; }
+        // Au nom du professeur du créneau : son planning n'affiche que ses propres activités.
+        plan.activitiesToCreate.push({ slot_id: slot.id, user_id: slot.user_id, period_number: period, apsa_name: activity,
+          teacher: ctx.teacherName(member.id), day: first.day, time: first.time, classLabel: label });
+      });
     }
     plan.studentsToAttach = plan.studentsToAttach.filter(x => x.students.length || x.alreadyIn === 0);
     return plan;
@@ -262,8 +259,8 @@
       counts.slots++;
     }
     for (const a of plan.activitiesToCreate) {
-      // La politique Supabase exige que l'auteur de la ligne soit le compte connecté.
-      await enregistrerLigne('period_activities', { id: crypto.randomUUID(), user_id: session.user_id, slot_id: a.slot_id, period_number: a.period_number,
+      // Au nom du professeur : autorisé à l'administrateur par 20261210120000_admin_prepare_planning.sql.
+      await enregistrerLigne('period_activities', { id: crypto.randomUUID(), user_id: a.user_id, slot_id: a.slot_id, period_number: a.period_number,
         apsa_name: a.apsa_name, updated_at: now(), deleted: false });
       counts.activities++;
     }

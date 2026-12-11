@@ -7,7 +7,7 @@ self.EPS_OFFLINE_ASSETS = [
   "./annual-planning.js",
   "./annual-planning.js?v=20261207-annual-1",
   "./annual-programming-import.js",
-  "./annual-programming-import.js?v=20261211-import-2",
+  "./annual-programming-import.js?v=20261211-import-3",
   "./as-administration-documents.js",
   "./as-administration-documents.js?v=20261208-admin-3",
   "./as-administration-tracking.js",
