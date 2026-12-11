@@ -321,6 +321,9 @@ function renderInstitutionCard() {
   // Le bouton « Gérer mon établissement » pouvait donc fermer les réglages sans rien montrer.
   document.getElementById("institutionCard")?.removeAttribute("hidden");
   const statusEl = document.getElementById("institutionStatus");
+  // La carte n'existe que quand la page Reglage est affichee : ailleurs, rien a dessiner. Sans ce
+  // garde-fou, le chargement de l'etablissement affichait « Une action n'a pas pu aboutir ».
+  if (!statusEl) return;
   if (currentInstitution) {
     const isAdministrator=currentInstitution.created_by && currentInstitution.created_by===session?.user_id;
     statusEl.innerHTML = `Rattaché à <strong>${currentInstitution.name}</strong> (code ${currentInstitution.code}).${isAdministrator

@@ -69,7 +69,7 @@ self.EPS_OFFLINE_ASSETS = [
   "./classes.js",
   "./classes.js?v=20261211-preparees-1",
   "./compte.js",
-  "./compte.js?v=20261210-institution-admin-1",
+  "./compte.js?v=20261211-carte-etab-1",
   "./condition-fitness-web.js",
   "./condition-fitness-web.js?v=20261209-common-launch-1",
   "./content/3x500m-cycle-terminal.json",
