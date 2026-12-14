@@ -59,3 +59,6 @@
 #tab-health .santeHero h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--text); }
 #tab-health .santeHero p { margin: 4px 0 0; color: var(--muted, #607b90); font-size: 14px; }
 #tab-health .santeHero > span[aria-hidden="true"] { display: none; }
+
+/* Justificatif de dispense en PDF : nom du fichier choisi. */
+.infirmerie-pdf{margin:6px 0;font-weight:700;overflow-wrap:anywhere}

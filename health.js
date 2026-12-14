@@ -350,6 +350,14 @@
           +`<div class="muted" style="margin-top:12px">Saisie par un collègue : elle ne se modifie que depuis son compte.</div>`);
     voile.classList.add('open');
     photoDeLaDispense(d.id).then(photo=>{if(!photo||!corps.isConnected)return;
+      if(estPdfJustificatif(photo)){
+        // Un PDF s'ouvre dans un nouvel onglet (lecteur du navigateur), sans adresse publique.
+        corps.insertAdjacentHTML('beforeend',`<div class="infirmerie-fiche-photo" style="margin-top:12px"><button type="button" class="secondary" id="ficheJustificatifPdf">📄 Ouvrir le justificatif (PDF)</button></div>`);
+        corps.querySelector('#ficheJustificatifPdf').onclick=()=>{const octets=Uint8Array.from(atob(photo.slice(photo.indexOf(',')+1)),c=>c.charCodeAt(0));
+          const url=URL.createObjectURL(new Blob([octets],{type:'application/pdf'}));
+          if(!window.open(url,'_blank')){const lien=document.createElement('a');lien.href=url;lien.download='justificatif-dispense.pdf';lien.click();}
+          setTimeout(()=>URL.revokeObjectURL(url),60000);};
+        return;}
       corps.insertAdjacentHTML('beforeend',`<details class="infirmerie-fiche-photo" style="margin-top:12px"><summary>📎 Photo de la dispense</summary><img src="${photo}" alt="Photo de la dispense" style="max-width:100%;border:1px solid #ccd9e2;border-radius:10px;margin-top:8px"></details>`);});
     corps.querySelector('#dispenseFicheAuteur').textContent=
       d.entered_by==='INFIRMERIE' ? 'l’infirmerie' : await nomEnseignant(d.user_id);
@@ -465,15 +473,19 @@
   // du justificatif est rangee a part (health_dispensation_photos) : un certificat medical ne
   // doit etre lisible que par le compte qui l'a photographie, pas par toute l'equipe qui voit la
   // dispense, et une image n'a rien a faire dans la copie hors connexion des dispenses.
-  let infVue='saisie',infMode='classe',infClasse=null,infEleveId=null,infRecherche='',infPhoto=null,infFait=null;
-  let saisieInfirmerieDispo=false,dispensePhotoDispo=false,infirmeriePromesse=null;
+  let infVue='saisie',infMode='classe',infClasse=null,infEleveId=null,infRecherche='',infPhoto=null,infPhotoNom='',infFait=null;
+  const estPdfJustificatif=v=>/^data:application\/pdf;/.test(String(v||''));
+  // Deux entrees : l'appareil photo, et les fichiers (galerie, Telechargements, ordinateur).
+  const boutonsJustificatif=(photo,fichier)=>`<label class="secondary infirmerie-photo-bouton">${photo}<input type="file" id="infPhoto" accept="image/*" capture="environment" hidden></label>`
+    +`<label class="secondary infirmerie-photo-bouton">${fichier}<input type="file" id="infFichier" accept="image/*${justificatifPdfDispo?',application/pdf,.pdf':''}" hidden></label>`;
+  let saisieInfirmerieDispo=false,dispensePhotoDispo=false,justificatifPdfDispo=false,infirmeriePromesse=null;
   async function marqueSchema(nom){
     try{const res=await apiFetch(`${SUPABASE_URL}/rest/v1/eps_schema_marks?name=eq.${nom}&select=name`);return res.ok&&(await res.json()).length>0;}
     catch{return false;}
   }
   async function verifierInfirmerieDisponible(){
-    if(!infirmeriePromesse)infirmeriePromesse=Promise.all([marqueSchema('sante_5'),marqueSchema('sante_6')]);
-    [saisieInfirmerieDispo,dispensePhotoDispo]=await infirmeriePromesse;
+    if(!infirmeriePromesse)infirmeriePromesse=Promise.all([marqueSchema('sante_5'),marqueSchema('sante_6'),marqueSchema('sante_9')]);
+    [saisieInfirmerieDispo,dispensePhotoDispo,justificatifPdfDispo]=await infirmeriePromesse;
   }
   /** Date de naissance lisible (le repertoire la garde en millisecondes). */
   function naissanceFr(eleve){
@@ -533,8 +545,8 @@
       :`<div class="muted">Le motif s’affichera une fois <code>schema_sante_2.sql</code> appliqué.</div>`;
     const photo=dispensePhotoDispo
       ?`<div class="infirmerie-photo">${infPhoto
-          ?`<img src="${infPhoto}" alt="Photo de la dispense"><div class="row"><label class="secondary infirmerie-photo-bouton">Reprendre la photo<input type="file" id="infPhoto" accept="image/*" capture="environment" hidden></label><button type="button" class="secondary" id="infPhotoRetirer">Retirer la photo</button></div>`
-          :`<label class="secondary infirmerie-photo-bouton">📷 Photographier la dispense<input type="file" id="infPhoto" accept="image/*" capture="environment" hidden></label><small class="muted">Facultatif. La photo n’est visible que depuis votre compte.</small>`}</div>`
+          ?`${estPdfJustificatif(infPhoto)?`<p class="infirmerie-pdf">📄 ${healthEsc(infPhotoNom||'Justificatif PDF')}</p>`:`<img src="${infPhoto}" alt="Justificatif de la dispense">`}<div class="row">${boutonsJustificatif('Reprendre une photo','Choisir un autre fichier')}<button type="button" class="secondary" id="infPhotoRetirer">Retirer le justificatif</button></div>`
+          :`<div class="row">${boutonsJustificatif('📷 Photographier la dispense','📎 Choisir un fichier')}</div><small class="muted">Facultatif. Photo, image${justificatifPdfDispo?' ou PDF':''} depuis l’ordinateur ou le téléphone. Visible uniquement depuis votre compte.</small>`}</div>`
       :`<div class="muted">La photo de la dispense sera proposée une fois <code>schema_sante_6_photo_dispense.sql</code> appliqué.</div>`;
     return `<form id="infForm"><h3>2. Période</h3><div class="row">
         <label>Du<input type="date" id="infStart" value="${healthToday()}" required></label>
@@ -555,24 +567,39 @@
       document.getElementById('infEleve').innerHTML=infirmerieChoixEleve();lierInfirmerie(body);
       const champ=document.getElementById('infRecherche');champ.focus();champ.setSelectionRange(position,position);};
     body.querySelectorAll('[data-inf-eleve]').forEach(b=>b.onclick=()=>{infEleveId=b.dataset.infEleve;renderInfirmerieMode();});
-    const photo=body.querySelector('#infPhoto');
-    if(photo)photo.onchange=async()=>{const fichier=photo.files?.[0];if(!fichier)return;
-      const erreur=document.getElementById('infErreur');
-      try{infPhoto=await compresserPhotoDispense(fichier);}catch(e){if(erreur)erreur.textContent=e.message;return;}
-      const garde=infirmerieLireSaisie();renderInfirmerieMode().then(()=>infirmerieRemettreSaisie(garde));};
-    body.querySelector('#infPhotoRetirer')?.addEventListener('click',()=>{const garde=infirmerieLireSaisie();infPhoto=null;renderInfirmerieMode().then(()=>infirmerieRemettreSaisie(garde));});
+    body.querySelectorAll('#infPhoto,#infFichier').forEach(entree=>entree.onchange=async()=>{const fichier=entree.files?.[0];if(!fichier)return;
+      const erreur=document.getElementById('infErreur');if(erreur)erreur.textContent='';
+      try{infPhoto=await preparerJustificatif(fichier);infPhotoNom=fichier.name||'';}catch(e){entree.value='';if(erreur)erreur.textContent=e.message;return;}
+      const garde=infirmerieLireSaisie();renderInfirmerieMode().then(()=>infirmerieRemettreSaisie(garde));});
+    body.querySelector('#infPhotoRetirer')?.addEventListener('click',()=>{const garde=infirmerieLireSaisie();infPhoto=null;infPhotoNom='';renderInfirmerieMode().then(()=>infirmerieRemettreSaisie(garde));});
     const form=body.querySelector('#infForm');if(form)form.onsubmit=enregistrerInfirmerie;
   }
   /** La photo redessine le formulaire : ce qui est deja saisi ne doit pas etre perdu. */
   function infirmerieLireSaisie(){const v={};['infStart','infEnd','infKind','infReason','infAptitude','infAdapte','infPourInfirmerie'].forEach(id=>{const c=document.getElementById(id);if(c)v[id]=c.type==='checkbox'?c.checked:c.value;});return v;}
   function infirmerieRemettreSaisie(v){Object.entries(v||{}).forEach(([id,val])=>{const c=document.getElementById(id);if(!c)return;if(c.type==='checkbox')c.checked=!!val;else c.value=val;});}
 
+  /** Image -> JPEG compact ; PDF -> garde tel quel (la base l'accepte jusqu'a ~2 Mo, sante_9). */
+  async function preparerJustificatif(fichier){
+    const nom=String(fichier.name||'').toLowerCase(),type=String(fichier.type||'').toLowerCase();
+    if(type==='application/pdf'||(!type&&nom.endsWith('.pdf'))){
+      await verifierInfirmerieDisponible();
+      if(!justificatifPdfDispo)throw Error('Les PDF seront acceptés une fois schema_sante_9_justificatif_pdf.sql appliqué. En attendant, joignez une photo ou une image.');
+      if(fichier.size>2000000)throw Error('PDF trop lourd (2 Mo au plus). Photographiez plutôt le document, ou réduisez le PDF.');
+      const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||''));r.onerror=()=>ko(Error('PDF illisible.'));r.readAsDataURL(fichier);});
+      const base64=data.slice(data.indexOf(',')+1);
+      if(!base64.startsWith('JVBER'))throw Error('Ce fichier n’est pas un PDF lisible.');
+      return 'data:application/pdf;base64,'+base64;
+    }
+    if(/^image\//.test(type)||/\.(jpe?g|png|gif|webp|bmp|heic|heif)$/.test(nom))return compresserPhotoDispense(fichier,{accepterSansType:true});
+    throw Error(`Format non pris en charge. Choisissez une photo, une image${justificatifPdfDispo?' ou un PDF':''}.`);
+  }
+
   /** JPEG d'au plus ~290 000 caracteres (la base refuse au-dela de 300 000), lisible a l'ecran. */
-  async function compresserPhotoDispense(fichier){
-    if(!/^image\//.test(fichier.type||''))throw Error('Choisissez une photo.');
+  async function compresserPhotoDispense(fichier,{accepterSansType=false}={}){
+    if(!/^image\//.test(fichier.type||'')&&!accepterSansType)throw Error('Choisissez une photo.');
     const url=URL.createObjectURL(fichier);
     try{
-      const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(Error('Photo illisible. Reprenez-la.'));i.src=url;});
+      const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(Error('Image illisible par le navigateur (format HEIC ?). Reprenez la photo ou choisissez un JPEG, un PNG ou un PDF.'));i.src=url;});
       for(const cote of [1600,1300,1000,800]){
         const echelle=Math.min(1,cote/Math.max(img.naturalWidth,img.naturalHeight));
         const canvas=document.createElement('canvas');canvas.width=Math.round(img.naturalWidth*echelle);canvas.height=Math.round(img.naturalHeight*echelle);
@@ -609,10 +636,10 @@
       try{
         const res=await apiFetch(`${SUPABASE_URL}/rest/v1/health_dispensation_photos`,{method:'POST',body:JSON.stringify({id:crypto.randomUUID(),user_id:session.user_id,dispensation_id:ligne.id,photo_data:infPhoto,created_at:now,updated_at:now,deleted:false})});
         if(!res.ok)throw Error(`refus ${res.status}`);
-        photoMessage='Photo de la dispense jointe.';
+        photoMessage=estPdfJustificatif(infPhoto)?'Justificatif PDF joint.':'Photo de la dispense jointe.';
       }catch{photoMessage='La dispense est enregistrée, mais la photo n’a pas pu être envoyée (réseau ?). Rouvrez la dispense plus tard pour la joindre.';}
     }
-    infFait={ligne,eleve,photoMessage};infPhoto=null;infEleveId=null;
+    infFait={ligne,eleve,photoMessage};infPhoto=null;infPhotoNom='';infEleveId=null;
     renderInfirmerieMode();
   }
 
