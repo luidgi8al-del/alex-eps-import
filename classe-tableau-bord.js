@@ -618,25 +618,23 @@ function renderClassDashboard() {
   const testsPeriode = dashboardTests.filter(t => (t.period_number || 1) === dashboardPeriod);
   const dispenses = dispensesEnCours();
 
-  panel.innerHTML = `
-    ${retour}
+  // Audit du 12/12/2026 : cet ecran portait "‹ classe" ET "Fermer", plus un menu Actions qui
+  // refaisait l'organisation de la classe. "Fermer" masquait tout le panneau et laissait une
+  // page blanche, la liste des classes qu'il revelait autrefois n'existant plus. Il prend
+  // desormais le bandeau commun des ecrans de classe : un seul retour, vers la classe.
+  const entete = typeof ecBandeau === "function"
+    ? `<section class="ec-ecran">${ecBandeau(`${label} · Cours du cycle`, { sous: row.school_year || "" })}</section>`
+    : `${retour}
     <div class="top dashEntete">
       <div class="dashIdentite">
         <div>
           <h2 style="margin:0">${planningText(label)}</h2>
           <div class="muted">${planningText(row.school_year || "")}</div>
         </div>
-        <details class="dashActions ui-actions">
-          <summary>Actions</summary>
-          <div class="ui-actions-menu">
-            <button data-classe-action="schedule">▣ Emploi du temps</button>
-            <button data-classe-action="edit">✎ Modifier la classe</button>
-            <button class="danger" data-classe-action="delete">⌫ Supprimer la classe</button>
-          </div>
-        </details>
       </div>
-      <button class="secondary" id="closeDashboardBtn" style="margin-top:0">Fermer</button>
-    </div>
+    </div>`;
+  panel.innerHTML = `
+    ${entete}
 
     ${rappelDocumentsHtml()}
 
@@ -666,7 +664,6 @@ function renderClassDashboard() {
 
 `;
 
-  document.getElementById("closeDashboardBtn").onclick = fermerTableauDeBord;
   panel.querySelectorAll("[data-dash-period]").forEach(b =>
     b.onclick = () => {
       dashboardPeriod = Number(b.dataset.dashPeriod);
@@ -685,11 +682,7 @@ function renderClassDashboard() {
       renderClassDashboard();
     });
 
-  panel.querySelector('[data-classe-action="schedule"]').onclick = () => openClassSchedule(row, label);
-  panel.querySelector('[data-classe-action="edit"]').onclick = () => openEditImport(row);
-  panel.querySelector('[data-classe-action="delete"]').onclick = () => deleteImport(row.id);
-
-  const retourCours = document.getElementById("retourMenuDepuisCours");
+  const retourCours = document.getElementById("retourMenuDepuisCours") || panel.querySelector("[data-ec-retour]");
   if (retourCours) retourCours.onclick = () => retourMenuClasse();
   document.getElementById("dashEvalPonctuelle").onclick = () => ouvrirEvaluationDepuisClasse(cycle, "PONCTUELLE");
   document.getElementById("dashEvalFinale").onclick = () => ouvrirEvaluationDepuisClasse(cycle, "FINALE");
@@ -1480,12 +1473,19 @@ function renderCreatedCourses() {
           <div>
             <button data-action="open" style="margin-top:0">Ouvrir</button>
             <button class="secondary" data-action="evaluations" style="margin-top:0" ${r.class_id ? "" : "disabled title='Aucune classe rattachee'"}>Évaluations</button>
-            <button class="danger" data-action="delete" style="margin-top:0">Supprimer</button>
           </div>
         </div>
-        <div class="muted" style="margin-top:6px">${programmeFor(r.grade, r.school_year)}</div>`;
+        <div class="cycle-carte-pied">
+          <div class="muted">${programmeFor(r.grade, r.school_year)}</div>
+          <button class="danger cycle-carte-supprimer" data-action="delete" style="margin-top:0">Supprimer</button>
+        </div>`;
       div.querySelector('[data-action="open"]').addEventListener("click", () => openCreatedCourse(r, classLabel));
-      div.querySelector('[data-action="delete"]').addEventListener("click", () => deleteCycle(r.id));
+      // Audit du 12/12/2026 : un seul toucher effacait le cycle, sans question, et le bouton
+      // touchait "Ouvrir". Il est descendu dans le pied de la carte et demande confirmation.
+      div.querySelector('[data-action="delete"]').addEventListener("click", () => {
+        if (!confirm(`Supprimer le cours ${r.classRow ? planningClassLabel(r.classRow) : "sans classe"} · ${r.apsa_name || ""} ?`)) return;
+        deleteCycle(r.id);
+      });
       const evalBtn = div.querySelector('[data-action="evaluations"]');
       if (r.class_id) evalBtn.addEventListener("click", () => openEvaluationPanel(r));
       listEl.appendChild(div);

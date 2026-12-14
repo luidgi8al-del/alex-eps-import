@@ -210,6 +210,7 @@
         </div>
 
         <div id="coursTab-cours" style="display:none">
+          <h2 class="page-titre">Cours créés</h2>
           <div class="periodBar" id="coursPeriodBar">
             <button class="periodChip active" data-cours-period="1">Période 1</button>
             <button class="periodChip" data-cours-period="2">Période 2</button>
@@ -263,7 +264,7 @@
           <button class="subtabbtn" data-planningtab="global">Mon planning</button>
           <button class="subtabbtn" data-planningtab="eps">Planning global EPS</button>
           <button class="subtabbtn" data-planningtab="periode">Par période</button>
-          <button class="subtabbtn" data-planningtab="installations">Installations</button>
+          <button class="subtabbtn" data-planningtab="installations">Occupation des installations</button>
           <button class="subtabbtn" data-planningtab="annuelle">Programmation annuelle</button>
           <button class="subtabbtn" data-planningtab="programmes">Programmes officiels</button>
           <button class="subtabbtn" data-planningtab="bac">Référentiel BAC EPS</button>
@@ -312,7 +313,7 @@
       </div>
       <div id="tab-equipement" class="tabpanel" style="display:none">
         <div class="subtabbar" id="equipSubtabs">
-          <button class="subtabbtn" data-equiptab="installations">Installations</button>
+          <button class="subtabbtn" data-equiptab="installations">Signalements</button>
           <button class="subtabbtn" data-equiptab="materiel">Matériel</button>
           <button class="subtabbtn" data-equiptab="epi">EPI escalade</button>
         </div>
@@ -321,7 +322,7 @@
           <div class="card">
             <div id="installationOverview">
               <div class="installation-page-heading">
-                <div><h2>Installations</h2><p class="muted">Signalements et état des interventions</p></div>
+                <div><h2>Signalements des installations</h2><p class="muted">Pannes, dégradations et état des interventions</p></div>
                 <div class="installation-page-actions">
                   <button type="button" class="secondary" id="installationShowFollowBtn">Suivi</button>
                   <button type="button" id="installationQuickReportBtn">＋ Signaler</button>
@@ -520,6 +521,7 @@
       </div>
 
       <div id="tab-help" class="tabpanel" style="display:none">
+        <h2 class="page-titre">Aide</h2>
         <div class="helpSearchWrap"><span aria-hidden="true">⌕</span><input id="helpSearch" type="search" placeholder="Ex. retirer un élève, créer une dispense, envoyer un mail…" autocomplete="off"><button type="button" id="helpClear" hidden>Effacer</button></div>
         <div id="helpFilters" class="helpFilters" aria-label="Thèmes de l’aide"></div>
         <div id="helpResults" class="helpResults" aria-live="polite"></div>
@@ -559,6 +561,7 @@
 
   <!-- Catalogue des exercices rapides : sorti du fichier principal, c'est surtout des donnees
        (15 packs de sports) et le dessin des schemas. -->
+  <script src="page-titres.js?v=20261212-audit-1"></script>
   <script src="quick-exercises.js"></script>
   <script src="eps-tests.js"></script>
   <!-- Socle commun des outils : chargé avant eux, ils s'y branchent tous. -->
@@ -594,8 +597,8 @@
   <script src="compte.js?v=20261211-carte-etab-1"></script>
   <script src="classes.js?v=20261211-preparees-1"></script>
   <script src="calendar-lvh-20261204.js?v=20261207-calendar-1"></script>
-  <script src="planning.js?v=20261207-calendar-1"></script>
-  <script src="annual-planning.js?v=20261207-annual-1"></script>
+  <script src="planning.js?v=20261212-audit-1"></script>
+  <script src="annual-planning.js?v=20261212-audit-1"></script>
   <script src="annual-programming-import.js?v=20261211-import-3"></script>
   <link rel="stylesheet" href="styles/annual-planning.css?v=20261207-annual-1">
   <script src="bac-reference.js?v=20260924-1"></script>
@@ -606,7 +609,7 @@
   <script src="cours.js?v=20261104-accents-1"></script>
   <script src="student-results.js?v=20261010-1"></script>
   <script src="class-followup-rules.js?v=20261204-treatment-1"></script>
-  <script src="classe-tableau-bord.js?v=20261204-treatment-1"></script>
+  <script src="classe-tableau-bord.js?v=20261212-audit-1"></script>
   <script src="assessment-status.js?v=20261120-status-1"></script>
   <script src="classe-ecrans.js?v=20261211-suivi-continu-1"></script>
   <script src="classe-visuel.js?v=20261206-cards-1"></script>
@@ -626,13 +629,13 @@
   <script src="assets/vendor/jszip-3.10.1.min.js"></script>
   <script src="assets/vendor/pdf-lib-1.17.1.min.js"></script>
   <script src="as-administration-documents.js?v=20261208-admin-3"></script>
-  <script src="as-administration-tracking.js?v=20261210-rappel-vu-1"></script>
+  <script src="as-administration-tracking.js?v=20261214-coche-1"></script>
   <script src="as-administration.js?v=20261209-rappels-1"></script>
   <link rel="stylesheet" href="styles/as-administration.css?v=20261208-checks-1">
   <link rel="stylesheet" href="styles/email-attachments.css?v=20261208-multi-1">
   <script src="email-attachments.js?v=20261209-formats-1"></script>
   <script src="email-background.js?v=20261210-rappel-vu-1"></script>
-  <script src="aslvh.js?v=20261209-admin-status-all-2"></script>
+  <script src="aslvh.js?v=20261214-coche-1"></script>
   <script src="emails.js?v=20260929-2"></script>
   <link rel="stylesheet" href="styles/tool-action-menus.css?v=20261014-universal-1">
   <script src="tool-documents.js?v=20261014-1"></script>
@@ -674,6 +677,7 @@
   <script src="tool-native-launch.js?v=20261209-common-launch-1"></script>
   <script src="tools-simple-actions.js?v=20261014-portable-1"></script>
   <script src="aide.js?v=20261016-central-help-2"></script>
+  <link rel="stylesheet" href="styles/audit-ecrans.css?v=20261212-audit-2">
 
   <script>
     const SUPABASE_URL = "https://griahowpsuxbmdywiktj.supabase.co";
@@ -1026,6 +1030,10 @@
       if (!TAB_NAMES.includes(name) && name !== "planning") return;
       globalThis.EpsNavigation?.tab(name);
       if (name === 'home' && currentWebTab !== 'home') globalThis.EpsMobileDisplay?.resetResume();
+      // Revenir sur CLASSE rouvre le tableau de la classe, pas le dernier sous-ecran consulte
+      // (Eleves, Bilan, Cours du cycle...) : demande du 12/12/2026. Un raccourci qui vise un
+      // ecran precis (vueClasseAccueilDemandee) garde la main.
+      if (name === 'classes' && currentWebTab !== 'classes') revenirAuTableauDeClasse();
       currentWebTab = name;
       const panelName = name === "planning" ? "programmation" : name;
       TAB_NAMES.forEach(tab => {
@@ -1060,9 +1068,19 @@
       if (!globalThis.EpsNavigation) history.replaceState(null, "", "#" + name);
       globalThis.EpsMobileDisplay?.update();
     }
+    /** Ramene la classe ouverte a son tableau de bord, sauf si un raccourci vise un ecran precis. */
+    function revenirAuTableauDeClasse() {
+      if (globalThis.vueClasseAccueilDemandee) return;
+      if (typeof vueClasse === "undefined" || vueClasse === "bord") return;
+      if (typeof dashboardClass === "undefined" || !dashboardClass) return;
+      if (typeof retourMenuClasse === "function") retourMenuClasse();
+    }
     document.getElementById("tabbar").addEventListener("click", (e) => {
       const btn = e.target.closest(".tabbtn");
-      if (btn) showTab(btn.dataset.tab);
+      if (!btn) return;
+      // Retoucher CLASSE alors qu'on y est deja ramene aussi au tableau de la classe.
+      if (btn.dataset.tab === "classes" && currentWebTab === "classes") revenirAuTableauDeClasse();
+      showTab(btn.dataset.tab);
     });
 
     // Réglages : voir teacher-settings.js (profil et périodes partagés par compte).

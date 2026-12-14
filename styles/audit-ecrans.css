@@ -1,0 +1,61 @@
+/* Corrections d'agencement issues de l'audit des ecrans du 12/12/2026.
+   Charge en dernier : chaque regle vise un defaut constate, voir CHARTE-ECRANS.md. */
+
+/* A1 - Planning global EPS : sur telephone, la legende "Lecture seule..." etait comprimee
+   dans une colonne d'un mot par ligne par les boutons Valider / Analyser. */
+#planningEpsHint { flex-wrap: wrap; }
+#planningEpsHint > span:first-child { flex: 1 1 260px; min-width: 0; }
+
+/* A3 - Rangee "Periode 1, 2, 3..." (Planning, Cours) : la barre horizontale s'accompagnait
+   de fleches haut/bas, les pastilles debordant de quelques pixels en hauteur. */
+.periodBar { overflow-y: hidden; padding-block: 2px; scrollbar-width: thin; }
+
+/* A6 - Cours : "Supprimer" descend dans le pied de la carte, loin de "Ouvrir". */
+.cycle-carte-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.cycle-carte-pied .muted { min-width: 0; }
+.cycle-carte-pied .cycle-carte-supprimer { flex: 0 0 auto; padding: 6px 12px; font-size: 13px; }
+
+/* A7 - Repertoire des eleves : "Supprimer la selection (0)" n'apparait qu'une fois des
+   eleves coches. Le bouton reste dans la page (desactive) pour le code qui le pilote. */
+#unssDeleteSelectionBtn:disabled { display: none; }
+
+/* A8 - En-tete : au survol ou apres un toucher, "Rechercher" passait en texte blanc sur
+   fond gris clair, illisible. */
+#searchBtn:hover, #searchBtn:focus-visible { background: rgba(255, 255, 255, .18); color: #fff; }
+
+/* A2 - Planning personnel, "Toutes periodes" : les quatre lignes restent quand elles tiennent ;
+   sinon la case passe en ligne courte "Rug · Aqu · Bad · Esc" au lieu de defiler a l'interieur.
+   La periode en cours est en gras dans les deux cas. Choix du 12/12/2026. */
+.planningBlock .planningPeriodesCompactes { display: none; }
+.planningWrap .planningBlock.planningBlocCompact { overflow: hidden; }
+.planningBlock.planningBlocCompact .planningPeriodActivity { display: none; }
+.planningBlock.planningBlocCompact .planningPeriodesCompactes { display: block; line-height: 1.25; overflow-wrap: anywhere; opacity: 1; }
+.planningBlock .planningPeriodesCompactes b, .planningBlock .planningPeriodeEnCours { font-weight: 800; }
+
+/* A5 - Sous-onglets : E-mails avait sa propre barre (colonne laterale sur ordinateur, cartes
+   avec pictogrammes sur telephone). Elle prend les pastilles communes (.subtabbtn), comme
+   Planning, Cours, ASLVH ou Equipement. Harmonisation du 12/12/2026. */
+#tab-emails .email-hub { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#tab-emails .email-hub-nav { position: static; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+#tab-emails .email-hub-nav h2 { display: none; }
+#tab-emails .email-hub-nav button { width: auto; min-width: 0; margin: 0; padding: 8px 16px; gap: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
+#tab-emails .email-hub-nav button.active { background: var(--accent-container); color: var(--accent-text); border-color: var(--accent-container); }
+#tab-emails .email-hub-nav button > span { display: none; }
+
+/* A5 - Reglages : les rubriques (Mon compte, Synchronisation, Affichage, Administration) etaient
+   de gros boutons bleus et blancs. Memes pastilles que les autres sous-onglets. */
+#settingsCategories { display: flex; flex-wrap: wrap; gap: 8px; }
+#settingsCategories button { width: auto; margin: 0; padding: 8px 16px; min-height: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: none; }
+#settingsCategories button[aria-pressed="true"] { background: var(--accent-container); color: var(--accent-text); border-color: var(--accent-container); }
+#settingsCategories button[aria-pressed="true"]::before { content: none; }
+
+/* A4 - Titre de page commun (page-titres.js) : Planning, Cours, Licencies AS, Creneaux AS, Aide. */
+.page-titre { margin: 4px 2px 12px; font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--text); text-wrap: balance; }
+.page-titre[hidden] { display: none; }
+
+/* A4 - Sante : le grand bandeau bleu (seul de son genre) devient le titre de page commun.
+   La croix etait decorative (aria-hidden). */
+#tab-health .santeHero { display: block; padding: 0; margin: 4px 2px 12px; background: none; box-shadow: none; border-radius: 0; color: var(--text); }
+#tab-health .santeHero h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--text); }
+#tab-health .santeHero p { margin: 4px 0 0; color: var(--muted, #607b90); font-size: 14px; }
+#tab-health .santeHero > span[aria-hidden="true"] { display: none; }

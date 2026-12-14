@@ -140,6 +140,7 @@ async function initUnssTab() {
 
 async function showUnssTab(mode) {
   unssMode = mode;
+  globalThis.afficherTitrePage?.("unssSubtabs", { licensed: "Licenciés AS", slots: "Créneaux AS", groups: "Groupes AS" }[mode] || "");
   unssCibleRendu = "unssList";
   viderAutreRendu("unssList");
   unssAdmin = await estAdministrateur();
@@ -4490,6 +4491,7 @@ function dateAsComplete(details) {
 
 function dateAsAdministrationComplete(event) {
   const details = lireDetailsDateAs(event.comment);
+  if (details.ficheValidee === true) return true;
   if (!dateAsComplete(details) || !globalThis.AsAdministrationTracking) return false;
   const status = AsAdministrationTracking.status(AsAdministrationTracking.snapshot(event, unssStudents));
   return !!(status.known && status.form && status.participants);
@@ -4705,6 +4707,16 @@ async function openUnssDatePanel(event) {
       schoolNeeds:valeur("asDateSchoolNeeds"), asNeeds:valeur("asDateAsNeeds"),
       administration:globalThis.AsAdministration ? AsAdministration.collect(panel) : details.administration || {}
     };
+    // Le professeur dit lui-même si la fiche est complète : « Tout est bon » retire l'alerte
+    // de cette date, « Il manque des choses » la garde « à remplir ». Un enregistrement fait
+    // automatiquement avant un envoi garde la réponse précédente.
+    if (forAdministration) {
+      if (details.ficheValidee !== undefined) { nouveauxDetails.ficheValidee = details.ficheValidee; nouveauxDetails.ficheValideeLe = details.ficheValideeLe; }
+    } else {
+      const toutEstBon = confirm("La fiche de cette date est-elle complète ?\n\nOK : tout est bon, l’alerte « à remplir » disparaît.\nAnnuler : il manque des choses, l’alerte reste.");
+      nouveauxDetails.ficheValidee = toutEstBon;
+      nouveauxDetails.ficheValideeLe = new Date().toISOString();
+    }
     const millis = new Date(date + "T12:00:00").getTime();
     const conflits = conflitsDateAs(millis, event?.id);
     if (conflits.length && (!forAdministration || !event || date!==new Date(Number(event.start_date_epoch_millis)).toISOString().slice(0,10)) && !confirm(`Conflit de calendrier le ${new Date(millis).toLocaleDateString("fr-FR")} :\n\n• ${conflits.join("\n• ")}\n\nEnregistrer quand même cette date AS ?`)) {

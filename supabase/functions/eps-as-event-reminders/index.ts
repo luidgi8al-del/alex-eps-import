@@ -143,12 +143,13 @@ export function etatRappel(evenement: any, details: any, recus: any[]) {
   // Le dernier reçu de chaque type fait foi (un envoi peut être décoché après coup).
   const dernier = (types: string[]) => siens.filter(p => types.includes(p.kind)).sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0];
   const envoye = (k: string) => { const r = dernier([k, "both"]); return !!r && r.sent !== false; };
+  // Une liste cochée « envoyée » à la main par le professeur fait foi, même si la fiche a changé.
   // La liste transmise doit être la liste actuelle : un élève ajouté ou retiré depuis
   // l'envoi oblige à la renvoyer, comme sur le site. (Un changement de date est déjà
   // couvert : seuls les reçus de la date actuelle comptent.)
   const signature = signatureParticipants(date, details);
   const listeAJour = () => {
-    const r = siens.filter(p => ["participants", "both"].includes(p.kind) && p.participantSignature === signature)
+    const r = siens.filter(p => ["participants", "both"].includes(p.kind) && (p.source === "manual" || p.participantSignature === signature))
       .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0];
     return !!r && r.sent !== false;
   };
@@ -157,7 +158,8 @@ export function etatRappel(evenement: any, details: any, recus: any[]) {
   if (!listeAJour()) manque.push(envoye("participants") ? "liste des participants à renvoyer (élèves modifiés)" : "liste des participants");
   if (!(details?.participantStudentIds || []).length) manque.push("élèves");
   if (!String(details?.accompanyingTeacher || "").trim() && !(details?.accompanyingTeacherIds || []).length) manque.push("professeur accompagnant");
-  if (!ficheComplete(details)) manque.push("informations de la fiche");
+  // « Tout est bon » confirmé par le professeur à l'enregistrement de la fiche (site).
+  if (details?.ficheValidee !== true && !ficheComplete(details)) manque.push("informations de la fiche");
   // Seul un rappel parti dans les 7 derniers jours compte : un ancien rappel envoyé
   // longtemps à l'avance (première version du site) ne remplace pas celui de J-7.
   const deja = siens.some(p => p.kind === "teacherReminder" && p.sent !== false

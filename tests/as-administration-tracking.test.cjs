@@ -16,11 +16,14 @@ const t=ctx.AsAdministrationTracking,event={id:'sortie-1',user_id:'prof-a',label
  await t.save(t.receipt(t.snapshot(selected),'participants',{source:'manual'}),'receipt-2');
  assert.equal(t.reminders([selected],new Date('2027-01-10T12:00:00')).length,0);
  const changed={...selected,comment:JSON.stringify({...JSON.parse(selected.comment),participantStudentIds:['p1']})};
- assert(t.status(t.snapshot(changed)).form);assert.equal(t.status(t.snapshot(changed)).participants,null);
- const moved={...selected,start_date_epoch_millis:+new Date('2027-01-21T12:00:00')};assert.equal(t.status(t.snapshot(moved)).form,null);assert.equal(t.status(t.snapshot(moved)).history.length,2);
+ assert(t.status(t.snapshot(changed)).form);assert(t.status(t.snapshot(changed)).participants,'a list ticked by hand stays ticked when pupils change');
+ const relocated={...selected,comment:JSON.stringify({...JSON.parse(selected.comment),exactLocation:'Stade'})};assert.equal(t.status(t.snapshot(relocated)).form,null,'a Gmail form receipt follows the form content');
+ await t.save(t.receipt(t.snapshot(relocated),'form',{source:'manual'}),'receipt-manual');const edited={...relocated,comment:JSON.stringify({...JSON.parse(relocated.comment),exactLocation:'Piscine'})};assert(t.status(t.snapshot(edited)).form,'a form ticked by hand stays ticked when the outing changes');
+ assert.equal(t.reminders([event],new Date('2027-01-14T12:00:00')).length,1);assert.equal(t.reminders([{...event,comment:JSON.stringify({...JSON.parse(event.comment),ficheValidee:true})}],new Date('2027-01-14T12:00:00')).length,0,'« Tout est bon » removes the alert');
+ const moved={...selected,start_date_epoch_millis:+new Date('2027-01-21T12:00:00')};assert.equal(t.status(t.snapshot(moved)).form,null);assert.equal(t.status(t.snapshot(moved)).history.length,3);
  assert.equal(t.reminders([event],new Date('2027-01-21T12:00:00')).length,0);
  assert.equal(t.reminders([{...event,user_id:'someone-else'}],new Date('2027-01-10T12:00:00')).length,0);
- failWrite=true;await assert.rejects(()=>t.save(t.receipt(first,'participants',{source:'gmail'}),'failed'),/refused/);assert.equal(t.status(first).participants,null);failWrite=false;
+ failWrite=true;await assert.rejects(()=>t.save(t.receipt(first,'participants',{source:'gmail'}),'failed'),/refused/);assert(!rows.some(r=>r.id==='failed'),'a refused write keeps no receipt');failWrite=false;
  ctx.session.user_id='prof-b';await t.load(true);assert.equal(t.status(first).form,null);await assert.rejects(()=>t.save(t.receipt(first,'form',{source:'manual'}),'guard','prof-a'),/compte a changé/);
  ctx.session.user_id='prof-a';failRead=true;assert.equal(await t.load(true),false);assert.equal(t.status(first).known,false);assert.equal(t.reminders([event],new Date('2027-01-10T12:00:00')).length,0);
  console.log('PASS independent receipts, J-15/J-10 boundaries, roster/date changes, past dates, ownership, failed reads/writes and account switch');

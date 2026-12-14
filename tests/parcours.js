@@ -998,22 +998,22 @@
         }
       },
       {
-        // Les actions de la classe vivaient tout en bas du panneau : il fallait derouler pour
-        // ouvrir l'emploi du temps d'une classe qu'on venait d'ouvrir.
-        nom: "Classe · les actions sont sur la ligne du titre",
+        nom: "Classe · Cours du cycle n'a qu'un retour, vers la classe",
         action: async () => {
           await onglet("classes");
           const puce = $("importsList")?.querySelector(".classePuce");
           if (!puce) return; // aucune classe dans le jeu d'essai
           puce.click();
           await entrerDansCours();
-          await attendre(() => $("classDashboardPanel")?.querySelector(".dashActions"),
-            "les actions de la classe ont disparu", 6000);
-          const titre = $("classDashboardPanel").querySelector("h2").getBoundingClientRect();
-          const actions = $("classDashboardPanel").querySelector(".dashActions > summary").getBoundingClientRect();
-          const memeLigne = Math.abs((titre.top + titre.height / 2) - (actions.top + actions.height / 2)) < 40;
-          if (!memeLigne) throw new Error("les actions ne sont plus sur la ligne du titre");
-          if (actions.left < titre.right) throw new Error("les actions chevauchent le nom de la classe");
+          // Audit du 12/12/2026 : "Fermer" laissait une page blanche, et le menu Actions
+          // refaisait l'organisation de la classe. Il ne reste que la fleche commune.
+          await attendre(() => $("classDashboardPanel")?.querySelector("[data-ec-retour]"),
+            "le retour vers la classe a disparu", 6000);
+          const panneau = $("classDashboardPanel");
+          if (panneau.querySelector("#closeDashboardBtn, .dashActions")) throw new Error("Fermer ou Actions est revenu sur l'ecran Cours");
+          panneau.querySelector("[data-ec-retour]").click();
+          await attendre(() => $("classDashboardPanel")?.querySelector('[data-vue="groupes"]'),
+            "le retour ne ramene pas au tableau de bord de la classe", 6000);
         }
       },
       {

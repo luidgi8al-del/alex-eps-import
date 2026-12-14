@@ -121,8 +121,18 @@ async function initPlanningTab() {
   renderPlanningTab();
 }
 
+// Le planning s'ouvre sur la periode en cours (choix du 12/12/2026) : une activite par case,
+// rien de cache. Une seule fois par session, pour ne pas ecraser la periode choisie ensuite.
+let planningPeriodeInitialisee = false;
+
 function showPlanningTab(mode) {
   planningMode = mode;
+  globalThis.afficherTitrePage?.("planningSubtabs", { global: "Mon planning", eps: "Planning global EPS",
+    periode: "Planning par période", installations: "Occupation des installations" }[mode] || "");
+  if (!planningPeriodeInitialisee && ["global", "periode", "eps", "installations"].includes(mode)) {
+    planningPeriodeInitialisee = true;
+    if (planningPeriod === 0) planningPeriod = planningPeriodeDuJour();
+  }
   // Un mode qui ne sait pas afficher toutes les periodes doit repartir sur une periode reelle,
   // sinon sa grille se construirait sur une periode qui n'existe pas.
   if (MODES_PERIODE_UNIQUE.includes(mode) && planningPeriod === 0) planningPeriod = 1;
@@ -986,12 +996,53 @@ function planningRowsForSlot(slotId) {
   return planningActivities.filter(a => !a.deleted && a.slot_id === slotId)
     .sort((a, b) => Number(a.period_number) - Number(b.period_number));
 }
-function planningGlobalActivityLines(slotId) {
-  return planningRowsForSlot(slotId).map(a => {
+function planningGlobalActivityLines(slotId, enCours = 0) {
+  const lignes = planningRowsForSlot(slotId);
+  if (!lignes.length) return "";
+  const completes = lignes.map(a => {
     const label = `P${a.period_number} · ${a.apsa_name || "À définir"}`;
     const detail = a.installation_name ? `${label} — ${a.installation_name}` : label;
-    return `<span class="ap planningPeriodActivity" title="${planningText(detail)}">${planningText(label)}</span>`;
+    const actuelle = Number(a.period_number) === enCours ? " planningPeriodeEnCours" : "";
+    return `<span class="ap planningPeriodActivity${actuelle}" title="${planningText(detail)}">${planningText(label)}</span>`;
   }).join("");
+  // Ligne courte de secours (audit du 12/12/2026) : quand les quatre lignes ne tiennent pas
+  // dans la case, elles defilaient a l'interieur et cachaient la fin. ajusterCasesPlanning
+  // bascule alors sur "Rug · Aqu · Bad · Esc", periode en cours en gras ; le detail reste
+  // dans l'infobulle et dans la fenetre qui s'ouvre au toucher.
+  const courte = lignes.map(a => {
+    const nom = planningText(((a.apsa_name || "").trim() || "à définir").slice(0, 3));
+    return Number(a.period_number) === enCours ? `<b>${nom}</b>` : nom;
+  }).join(" · ");
+  return `${completes}<span class="ap planningPeriodesCompactes">${courte}</span>`;
+}
+
+/**
+ * La periode qui contient aujourd'hui pour ce niveau ; pendant des vacances, la suivante.
+ * 0 quand l'annee est finie ou qu'aucune borne n'est connue.
+ */
+function planningPeriodeDuJour(grade) {
+  const jour = isoDate(new Date());
+  if (grade && typeof bornesPeriode === "function") {
+    const nombre = planningPeriodCount(grade);
+    for (let p = 1; p <= nombre; p++) {
+      const b = bornesPeriode(grade, p);
+      if (b && b.fin >= jour) return p;
+    }
+    return 0;
+  }
+  const index = CAL_PERIODES.findIndex(p => p[1] >= jour);
+  return index === -1 ? 0 : index + 1;
+}
+
+/** Bascule en ligne courte les cases dont les lignes de periodes ne tiennent pas. */
+function ajusterCasesPlanning(wrap) {
+  wrap.querySelectorAll(".planningBlock").forEach(bloc => {
+    if (!bloc.querySelector(".planningPeriodesCompactes")) return;
+    bloc.classList.remove("planningBlocCompact");
+    // clientHeight vaut 0 tant que la grille est masquee : on choisit alors la ligne courte,
+    // que le prochain affichage ou redimensionnement corrigera.
+    if (bloc.clientHeight === 0 || bloc.scrollHeight > bloc.clientHeight + 1) bloc.classList.add("planningBlocCompact");
+  });
 }
 function planningClassLabel(c) { return c ? (c.name || `${GRADE_LABELS[c.grade] || c.grade}${c.class_number}`) : "?"; }
 function planningActivityForSlot(slotId) {
@@ -1317,7 +1368,7 @@ function renderPlanningGrid() {
       const apsa = (planningMode === "periode" || (planningMode === "global" && !toutesPeriodes))
         ? (planningActivityForSlot(s.id) || "à définir") : null;
       const activityLines = (planningMode === "global" && toutesPeriodes)
-        ? planningGlobalActivityLines(s.id)
+        ? planningGlobalActivityLines(s.id, planningPeriodeDuJour(cls?.grade))
         : (apsa ? `<span class="ap">${planningText(apsa)}</span>` : "");
       const installationLine = (planningMode === "global" && !activityLines && s.installation_name) ? `<span class="ap">${planningText(s.installation_name)}</span>` : "";
       html += `<div class="planningBlock" style="top:${top}px; height:${height}px;" data-slot="${s.id}">
@@ -1331,6 +1382,7 @@ function renderPlanningGrid() {
   wrap.innerHTML = html;
   wrap.querySelector(".planningGrid").style.minHeight = gridHeight + "px";
   installPlanningScroll(wrap.querySelector(".planningWrap"));
+  ajusterCasesPlanning(wrap);
 
   wrap.querySelectorAll(".planningCell:not(.occupied)").forEach(cell => {
     cell.addEventListener("click", () => onPlanningEmptyCellClick(cell.dataset.day, parseInt(cell.dataset.minutes, 10)));
@@ -1738,11 +1790,13 @@ function ajusterLibellesCases(wrap) {
 // Changer la largeur de la fenetre change le nombre de lettres qui tiennent.
 let ajustementCasesEnAttente = null;
 window.addEventListener("resize", () => {
-  if (planningMode !== "eps") return;
+  if (planningMode !== "eps" && planningMode !== "global") return;
   clearTimeout(ajustementCasesEnAttente);
   ajustementCasesEnAttente = setTimeout(() => {
     const wrap = document.getElementById("planningGrid");
-    if (wrap) ajusterLibellesCases(wrap);
+    if (!wrap) return;
+    if (planningMode === "eps") ajusterLibellesCases(wrap);
+    else ajusterCasesPlanning(wrap);
   }, 150);
 });
 

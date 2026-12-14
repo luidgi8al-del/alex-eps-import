@@ -27,7 +27,7 @@ if (!html.includes('styles/ui-system.css')) {
   if (!as.includes(marker)) throw new Error(`Écran AS non uniformisé : ${marker}`);
 });
 
-if (!classes.includes('dashActions ui-actions') || !classes.includes('student-folder-metrics ui-indicator-grid')) {
+if (!classes.includes('ecBandeau(`${label} · Cours du cycle`') || !classes.includes('student-folder-metrics ui-indicator-grid')) {
   throw new Error('Le tableau de bord de classe n’utilise pas encore les composants communs.');
 }
 

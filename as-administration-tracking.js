@@ -19,7 +19,8 @@
     }catch{store.loaded=false;store.error='Le suivi des envois ne peut pas être chargé pour le moment.';return false;}finally{store.pending=null;}})();return store.pending;
   }
   function status(s){const store=entry();if(!store.loaded)return{known:false,error:store.error,form:null,participants:null};const sig=signatures(s),rows=store.rows.filter(r=>r.eventId===s.eventId&&r.eventDate===s.date).reverse().sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)));
-    const latest=kind=>{const row=rows.find(r=>kind==='teacherReminder'?r.kind===kind:[kind,'both'].includes(r.kind)&&(kind==='form'?r.formSignature===sig.form:r.participantSignature===sig.participants));return row?.sent===false?null:row||null;};
+    // Une case cochée à la main par le professeur fait foi : elle ne se décoche plus quand la fiche change.
+    const latest=kind=>{const row=rows.find(r=>kind==='teacherReminder'?r.kind===kind:[kind,'both'].includes(r.kind)&&(r.source==='manual'||(kind==='form'?r.formSignature===sig.form:r.participantSignature===sig.participants)));return row?.sent===false?null:row||null;};
     return{known:true,form:latest('form'),participants:latest('participants'),teacherReminder:latest('teacherReminder'),history:store.rows.filter(r=>r.eventId===s.eventId&&r.kind!=='teacherReminderSeen').sort((a,b)=>String(b.sentAt).localeCompare(String(a.sentAt)))};
   }
   function receipt(s,kind,extra={}){if(!s.eventId)throw Error('Enregistrez la date AS avant de conserver son suivi.');const sig=signatures(s);return{version:1,eventId:String(s.eventId),eventDate:s.date,kind,formSignature:sig.form,participantSignature:sig.participants,sentAt:new Date().toISOString(),...extra};}
@@ -63,6 +64,8 @@
   function reminders(events,today=new Date()){
     const current=day(today),ordinal=s=>Date.parse(s+'T00:00:00Z')/86400000,result=[];
     for(const event of events.filter(e=>!e.deleted&&relevant(e))){const s=snapshot(event),days=ordinal(s.date)-ordinal(current);if(!Number.isFinite(days)||days<0)continue;const state=status(s);if(!state.known)continue;
+      // « Tout est bon » confirmé à l'enregistrement de la fiche : plus d'alerte pour cette date.
+      if(s.details?.ficheValidee===true)continue;
       const parts=missing(s,state,days);if(!parts.send.length&&!parts.complete.length)continue;
       // Le créateur et chaque accompagnateur sélectionné doivent voir l'alerte centrale.
       const urgent=days<=7;

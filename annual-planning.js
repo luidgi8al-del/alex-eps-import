@@ -79,7 +79,7 @@
     </section>`;
     wrap.querySelectorAll('[data-annualview]').forEach(b => b.onclick = () => { annualView = b.dataset.annualview; annualClassId = null; loadAnnualPlan(); });
     wrap.querySelector('#annualClass').onchange = event => { annualClassId = event.target.value || null; renderAnnualPlan(); };
-    wrap.querySelector('#annualPlanningEdit').onclick = () => { planningPeriod = 0; showPlanningTab(annualView === 'mine' ? 'global' : 'eps'); };
+    wrap.querySelector('#annualPlanningEdit').onclick = () => { planningPeriod = 0; /* l'annee entiere : pas de bascule sur la periode en cours */ planningPeriodeInitialisee = true; showPlanningTab(annualView === 'mine' ? 'global' : 'eps'); };
     wrap.querySelector('#annualImportExcel')?.addEventListener('click', () => globalThis.openAnnualExcelImport?.());
     wrap.querySelector('#annualPlanningRetry')?.addEventListener('click', () => loadAnnualPlan());
   }
