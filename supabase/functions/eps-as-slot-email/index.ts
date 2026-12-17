@@ -415,6 +415,12 @@ Deno.serve(async req => {
       selectedStudentIds.push(...new Set<string>(input.selectedStudentIds));
     }
     const enrolledSince = String(input.enrolledSince || "");
+    // Annulation : seuls les créneaux annulés figurent dans {creneaux} pour chaque élève (17/12/2026).
+    if (input.focusSlotIds != null && (!Array.isArray(input.focusSlotIds) || input.focusSlotIds.length > 200 ||
+        input.focusSlotIds.some((id: unknown) => typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)))) {
+      return reply({ error: "Liste de créneaux annulés invalide" }, 400);
+    }
+    const focusSlotIds = new Set<string>(Array.isArray(input.focusSlotIds) ? input.focusSlotIds : []);
     const enrolledSinceMillis = Date.parse(enrolledSince);
     if (recipientFilter === "recent_retained" && (!enrolledSince || !Number.isFinite(enrolledSinceMillis))) {
       return reply({ error: "Date de début des inscriptions invalide" }, 400);
@@ -470,7 +476,7 @@ Deno.serve(async req => {
       for (const recipient of chosen) {
         const key = `${student.id}|${recipient}`;
         const recipientType = studentEmails.includes(recipient) ? "student" : parentEmails.includes(recipient) ? "parent" : "unknown";
-        if (!seen.has(key)) { seen.add(key); deliveries.push({ recipient, recipientType, student, slots: slotsByStudent.get(String(student.id)) || [] }); }
+        if (!seen.has(key)) { seen.add(key); deliveries.push({ recipient, recipientType, student, slots: (slotsByStudent.get(String(student.id)) || []).filter(slot => !focusSlotIds.size || focusSlotIds.has(String(slot.id))) }); }
       }
     }
     deliveries.sort((a, b) => {

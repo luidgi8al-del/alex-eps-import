@@ -2075,6 +2075,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
           <option value="confirmation">Confirmation d’inscription</option><option value="host_available">Hébergement</option>
         </select></label>
         <label>Objet du mail<input id="asEmailSubject" maxlength="180" placeholder="Objet de votre message"></label>
+        <label id="asEmailCancelDateWrap" hidden>Date de la séance annulée<input id="asEmailCancelDate" type="date"><small>Cochez ensuite le ou les créneaux annulés à l’étape 2 : chaque élève ne recevra que le sien.</small></label>
         <button type="button" class="secondary" id="asEmailToRecipients">Continuer vers les destinataires</button>
       </div></details>
       <details class="ui-accordion" id="asEmailRecipients"><summary><span>2. Destinataires</span><small id="asEmailAudienceChoice">À choisir</small></summary><div class="as-email-section ui-accordion-body">
@@ -2130,6 +2131,11 @@ async function ouvrirEmailGlobalLicencies(rows) {
   const dateInscriptionDepuis = () => overlay.querySelector("#asEmailRecentSince")?.value || "";
   const inscriptionDepuisIso = () => dateInscriptionDepuis() ? new Date(`${dateInscriptionDepuis()}T00:00:00`).toISOString() : "";
   const modeleMessage = () => overlay.querySelector("#asEmailTemplate").value;
+  // Annulation depuis E-mail : la date et les créneaux annulés sont demandés, comme depuis le
+  // créneau, et le message ne part jamais avec un trou à remplir entre crochets (17/12/2026).
+  const dateAnnulee = () => overlay.querySelector("#asEmailCancelDate")?.value || "";
+  const dateAnnuleeTexte = () => dateAnnulee() ? new Date(`${dateAnnulee()}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "[date de la séance]";
+  let dateAnnuleeAffichee = "[date de la séance]";
   const reprendreEleveId = () => String(overlay.querySelector("#asEmailResumeStudent")?.value || "");
   const testEmailInput = overlay.querySelector("#asEmailGmailTestAddress");
   if (testEmailInput) testEmailInput.value = localStorage.getItem("eps_gmail_test_address") || "";
@@ -2239,15 +2245,15 @@ async function ouvrirEmailGlobalLicencies(rows) {
       message = `Bonjour,\n\nVous avez indiqué pouvoir héberger dans le cadre de l’association sportive pour {nom} {prenom}, classe {classe}.\n\n[Précisez ici votre demande concernant l’hébergement.]\n\nCordialement,\n${professeur}`;
     }
     if (raison() === "cancelled") {
-      objet = "Annulation d’une séance AS";
-      message = `Bonjour,\n\nLa séance AS [activité] prévue le [date] à [horaire] est annulée.\n\nMerci de prendre en compte cette information pour {nom} {prenom}, classe {classe}.\n\nCordialement,\n${professeur}`;
+      objet = `Annulation d’une séance AS – ${dateAnnuleeTexte()}`;
+      message = `Bonjour,\n\nLa séance AS du ${dateAnnuleeTexte()} est annulée pour {nom} {prenom}, classe {classe} :\n\n{creneaux}\n\nCordialement,\n${professeur}`;
     }
     if (majObjet) overlay.querySelector("#asEmailSubject").value = raison() === "free" ? "" : objet;
     if (modeleMessage() === "free") { overlay.querySelector("#asEmailMessage").value = ""; return; }
     if (modeleMessage() === "short") {
       const textes = {
         confirmation: "L’inscription de {nom} {prenom} est confirmée pour :\n{creneaux}",
-        cancelled: "La séance AS [activité] du [date] à [horaire] est annulée.",
+        cancelled: `La séance AS du ${dateAnnuleeTexte()} est annulée :\n{creneaux}`,
         missing_certificate: "Le certificat médical de {nom} {prenom} manque au dossier AS. Merci de nous le transmettre.",
         missing_payment: "Les frais d’inscription AS de {nom} {prenom} restent à régulariser. Merci de nous contacter si le règlement a déjà été effectué.",
         host_available: "Vous avez proposé un hébergement pour l’AS. [Précisez les dates et les modalités à confirmer.]",
@@ -2258,7 +2264,21 @@ async function ouvrirEmailGlobalLicencies(rows) {
       message = message.replace("Bonjour,", "Bonjour,\n\nNous revenons vers vous concernant notre précédent message.");
     }
     overlay.querySelector("#asEmailMessage").value = message;
+    dateAnnuleeAffichee = dateAnnuleeTexte();
   };
+  const elevesHorsCreneauxAnnules = () => elevesFiltres().filter(e => ![...(creneauxParEleveEmail.get(String(e.id)) || [])].some(id => creneauxSelectionnes.has(id)));
+  const problemeAvantEnvoi = (objet, message) => {
+    if (raison() === "cancelled") {
+      if (!dateAnnulee()) { ouvrirEtape("asEmailReasonStep"); return "Choisissez la date de la séance annulée (étape 1)."; }
+      if (!choixEleves() || !creneauxSelectionnes.size) { ouvrirEtape("asEmailRecipients"); return "Cochez le ou les créneaux annulés dans « Créneaux ASLVH » (étape 2), puis les élèves."; }
+      const hors = elevesHorsCreneauxAnnules();
+      if (hors.length) { ouvrirEtape("asEmailRecipients"); return `${hors.length} élève(s) coché(s) ne sont dans aucun créneau annulé : ${hors.slice(0, 4).map(e => `${e.last_name} ${e.first_name}`).join(", ")}${hors.length > 4 ? "…" : ""}. Décochez-les.`; }
+    }
+    const reste = `${objet}\n${message}`.match(/\[[^\]\n]{1,80}\]/)?.[0];
+    if (reste) { ouvrirEtape(objet.includes(reste) ? "asEmailReasonStep" : "asEmailMessageStep"); return `Remplacez « ${reste} » dans ${objet.includes(reste) ? "l’objet" : "le message"} avant l’envoi.`; }
+    return "";
+  };
+  const creneauxAnnules = () => raison() === "cancelled" ? [...creneauxSelectionnes] : undefined;
   const actualiser = () => {
     if (envoiTermine) return;
     overlay.querySelector("#asEmailAudienceChoice").textContent = raisonsAutomatiques.has(raison()) ? "Automatique · élèves et parents" : ({students:"Élèves",parents_personalized:"Parents",both:"Élèves et parents",manual:"Sélection manuelle",recent_retained:"Depuis une date"}[destination()] || "À choisir");
@@ -2351,6 +2371,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
     overlay.querySelector("#asEmailAutomaticRecipients").textContent = explications[raison()] || "";
     overlay.querySelector("#asEmailManualWrap").hidden = automatique || !choixEleves();
     overlay.querySelector("#asEmailRecentSinceWrap").hidden = automatique || destination() !== "recent_retained";
+    overlay.querySelector("#asEmailCancelDateWrap").hidden = raison() !== "cancelled";
     if (!automatique && choixEleves()) afficherSelectionManuelle();
     selectionModifiee();
   };
@@ -2362,6 +2383,15 @@ async function ouvrirEmailGlobalLicencies(rows) {
   };
   overlay.querySelector("#asEmailDestination").onchange = adapterDestinataires;
   overlay.querySelector("#asEmailRecentSince").onchange = selectionModifiee;
+  overlay.querySelector("#asEmailCancelDate").onchange = () => {
+    const nouvelle = dateAnnuleeTexte();
+    for (const id of ["#asEmailSubject", "#asEmailMessage"]) {
+      const champ = overlay.querySelector(id);
+      if (champ.value.includes(dateAnnuleeAffichee)) champ.value = champ.value.replaceAll(dateAnnuleeAffichee, nouvelle);
+    }
+    dateAnnuleeAffichee = nouvelle;
+    selectionModifiee();
+  };
   overlay.querySelector("#asEmailToRecipients").onclick = () => {
     if (!raison()) { overlay.querySelector("#asEmailReason").focus(); return; }
     ouvrirEtape("asEmailRecipients");
@@ -2388,7 +2418,8 @@ async function ouvrirEmailGlobalLicencies(rows) {
     const eleves = [...elevesFiltres()].sort((a, b) => `${a.last_name || ""}|${a.first_name || ""}|${a.id}`.localeCompare(`${b.last_name || ""}|${b.first_name || ""}|${b.id}`, "fr"));
     const source = adresseTest ? eleves.slice(0, 1) : eleves;
     source.forEach(eleve => {
-      const lignes = (slotsParEleve.get(String(eleve.id)) || []).sort((a, b) => ligneCreneauEmailAS(a).localeCompare(ligneCreneauEmailAS(b), "fr")).map(ligneCreneauEmailAS).join("\n");
+      const focus = creneauxAnnules();
+      const lignes = (slotsParEleve.get(String(eleve.id)) || []).filter(slot => !focus || focus.includes(String(slot.id))).sort((a, b) => ligneCreneauEmailAS(a).localeCompare(ligneCreneauEmailAS(b), "fr")).map(ligneCreneauEmailAS).join("\n");
       const destinataires = adresseTest ? [adresseTest] : audience() === "students" ? emailsAS(eleve.student_email) : audience() === "parents_personalized" ? emailsAS(eleve.parent_email) : [...emailsAS(eleve.student_email), ...emailsAS(eleve.parent_email)];
       destinataires.forEach(to => {
         const cle = `${eleve.id}|${String(to).toLowerCase()}`;
@@ -2426,6 +2457,8 @@ async function ouvrirEmailGlobalLicencies(rows) {
     const bouton = overlay.querySelector("#asEmailGmailTest"), resultat = overlay.querySelector("#asEmailResult");
     if (!testEmailInput.reportValidity() || !testEmailInput.value.trim()) return;
     if (!overlay.querySelector("#asEmailSubject").value.trim() || !overlay.querySelector("#asEmailMessage").value.trim()) { resultat.textContent = "L’objet et le message sont obligatoires."; return; }
+    const problemeTest = problemeAvantEnvoi(overlay.querySelector("#asEmailSubject").value, overlay.querySelector("#asEmailMessage").value);
+    if (problemeTest) { resultat.textContent = problemeTest; return; }
     localStorage.setItem("eps_gmail_test_address", testEmailInput.value.trim());
     bouton.disabled = true; resultat.textContent = "Connexion à Gmail et création du brouillon test…";
     try {
@@ -2441,6 +2474,8 @@ async function ouvrirEmailGlobalLicencies(rows) {
   const boutonBrouillonsGmail = overlay.querySelector("#asEmailGmailDrafts");
   if (boutonBrouillonsGmail) boutonBrouillonsGmail.onclick = async () => {
     const bouton = overlay.querySelector("#asEmailGmailDrafts"), resultat = overlay.querySelector("#asEmailResult");
+    const problemeBrouillons = problemeAvantEnvoi(overlay.querySelector("#asEmailSubject").value, overlay.querySelector("#asEmailMessage").value);
+    if (problemeBrouillons) { resultat.textContent = problemeBrouillons; return; }
     const toutes = construireBrouillons();
     if (!toutes.length) { resultat.textContent = "Aucun destinataire à préparer."; return; }
     const limite = Number(overlay.querySelector("#asEmailGmailBatchSize").value || 20);
@@ -2538,6 +2573,9 @@ async function ouvrirEmailGlobalLicencies(rows) {
     const enrolledSince = recipientFilter === "recent_retained" ? inscriptionDepuisIso() : "";
     if (!filtre() || !audience() || !c.nombre) { resultat.textContent = "Choisissez un groupe et des destinataires disposant d’une adresse."; return; }
     if (!subject || !message) { resultat.textContent = "L’objet et le message sont obligatoires."; return; }
+    const probleme = problemeAvantEnvoi(subject, message);
+    if (probleme) { resultat.textContent = probleme; return; }
+    const focusSlotIds = creneauxAnnules();
     const eleveReprise = elevesFiltres().find(e => String(e.id) === resumeStudentId);
     const lotsPrevus = Math.ceil(c.nombre / 100);
     const confirmation = resumeStudentId
@@ -2554,7 +2592,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
       // Sinon (SQL pas encore lancé), l'envoi par lots ci-dessous reste celui d'avant.
       if (globalThis.EpsEmailBackground && await EpsEmailBackground.disponible()) {
         const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
-          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, reason, audience: campagneAudience, subject, message, ...attachmentPayload, senderName: professeur,
+          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, focusSlotIds, reason, audience: campagneAudience, subject, message, ...attachmentPayload, senderName: professeur,
           resumeStudentId, background: true
         }) });
         const bilan = await response.json();
@@ -2572,7 +2610,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
         const nombreLots = Math.max(1, Math.ceil(totalServeur / 100));
         resultat.innerHTML = `<b>Envoi du lot ${numeroLot}/${nombreLots}…</b><span>${envoyes} e-mail(s) déjà envoyé(s).</span>`;
         const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-slot-email`, { method: "POST", body: JSON.stringify({
-          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, reason, audience: campagneAudience, subject, message, ...attachmentPayload, senderName: professeur,
+          requestId, mode: "global_confirmations", recipientFilter, selectedStudentIds, enrolledSince, focusSlotIds, reason, audience: campagneAudience, subject, message, ...attachmentPayload, senderName: professeur,
           // Un lot visible de 100 est traité en sous-étapes courtes : Supabase ne dépasse
           // ainsi plus sa limite de ressources après plusieurs dizaines de messages.
           batchOffset: offset, batchSize: 10, resumeStudentId
@@ -2748,6 +2786,8 @@ async function ouvrirEmailCreneau(slot) {
       return;
     }
     if (!subject || !message) { resultat.textContent = "L’objet et le message sont obligatoires."; return; }
+    const resteCreneau = `${subject}\n${message}`.match(/\[[^\]\n]{1,80}\]/)?.[0];
+    if (resteCreneau) { resultat.textContent = `Remplacez « ${resteCreneau} » dans ${subject.includes(resteCreneau) ? "l’objet" : "le message"} avant l’envoi.`; overlay.querySelector("#asEmailMessageStep").open = true; return; }
     if (!confirm(`Envoyer ${c.nombre} e-mail(s) séparés et confidentiels ?`)) return;
     bouton.disabled = true; piecesJointes.lock(true); resultat.textContent = "Envoi en cours…";
     try {
