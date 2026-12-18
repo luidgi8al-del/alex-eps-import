@@ -1,7 +1,7 @@
 # Sorties AS ↔ Google Sheet de l'administration
 
 Le Sheet montre à l'administration les dates AS de l'établissement, **en lecture seule**.
-Il se réécrit tout seul toutes les heures à partir de la base ; rien de ce qui y est tapé ne
+Il se réécrit tout seul toutes les 15 minutes à partir de la base ; rien de ce qui y est tapé ne
 remonte. Une sortie se crée et se corrige toujours depuis l'application ou le site.
 
 ## Ce qui circule
@@ -59,7 +59,7 @@ Il n'ouvre que cette porte, et cette porte ne sait que lire les sorties AS.
 
 ## Au quotidien
 
-- Le tableau se met à jour toutes les heures.
+- Le tableau se met à jour toutes les 15 minutes.
 - Menu **Sorties AS > Actualiser maintenant** pour le faire tout de suite (réservé aux éditeurs).
 - Une sortie supprimée dans l'application ou le site disparaît du tableau à l'actualisation suivante.
 

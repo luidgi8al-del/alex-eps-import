@@ -5,7 +5,7 @@
  * (Sheet > Extensions > Apps Script, remplacer tout le contenu, puis Enregistrer.)
  *
  * Ce que fait ce script :
- *   - toutes les heures, il relit les dates AS de la base et reecrit deux onglets :
+ *   - toutes les 15 minutes, il relit les dates AS de la base et reecrit deux onglets :
  *     « À venir » et « Passées » ;
  *   - un menu « Sorties AS > Actualiser maintenant » le fait tout de suite.
  *
@@ -161,12 +161,12 @@ function actualiser() {
   ecrire_(onglet_(ONGLET_PASSEES, 1), passees, '#5f6368', miseAJour);
 }
 
-/** Actualisation automatique toutes les heures. A lancer une seule fois depuis l'editeur. */
+/** Actualisation automatique toutes les 15 minutes. A lancer une seule fois depuis l'editeur. */
 function installerDeclencheurs() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'actualiser') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('actualiser').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('actualiser').timeBased().everyMinutes(15).create();
   actualiser();
 }
 
