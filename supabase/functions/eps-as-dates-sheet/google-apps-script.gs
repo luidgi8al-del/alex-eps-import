@@ -83,16 +83,23 @@ function cleNom_(nom) {
 }
 
 /**
- * Le referent (le professeur qui a cree la sortie) en premier, puis les autres accompagnants,
- * un par ligne et sans doublon. Rend aussi la longueur du nom du referent, mise en gras.
+ * Les accompagnants, un par ligne et sans doublon. Le referent (le professeur qui a cree la
+ * sortie) n'y figure que s'il accompagne : il passe alors en premier, et la longueur de son nom
+ * est rendue pour etre mise en gras. S'il n'accompagne pas, il n'apparait pas.
  */
 function accompagnants_(s) {
   var referent = String(s.organisateur || '').trim();
-  var vus = {};
-  if (referent) vus[cleNom_(referent)] = true;
+  var cleReferent = referent ? cleNom_(referent) : '';
+  var vus = {}, nomReferent = '';
   var autres = String(s.accompagnateurs || '').split(/\r?\n|;/).map(function (n) { return n.trim(); })
-    .filter(function (n) { var k = cleNom_(n); if (!n || vus[k]) return false; vus[k] = true; return true; });
-  return { texte: (referent ? [referent] : []).concat(autres).join('\n'), gras: referent.length };
+    .filter(function (n) {
+      var k = cleNom_(n);
+      if (!n || vus[k]) return false;
+      vus[k] = true;
+      if (cleReferent && k === cleReferent) { nomReferent = n; return false; }
+      return true;
+    });
+  return { texte: (nomReferent ? [nomReferent] : []).concat(autres).join('\n'), gras: nomReferent.length };
 }
 
 /** « 2027-01-06 » devient une vraie date de cellule, triable et lisible. */
