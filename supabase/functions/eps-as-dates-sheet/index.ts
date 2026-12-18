@@ -34,6 +34,13 @@ const entetes = {
 /** Meme prefixe que le site et l'application (aslvh.js, AS_DETAILS_PREFIX). */
 const PREFIXE_FICHE = "EPS_AS_DETAILS:";
 
+/**
+ * Les sorties supprimees restent dans le Sheet, rayees : l'administration voit qu'elle est
+ * annulee au lieu de la voir disparaitre. Seules celles supprimees depuis la mise en service du
+ * Sheet sont rendues : les anciens brouillons et essais effaces avant ne doivent pas resurgir.
+ */
+const SUPPRESSIONS_DEPUIS = "2026-12-18T00:00:00Z";
+
 type Fiche = Record<string, unknown>;
 
 function lireFiche(commentaire: unknown): Fiche {
@@ -101,8 +108,9 @@ async function evenements(comptes: string[]) {
   const lignes: Record<string, unknown>[] = [];
   for (let debut = 0; ; debut += taille) {
     const { data, error } = await admin.from("institution_calendar_events")
-      .select("id, user_id, label, kind, start_date_epoch_millis, end_date_epoch_millis, comment, updated_at")
-      .in("user_id", comptes).eq("deleted", false).eq("kind", "SORTIE")
+      .select("id, user_id, label, kind, start_date_epoch_millis, end_date_epoch_millis, comment, updated_at, deleted")
+      .in("user_id", comptes).eq("kind", "SORTIE")
+      .or(`deleted.eq.false,updated_at.gte."${SUPPRESSIONS_DEPUIS}"`)
       .order("start_date_epoch_millis", { ascending: true })
       .range(debut, debut + taille - 1);
     if (error) throw new Error(error.message);
@@ -157,7 +165,9 @@ Deno.serve(async (req) => {
         besoinsEtablissement: texte(f.schoolNeeds),
         nombreEleves: Array.isArray(f.participantStudentIds) ? f.participantStudentIds.length : 0,
         fiche: ficheComplete(f) ? "Complète" : "À compléter",
-        modifieLe: texte(e.updated_at)
+        modifieLe: texte(e.updated_at),
+        supprimee: e.deleted === true,
+        supprimeeLe: e.deleted === true ? jourParis(Date.parse(texte(e.updated_at))) : ""
       };
     });
     return repondre({ sorties });

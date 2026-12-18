@@ -7,7 +7,8 @@
  * Ce que fait ce script :
  *   - toutes les 15 minutes, il relit les dates AS de la base et reecrit deux onglets :
  *     « À venir » et « Passées » ;
- *   - un menu « Sorties AS > Actualiser maintenant » le fait tout de suite.
+ *   - un menu « Sorties AS > Actualiser maintenant » le fait tout de suite ;
+ *   - une sortie supprimee dans l'application ou le site reste affichee, rayee.
  *
  * Sens unique : rien de ce qui est tape dans le Sheet ne part vers la base, et tout est
  * reecrit a chaque actualisation. Une sortie se corrige depuis l'application ou le site.
@@ -24,6 +25,7 @@
 
 var ONGLET_A_VENIR = 'À venir';
 var ONGLET_PASSEES = 'Passées';
+var GRIS_SUPPRIME = '#80868b';
 
 var COLONNES = [
   ['Date', 'date'],
@@ -122,7 +124,10 @@ function ecrire_(feuille, sorties, couleur, miseAJour) {
   feuille.setFrozenRows(2);
   if (sorties.length) {
     var lignes = sorties.map(function (s) {
-      return COLONNES.map(function (c) { return cellule_(c[1], c[1] === 'accompagnants' ? s : s[c[1]]); });
+      return COLONNES.map(function (c) {
+        if (c[1] === 'fiche' && s.supprimee) return 'Supprimée' + (s.supprimeeLe ? ' le ' + s.supprimeeLe.split('-').reverse().join('/') : '');
+        return cellule_(c[1], c[1] === 'accompagnants' ? s : s[c[1]]);
+      });
     });
     feuille.getRange(3, 1, lignes.length, entete.length).setValues(lignes).setVerticalAlignment('top');
     feuille.getRange(3, 1, lignes.length, 2).setNumberFormat('ddd dd/mm/yyyy');
@@ -132,9 +137,21 @@ function ecrire_(feuille, sorties, couleur, miseAJour) {
     feuille.getRange(3, colAcc, lignes.length, 1).setRichTextValues(sorties.map(function (s) {
       var a = accompagnants_(s);
       var riche = SpreadsheetApp.newRichTextValue().setText(a.texte);
-      if (a.gras) riche.setTextStyle(0, a.gras, SpreadsheetApp.newTextStyle().setBold(true).build());
+      // Une sortie supprimee est rayee jusque dans cette cellule, dont le texte est mis en forme a part.
+      var style = function (gras) {
+        var st = SpreadsheetApp.newTextStyle().setBold(gras);
+        if (s.supprimee) st.setStrikethrough(true).setForegroundColor(GRIS_SUPPRIME);
+        return st.build();
+      };
+      if (a.texte) riche.setTextStyle(0, a.texte.length, style(false));
+      if (a.gras) riche.setTextStyle(0, a.gras, style(true));
       return [riche.build()];
     }));
+    // Une sortie supprimee reste visible, rayee et grisee.
+    sorties.forEach(function (s, i) {
+      if (s.supprimee) feuille.getRange(3 + i, 1, 1, entete.length)
+        .setFontLine('line-through').setFontColor(GRIS_SUPPRIME);
+    });
     var regles = [
       SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('À compléter')
         .setBackground('#fde7e9').setFontColor('#a50e0e')

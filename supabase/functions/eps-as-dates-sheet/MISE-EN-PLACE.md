@@ -61,7 +61,7 @@ Il n'ouvre que cette porte, et cette porte ne sait que lire les sorties AS.
 
 - Le tableau se met à jour toutes les 15 minutes.
 - Menu **Sorties AS > Actualiser maintenant** pour le faire tout de suite (réservé aux éditeurs).
-- Une sortie supprimée dans l'application ou le site disparaît du tableau à l'actualisation suivante.
+- Une sortie supprimée dans l’application ou le site reste dans le tableau, rayée et grisée, avec « Supprimée le … » dans la colonne Fiche.
 
 ## Arrêter le partage
 
