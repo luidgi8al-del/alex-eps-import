@@ -213,7 +213,9 @@ async function runJob(job: ClaimedJob): Promise<"more" | "done" | "paused"> {
   // "sending" ne reste que si un passage precedent s'est arrete en plein envoi : on le refait.
   await admin.from("eps_email_outbox").update({ status: "queued" }).eq("campaign_id", id).eq("status", "sending");
   const { data: rows, error } = await admin.from("eps_email_outbox")
-    .select("id,position,student_id,student_name,division,recipient_email,recipient_type,subject_text,message_text")
+    // "*" : message_html et absence_queue_id (e-mails d'absence) n'existent qu'une fois
+    // schema_absence_file_emails.sql lance ; les nommer casserait la file avant cela.
+    .select("*")
     .eq("campaign_id", id).eq("status", "queued").order("position").limit(WORKER_CHUNK);
   if (error) throw new Error(error.message);
   const files = (job.attachments || []).map(file => ({
@@ -234,7 +236,7 @@ async function runJob(job: ClaimedJob): Promise<"more" | "done" | "paused"> {
     try {
       await mailer.sendMail({
         from: `"ASLVH" <${GMAIL_USER}>`, to: row.recipient_email, replyTo: job.reply_to || GMAIL_USER,
-        subject: row.subject_text, html: messageHtml(String(row.message_text || "")),
+        subject: row.subject_text, html: row.message_html ? String(row.message_html) : messageHtml(String(row.message_text || "")),
         attachments: files.length ? files : undefined
       });
     } catch (sendError) {
@@ -242,10 +244,13 @@ async function runJob(job: ClaimedJob): Promise<"more" | "done" | "paused"> {
       failure = `${row.student_name || row.recipient_email} : ${reason}`;
       await admin.from("eps_email_outbox").update({ status: "failed", error_message: reason, updated_at: nowIso() }).eq("id", row.id);
       await admin.from("eps_email_deliveries").upsert({ ...history, status: "failed", error_message: reason, sent_at: null }, { onConflict: "campaign_id,student_id,recipient_email" });
+      if (row.absence_queue_id) await admin.from("unss_absence_email_queue").update({ status: "failed", last_error: reason }).eq("id", row.absence_queue_id);
       break;
     }
     await admin.from("eps_email_outbox").update({ status: "sent", updated_at: nowIso() }).eq("id", row.id);
     await admin.from("eps_email_deliveries").upsert({ ...history, status: "sent", error_message: null, sent_at: nowIso() }, { onConflict: "campaign_id,student_id,recipient_email" });
+    // Un e-mail d'absence : sa ligne de file passe a "envoye", le bouton de l'appel disparait.
+    if (row.absence_queue_id) await admin.from("unss_absence_email_queue").update({ status: "sent", sent_at: nowIso(), last_error: null }).eq("id", row.absence_queue_id);
     if (index < list.length - 1) await sleep(500);
   }
 

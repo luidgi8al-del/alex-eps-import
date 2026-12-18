@@ -3976,20 +3976,29 @@ async function envoyerEmailsParentsAbsents(sessionId, bouton, resultat) {
   try {
     await verifierAppelAvantEmails(sessionId);
     resultat.textContent = "Présences confirmées · envoi en cours…";
+    // Les messages de CET appel seulement rejoignent la file des e-mails AS : envoi espacé,
+    // arrêt au premier refus de Gmail, et fenêtre « E-mails envoyés » à la fin, même page fermée.
     const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-absence-email`, {
-      method: "POST", body: JSON.stringify({ sessionId })
+      method: "POST", body: JSON.stringify({ sessionId, background: true })
     });
     const bilan = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(bilan.error || "Envoi impossible");
-    resultat.textContent = bilan.queued
-      ? "E-mails d’absence mis en file. L’envoi continue même si vous fermez la page ou le téléphone."
+    if (bilan.queued) {
+      resultat.textContent = `${bilan.total} e-mail(s) d’absence en cours d’envoi. Vous pouvez fermer : une fenêtre vous préviendra à la fin.`;
+      globalThis.EpsEmailBackground?.suivre?.();
+      bouton.remove();
+      return true;
+    }
+    resultat.textContent = bilan.stopped
+      ? `Gmail a refusé un message : envoi arrêté après ${bilan.sent || 0} e-mail(s). Réessayez dans quelques minutes ; personne ne le recevra deux fois.`
       : bilan.failed > 0
       ? `${bilan.sent || 0} e-mail(s) envoyé(s), ${bilan.failed} échec(s). Vous pourrez réessayer.`
       : bilan.sent > 0
         ? `${bilan.sent} e-mail(s) envoyé(s) aux parents.`
-        : "Aucun nouvel e-mail à envoyer : message déjà envoyé ou adresse parentale absente.";
-    if (!bilan.failed) bouton.remove(); else bouton.disabled = false;
-    return !bilan.failed;
+        : "Aucun nouvel e-mail à envoyer : message déjà envoyé, en cours d’envoi ou adresse parentale absente.";
+    const echec = bilan.failed > 0 || bilan.stopped;
+    if (!echec) bouton.remove(); else bouton.disabled = false;
+    return !echec;
   } catch (erreur) {
     resultat.textContent = `L’appel reste enregistré, mais les e-mails n’ont pas été envoyés : ${erreur.message || "connexion indisponible"}.`;
     bouton.disabled = false;

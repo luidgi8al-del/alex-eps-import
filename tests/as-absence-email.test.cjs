@@ -10,20 +10,21 @@ const schema = fs.readFileSync(path.join(root, 'schema_as_absence_emails.sql'), 
   'const absents = unssAppelMembers.filter',
   'const presents = unssAppelMembers.filter', 'id="unssCallFinish"',
   'keepOpen: true', 'Envoyer le mail d’absence', 'emailsAbsenceAppelTermines',
-  'JSON.stringify({ sessionId })', 'unssCallSendAbsence',
+  'JSON.stringify({ sessionId, background: true })', 'EpsEmailBackground?.suivre?.()', 'unssCallSendAbsence',
   'Modifier l’appel', 'Pas maintenant', 'Nouvel appel',
   'String(p.session_id) === String(seance.id)',
   'Les appels se créent et se modifient uniquement depuis l’onglet <strong>Appel AS</strong>.'
 ].forEach(marker => { if (!code.includes(marker)) throw new Error(`Étape après appel incomplète : ${marker}`); });
 
-// L'envoi d'arriere-plan s'appuyait sur un relais qui enverrait aussi les absences jamais
-// demandees (toute absence entre dans la file). Le site envoie directement, comme l'app.
-if (code.includes('sessionId, background: true')) throw new Error('Le site doit envoyer directement les absences de cet appel seulement.');
+// Plus de relais propre aux absences : il enverrait toutes les absences en file, meme jamais
+// demandees. L'arriere-plan passe par la file des e-mails AS, appel par appel.
+if (edge.includes('EPS_ABSENCE_WORKER_SECRET')) throw new Error('Le relais automatique des absences ne doit pas revenir.');
+if (!edge.includes('absence_queue_id') || !edge.includes('ESPACEMENT_MS')) throw new Error('Absences : file des e-mails AS et envoi espace attendus.');
 
 if (code.includes('id="asCall"')) throw new Error('La fiche créneau ne doit plus permettre de lancer un appel.');
 
 [
-  'smtp.gmail.com', 'EPS_GMAIL_APP_PASSWORD', 'worker', 'EPS_ABSENCE_WORKER_SECRET',
+  'smtp.gmail.com', 'EPS_GMAIL_APP_PASSWORD', 'worker',
   'slot_id,date_epoch_millis', 'unss_slots', 'replyTo: sender',
   'Ce message est à vocation informative. Merci de ne pas y répondre.'
 ].forEach(marker => { if (!edge.includes(marker)) throw new Error(`Envoi d’absence incomplet : ${marker}`); });

@@ -1,3 +1,5 @@
+-- NE PLUS EXECUTER (18/12/2026). Ce relais enverrait TOUTES les absences en file, meme jamais
+-- demandees. Il est arrete par schema_absence_file_emails.sql ; l'envoi se fait appel par appel.
 -- Traitement serveur des mails d'absence AS, même lorsque le site est fermé.
 -- Prérequis : déployer eps-as-absence-email et enregistrer EPS_ABSENCE_WORKER_SECRET
 -- dans Vault avec la même valeur que le secret de la fonction.
