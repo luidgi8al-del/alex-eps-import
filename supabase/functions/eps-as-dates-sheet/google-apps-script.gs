@@ -29,6 +29,7 @@ var COLONNES = [
   ['Date', 'date'],
   ['Jusqu’au', 'dateFin'],
   ['Intitulé', 'intitule'],
+  ['Accompagnant(s)', 'accompagnants'],
   ['Activité', 'activite'],
   ['Lieu', 'lieu'],
   ['Déplacement', 'deplacement'],
@@ -36,8 +37,6 @@ var COLONNES = [
   ['Départ / RDV', 'heureDebut'],
   ['Retour / fin', 'heureFin'],
   ['Transport', 'transport'],
-  ['Accompagnateurs', 'accompagnateurs'],
-  ['Organisée par', 'organisateur'],
   ['Besoins (établissement)', 'besoinsEtablissement'],
   ['Nb d’élèves', 'nombreEleves'],
   ['Fiche', 'fiche']
@@ -77,12 +76,32 @@ function aujourdHui_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 }
 
+/** Un nom ramene a une cle : casse, accents et ordre prenom/nom ne comptent pas. */
+function cleNom_(nom) {
+  return String(nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split(/[^a-z0-9]+/).filter(String).sort().join(' ');
+}
+
+/**
+ * Le referent (le professeur qui a cree la sortie) en premier, puis les autres accompagnants,
+ * un par ligne et sans doublon. Rend aussi la longueur du nom du referent, mise en gras.
+ */
+function accompagnants_(s) {
+  var referent = String(s.organisateur || '').trim();
+  var vus = {};
+  if (referent) vus[cleNom_(referent)] = true;
+  var autres = String(s.accompagnateurs || '').split(/\r?\n|;/).map(function (n) { return n.trim(); })
+    .filter(function (n) { var k = cleNom_(n); if (!n || vus[k]) return false; vus[k] = true; return true; });
+  return { texte: (referent ? [referent] : []).concat(autres).join('\n'), gras: referent.length };
+}
+
 /** « 2027-01-06 » devient une vraie date de cellule, triable et lisible. */
 function cellule_(cle, valeur) {
   if ((cle === 'date' || cle === 'dateFin') && /^\d{4}-\d{2}-\d{2}$/.test(String(valeur || ''))) {
     var p = String(valeur).split('-');
     return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
   }
+  if (cle === 'accompagnants') return accompagnants_(valeur).texte;
   return valeur === undefined || valeur === null ? '' : valeur;
 }
 
@@ -96,11 +115,19 @@ function ecrire_(feuille, sorties, couleur, miseAJour) {
   feuille.setFrozenRows(2);
   if (sorties.length) {
     var lignes = sorties.map(function (s) {
-      return COLONNES.map(function (c) { return cellule_(c[1], s[c[1]]); });
+      return COLONNES.map(function (c) { return cellule_(c[1], c[1] === 'accompagnants' ? s : s[c[1]]); });
     });
     feuille.getRange(3, 1, lignes.length, entete.length).setValues(lignes).setVerticalAlignment('top');
     feuille.getRange(3, 1, lignes.length, 2).setNumberFormat('ddd dd/mm/yyyy');
     feuille.getRange(3, 1, lignes.length, entete.length).setWrap(true);
+    // Le referent en gras dans la colonne des accompagnants.
+    var colAcc = COLONNES.map(function (c) { return c[1]; }).indexOf('accompagnants') + 1;
+    feuille.getRange(3, colAcc, lignes.length, 1).setRichTextValues(sorties.map(function (s) {
+      var a = accompagnants_(s);
+      var riche = SpreadsheetApp.newRichTextValue().setText(a.texte);
+      if (a.gras) riche.setTextStyle(0, a.gras, SpreadsheetApp.newTextStyle().setBold(true).build());
+      return [riche.build()];
+    }));
     var regles = [
       SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('À compléter')
         .setBackground('#fde7e9').setFontColor('#a50e0e')
@@ -110,7 +137,8 @@ function ecrire_(feuille, sorties, couleur, miseAJour) {
   } else {
     feuille.getRange(3, 1).setValue('Aucune sortie.');
   }
-  for (var i = 1; i <= entete.length; i++) feuille.setColumnWidth(i, i >= 11 ? 200 : 120);
+  var larges = ['accompagnants', 'lieu', 'besoinsEtablissement', 'intitule'];
+  COLONNES.forEach(function (c, i) { feuille.setColumnWidth(i + 1, larges.indexOf(c[1]) >= 0 ? 200 : 120); });
 }
 
 /** Relit les sorties et reecrit les deux onglets. */
