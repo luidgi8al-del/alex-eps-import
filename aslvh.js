@@ -3977,7 +3977,7 @@ async function envoyerEmailsParentsAbsents(sessionId, bouton, resultat) {
     await verifierAppelAvantEmails(sessionId);
     resultat.textContent = "Présences confirmées · envoi en cours…";
     const response = await apiFetch(`${SUPABASE_URL}/functions/v1/eps-as-absence-email`, {
-      method: "POST", body: JSON.stringify({ sessionId, background: true })
+      method: "POST", body: JSON.stringify({ sessionId })
     });
     const bilan = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(bilan.error || "Envoi impossible");
@@ -4428,7 +4428,7 @@ function renderUnssAppelBody(creneau, seance) {
     document.getElementById("unssCallSkipAbsence").addEventListener("click", fermerEtRafraichir);
     document.getElementById("unssCallSendAbsence").addEventListener("click", async event => {
       const reussi = await envoyerEmailsParentsAbsents(sessionId, event.currentTarget, document.getElementById("unssCallEmailResult"));
-      if (reussi) window.setTimeout(fermerEtRafraichir, 650);
+      if (reussi) window.setTimeout(fermerEtRafraichir, 2500);
     });
     } finally {
       saveButton.disabled = false;

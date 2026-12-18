@@ -10,11 +10,15 @@ const schema = fs.readFileSync(path.join(root, 'schema_as_absence_emails.sql'), 
   'const absents = unssAppelMembers.filter',
   'const presents = unssAppelMembers.filter', 'id="unssCallFinish"',
   'keepOpen: true', 'Envoyer le mail d’absence', 'emailsAbsenceAppelTermines',
-  'JSON.stringify({ sessionId, background: true })', 'unssCallSendAbsence',
+  'JSON.stringify({ sessionId })', 'unssCallSendAbsence',
   'Modifier l’appel', 'Pas maintenant', 'Nouvel appel',
   'String(p.session_id) === String(seance.id)',
   'Les appels se créent et se modifient uniquement depuis l’onglet <strong>Appel AS</strong>.'
 ].forEach(marker => { if (!code.includes(marker)) throw new Error(`Étape après appel incomplète : ${marker}`); });
+
+// L'envoi d'arriere-plan s'appuyait sur un relais qui enverrait aussi les absences jamais
+// demandees (toute absence entre dans la file). Le site envoie directement, comme l'app.
+if (code.includes('sessionId, background: true')) throw new Error('Le site doit envoyer directement les absences de cet appel seulement.');
 
 if (code.includes('id="asCall"')) throw new Error('La fiche créneau ne doit plus permettre de lancer un appel.');
 

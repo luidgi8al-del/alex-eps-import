@@ -17,7 +17,7 @@ self.EPS_OFFLINE_ASSETS = [
   "./as-downloads.js",
   "./as-downloads.js?v=20261209-as-download-slots-1",
   "./aslvh.js",
-  "./aslvh.js?v=20261217-annulation-1",
+  "./aslvh.js?v=20261218-absences-direct-1",
   "./assessment-status.js",
   "./assessment-status.js?v=20261120-status-1",
   "./assets/as-administration/formulaire-sortie.docx",
