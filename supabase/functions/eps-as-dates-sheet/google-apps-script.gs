@@ -29,7 +29,7 @@ var COLONNES = [
   ['Date', 'date'],
   ['Jusqu’au', 'dateFin'],
   ['Intitulé', 'intitule'],
-  ['Accompagnant(s)', 'accompagnants'],
+  ['Encadrant(s) de la sortie', 'accompagnants'],
   ['Activité', 'activite'],
   ['Lieu', 'lieu'],
   ['Déplacement', 'deplacement'],
