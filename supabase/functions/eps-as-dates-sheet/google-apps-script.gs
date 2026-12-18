@@ -1,3 +1,5 @@
+/** @OnlyCurrentDoc */
+
 /**
  * Script a coller dans le Google Sheet « Sorties AS » partage avec l'administration.
  * (Sheet > Extensions > Apps Script, remplacer tout le contenu, puis Enregistrer.)
