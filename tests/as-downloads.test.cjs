@@ -77,3 +77,10 @@ test('AS optional category column follows the class, gendered, in every list',()
   const miss=report(s,'missing','',opt);assert.equal(miss.headers[3],'Catégorie');assert.equal(miss.rows[0][5],'Paiement · Certificat médical');
   assert(!report(s).headers.includes('Catégorie'));
 });
+test('AS optional sex and birth date columns sit between class and category',()=>{
+  const data=fixture();Object.assign(data.students[0],{category:'MINIME',sex:'F',birth_date_epoch_millis:new Date(2012,2,5).getTime()});data.students[1].sex='M';
+  const s=createSnapshot(data),all=report(s,'all','',{sex:true,birthDate:true,category:true});
+  assert.deepEqual(all.headers.slice(2,7),['Classe / Division','Sexe','Date de naissance','Catégorie','Activités AS']);
+  assert.deepEqual(all.rows[1].slice(3,6),['Fille','05/03/2012','Minime Fille']);assert.deepEqual(all.rows[0].slice(3,5),['Garçon','']);assert.equal(all.rows[2][3],'');
+  const act=report(s,'activity','volley',{birthDate:true});assert.equal(act.headers[4],'Date de naissance');assert.equal(act.rows[0][4],'05/03/2012');
+});
