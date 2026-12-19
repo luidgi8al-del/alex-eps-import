@@ -4,6 +4,14 @@
   const compare = (a,b) => String(a || '').localeCompare(String(b || ''), 'fr');
   const label = slot => [slot.activity_name, slot.day_of_week && (slot.day_of_week[0] + slot.day_of_week.slice(1).toLowerCase()),
     [slot.start_time,slot.end_time].filter(Boolean).map(t => String(t).slice(0,5)).join('-'), slot.location].filter(Boolean).join(' · ');
+  // Same wording as unssCategoryLabel (aslvh.js) and UnssCategory.labelFor (Android).
+  const CATEGORY_LABELS = {BENJAMIN:{M:'Benjamin',F:'Benjamine','':'Benjamin(e)'},MINIME:{M:'Minime Garcon',F:'Minime Fille','':'Minime'},
+    CADET:{M:'Cadet',F:'Cadette','':'Cadet(te)'},JUNIOR:{M:'Junior',F:'Juniore','':'Junior(e)'}};
+  function categoryLabel(student) {
+    const forms = CATEGORY_LABELS[String(student.category || '').toUpperCase()];
+    const sex = student.sex === 'M' || student.sex === 'F' ? student.sex : '';
+    return forms ? forms[sex] : String(student.category || '');
+  }
   function createSnapshot(data) {
     const students = [...new Map(data.students.filter(s => s.licensed && !s.deleted).map(s => [String(s.id),s])).values()];
     const ids = new Set(students.map(s => String(s.id)));
@@ -40,6 +48,7 @@
       const matching = actual.filter(e => (!activitySet.size || activitySet.has(e.activity.key)) && (!slotSet.size || slotSet.has(e.slotKey)));
       if (kind !== 'all' && selected && !matching.length) continue;
       const identity = [String(student.last_name || '').toLocaleUpperCase('fr'),student.first_name || '',student.division || student.school_class_label || student.class_label || ''];
+      if (includeDetails?.category) identity.push(categoryLabel(student));
       if (kind === 'all') {
         const row=[...identity,allNames(actual),student.jersey_size || ''];
         if(includeDetails===true)row.push(student.student_email || '',...[1,2,3].map(rank=>student['wish'+rank] || (snapshot.slots.get(String(student['wish'+rank+'_slot_id'])) ? label(snapshot.slots.get(String(student['wish'+rank+'_slot_id']))) : '')));
@@ -64,6 +73,7 @@
       + (kind !== 'all' && !Array.isArray(selected) && snapshot.activities.find(a => a.key === selected)?.label ? ' · ' + snapshot.activities.find(a => a.key === selected).label : '');
     const headers = kind === 'activity' ? ['Activité AS','Nom','Prénom','Classe / Division','Créneaux','Taille maillot']
       : ['Nom','Prénom','Classe / Division','Activités AS',kind === 'missing' ? 'Éléments manquants' : 'Taille maillot'];
+    if (includeDetails?.category) headers.splice(headers.indexOf('Classe / Division') + 1, 0, 'Catégorie');
     if(includeDetails===true && kind==='all')headers.push('E-mail élève','Vœu 1','Vœu 2','Vœu 3');
     else {if(includeDetails?.studentMail)headers.push('E-mail élève');if(includeDetails?.parentMail)headers.push('E-mail parent');}
     return {title,headers,rows,studentCount:included.size,context:`${included.size} élève(s) · ${rows.length} ligne(s)`};
@@ -126,7 +136,7 @@
       <label><input type="radio" name="asDownloadKind" value="activity"> Sélection personnalisée</label>
       <label><input type="radio" name="asDownloadKind" value="missing"> Les dossiers incomplets</label></fieldset>
       <fieldset data-as-activity-wrap hidden><legend>Filtres combinables</legend><div class="as-download-filter-columns"><div><strong>Activités</strong><div data-as-activities></div></div><div><strong>Créneaux</strong><div data-as-slots></div></div><div><strong>Catégories d’âge</strong><div data-as-categories></div></div></div></fieldset>
-      <fieldset data-as-details-wrap><legend>Informations à ajouter</legend><label><input type="checkbox" data-as-student-mail> Ajouter le mail élève</label><label><input type="checkbox" data-as-parent-mail> Ajouter le mail parent</label></fieldset>
+      <fieldset data-as-details-wrap><legend>Informations à ajouter</legend><label><input type="checkbox" data-as-category-column> Ajouter la catégorie</label><label><input type="checkbox" data-as-student-mail> Ajouter le mail élève</label><label><input type="checkbox" data-as-parent-mail> Ajouter le mail parent</label></fieldset>
       <p data-as-description></p><p data-as-count role="status" aria-live="polite">Chargement des inscriptions…</p>
       <fieldset><legend>Format</legend><div class="as-download-formats"><label><input type="radio" name="asDownloadFormat" value="xlsx" checked> Excel (.xlsx)</label><label><input type="radio" name="asDownloadFormat" value="pdf"> PDF</label></div></fieldset>
       <p class="muted">Les listes utilisent les données disponibles sur cet appareil.</p><p data-as-error role="alert" class="error"></p><button type="button" data-as-retry hidden>Réessayer</button></main>
@@ -156,13 +166,13 @@
       const chosen=kind();overlay.querySelector('[data-as-activity-wrap]').hidden=chosen!=='activity';
       overlay.querySelector('[data-as-description]').textContent={all:'Une ligne par licencié, avec ses activités AS et sa taille de maillot.',activity:'Les inscriptions effectives, regroupées par activité, avec les créneaux. Les vœux seuls ne sont pas des inscriptions.',missing:'Paiement et/ou certificat médical manquant, avec les activités de chaque élève.'}[chosen];
       const selected={activities:[...overlay.querySelectorAll('[data-as-activity]:checked')].map(input=>input.value),slots:[...overlay.querySelectorAll('[data-as-slot]:checked')].map(input=>input.value),categories:[...overlay.querySelectorAll('[data-as-category]:checked')].map(input=>input.value)};
-      const includeDetails={studentMail:overlay.querySelector('[data-as-student-mail]').checked,parentMail:overlay.querySelector('[data-as-parent-mail]').checked};
+      const includeDetails={category:overlay.querySelector('[data-as-category-column]').checked,studentMail:overlay.querySelector('[data-as-student-mail]').checked,parentMail:overlay.querySelector('[data-as-parent-mail]').checked};
       currentReport=snapshot?report(snapshot,chosen,selected,includeDetails):null;
       download.disabled=loading || !currentReport?.rows.length;
       if(currentReport)count.textContent=currentReport.rows.length?currentReport.context+' à télécharger.':chosen==='missing'?'Aucun dossier incomplet pour cette sélection.':'Aucune inscription pour cette sélection.';
     }
     overlay.querySelectorAll('[name="asDownloadKind"]').forEach(input=>input.onchange=()=>{overlay.querySelectorAll('[data-as-activity],[data-as-slot],[data-as-category]').forEach(c=>c.checked=false);update()});
-    overlay.querySelector('[data-as-student-mail]').onchange=update;overlay.querySelector('[data-as-parent-mail]').onchange=update;
+    overlay.querySelector('[data-as-category-column]').onchange=update;overlay.querySelector('[data-as-student-mail]').onchange=update;overlay.querySelector('[data-as-parent-mail]').onchange=update;
     async function load(){
       const token=++generation;loading=true;snapshot=null;currentReport=null;retry.hidden=true;error.textContent='';count.textContent='Chargement des inscriptions…';update();
       try {
@@ -186,6 +196,6 @@
     };
     update();overlay.querySelector('[data-as-close]').focus();void load();return overlay;
   }
-  const api={createSnapshot,report,pdfCommands,wrap,open};root.EpsAsDownloads=api;
+  const api={createSnapshot,categoryLabel,report,pdfCommands,wrap,open};root.EpsAsDownloads=api;
   if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

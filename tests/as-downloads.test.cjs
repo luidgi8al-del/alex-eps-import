@@ -68,3 +68,12 @@ test('AS PDF wraps long cells, repeats table headings and continues giant rows w
   assert(pages.length>2);assert(pages.every(p=>p.includes('Classe / Division')));assert(pages.join('').includes('NOM 119'));
   for(const page of pages)for(const m of page.matchAll(/ ([\d.]+) Td/g))assert(Number(m[1])>=18 && Number(m[1])<=559);
 });
+test('AS optional category column follows the class, gendered, in every list',()=>{
+  const data=fixture();Object.assign(data.students[0],{category:'MINIME',sex:'F'});Object.assign(data.students[1],{category:'CADET',sex:'M'});data.students[2].category='JUNIOR';
+  const s=createSnapshot(data),opt={category:true};
+  const all=report(s,'all','',opt);assert.deepEqual(all.headers.slice(0,5),['Nom','Prénom','Classe / Division','Catégorie','Activités AS']);
+  assert.deepEqual(all.rows.map(r=>r[3]),['Cadet','Minime Fille','Junior(e)']);assert.equal(all.rows[1][4],'Escalade · Volley');
+  const act=report(s,'activity','volley',opt);assert.equal(act.headers[4],'Catégorie');assert.equal(act.rows[0][4],'Minime Fille');
+  const miss=report(s,'missing','',opt);assert.equal(miss.headers[3],'Catégorie');assert.equal(miss.rows[0][5],'Paiement · Certificat médical');
+  assert(!report(s).headers.includes('Catégorie'));
+});
