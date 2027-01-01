@@ -7,7 +7,7 @@ function fixture({draft=false,pending=0,conflicts=[],otherPending=false,online=t
   const context={session:{user_id:'A'},navigator:{onLine:online},alert:message=>alerts.push(message),
     EPSAtelierEPPCS:{hasUnsavedDraft:()=>draft,sync:async()=>calls.push('sync'),getState:()=>({status:{pending:0},conflicts:[]})},
     EPPCSStore:{create:({userId})=>{assert.equal(userId,'A');calls.push('read-current');return{load:async()=>({status:{pending},conflicts}),destroy:()=>calls.push('close-reader')}},hasPendingAllLocal:async()=>{calls.push('read-all');return otherPending}}};
-  vm.createContext(context);vm.runInContext(helper,context);return{context,calls,alerts};
+  vm.createContext(context);vm.runInContext(helper,require('./dialog-bridge.cjs')(context));return{context,calls,alerts};
 }
 test('EPPCS : brouillon non enregistré empêche la déconnexion avant tout envoi',async()=>{
   const f=fixture({draft:true});assert.equal(await f.context.verifierAtelierEPPCSAvantDeconnexion(),false);

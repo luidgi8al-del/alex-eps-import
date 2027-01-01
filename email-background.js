@@ -157,7 +157,7 @@
     }
     if (job.status === 'paused') {
       const reste = Math.max(0, Number(job.total || 0) - Number(job.eps_email_campaigns?.sent_count || 0));
-      if (!confirm(`Fermer sans reprendre ? Les ${reste} e-mail(s) restant(s) ne partiront pas.`)) return;
+      if (!(await EpsDialog.confirm(`Fermer sans reprendre ? Les ${reste} e-mail(s) restant(s) ne partiront pas.`))) return;
     }
     etat.jobs = etat.jobs.filter(item => item.campaign_id !== job.campaign_id);
     afficher();
@@ -175,7 +175,7 @@
       const bilan = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(bilan.error || 'La reprise a échoué.');
     } catch (erreur) {
-      alert(erreur.message || 'La reprise a échoué. Réessayez plus tard.');
+      EpsDialog.alert(erreur.message || 'La reprise a échoué. Réessayez plus tard.');
     }
     actualiser();
   }

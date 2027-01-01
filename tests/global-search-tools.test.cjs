@@ -19,7 +19,7 @@ function fixture(extra = {}) {
     openTool: async (name, target, options) => { calls.push(['open', name]); target.__epsSearchOpenToken = options.searchRequest; target.style.display = 'block'; target.innerHTML = 'Rendered'; },
     ...extra
   });
-  vm.runInContext(toolCode, context);
+  vm.runInContext(toolCode,require('./dialog-bridge.cjs')(context));
   return { context, calls, panel, api: context.EpsGlobalSearchTools };
 }
 test('3x500 search directly selects the established running-series test', async () => {
@@ -80,7 +80,7 @@ test('a normal tool opening during a search render is refused before any state r
   let alerts = 0, resets = 0;
   const context = vm.createContext({ EpsGlobalSearchTools: { canOpen: () => false },
     EpsToolSave: { reset: () => resets++ }, alert: () => alerts++ });
-  vm.runInContext(open, context);
+  vm.runInContext(open,require('./dialog-bridge.cjs')(context));
   assert.equal(context.openTool('timers'), false);
   assert.equal(resets, 0);
   assert.equal(alerts, 1);
@@ -94,7 +94,7 @@ test('a delayed Teams search cannot paint over a newer panel after cancellation 
     const context = vm.createContext({ session: { user_id: 'teacher' }, toolPanel: original,
       SUPABASE_URL: 'https://example.invalid', toolHeader: () => 'Loading', bindToolClose: () => {},
       apiFetch: () => new Promise(resolve => { release = resolve; }) });
-    vm.runInContext(fs.readFileSync(path.join(root, 'teams-saved-web.js'), 'utf8'), context);
+    vm.runInContext(fs.readFileSync(path.join(root, 'teams-saved-web.js'), 'utf8'),require('./dialog-bridge.cjs')(context));
     const pending = context.renderTeamsTool({ isCurrent: () => true });
     if (changeAccount) context.session = { user_id: 'other' };
     else context.toolPanel = replacement;
@@ -114,7 +114,7 @@ test('a delayed Swim search cannot draw after its panel token or account changes
     const context = vm.createContext({ session: { user_id: 'teacher' }, toolPanel: panel, toolClassId: 'class-a',
       loadToolClasses: () => new Promise(resolve => { release = resolve; }),
       loadToolStudents: async () => { rosterReads++; }, drawSwimCertificate: () => { draws++; } });
-    vm.runInContext(render, context);
+    vm.runInContext(render,require('./dialog-bridge.cjs')(context));
     const pending = context.renderSwimCertificate();
     if (changeAccount) context.session = { user_id: 'other' };
     else panel.__epsSearchOpenToken = {};

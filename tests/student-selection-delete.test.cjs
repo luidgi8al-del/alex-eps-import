@@ -12,7 +12,7 @@ function harness(overrides={}){
     supprimerLigne:async(table,id)=>{deleted.push([table,id]);return{ok:true}},
     alert:message=>alerts.push(message),confirm:message=>{confirms.push(message);return true},renderUnssTab:()=>{},...overrides
   });
-  vm.runInContext(code,context);
+  vm.runInContext(code,require('./dialog-bridge.cjs')(context));
   return{context,deleted,alerts,confirms,reads,run:()=>context.supprimerSelectionRepertoire()};
 }
 test('selection deletion never expands to a division, visible rows or the entire directory',async()=>{

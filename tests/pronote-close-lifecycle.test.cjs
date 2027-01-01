@@ -19,7 +19,7 @@ function harness(extra = {}) {
   const ctx = vm.createContext({window, location: {origin: 'https://eps.test'},
     setTimeout: (fn, delay) => {timers.set(++nextTimer, {fn, delay}); return nextTimer;},
     clearTimeout: id => timers.delete(id), alert: text => alerts.push(text), ...extra});
-  vm.runInContext(helpers, ctx);
+  vm.runInContext(helpers,require('./dialog-bridge.cjs')(ctx));
   const reply = (request, response = {ok: true}, overrides = {}) => {
     const event = {source: window, origin: 'https://eps.test', data: {type: request.type.replace('_REQUEST', '_RESULT'), requestId: request.requestId, ...response}, ...overrides};
     [...listeners].forEach(fn => fn(event));
@@ -123,7 +123,7 @@ async function start(h) {
     const button = {textContent: 'Exporter', disabled: false, isConnected: true};
     const h = harness({document: {getElementById: id => id === 'exportPronoteBtn' ? button : null},
       flushEvaluationScoreSaves: () => saving, pronoteTransferData: () => {throw Error('must not export a closed evaluation');}});
-    vm.runInContext(starter, h.ctx);
+    vm.runInContext(starter,require('./dialog-bridge.cjs')(h.ctx));
     const opening = h.ctx.startPronoteSplitScreen();
     const closing = h.ctx.returnFromPronoteTransfer();
     h.reply(h.messages.at(-1), {ok: true}); await closing;

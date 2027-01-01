@@ -195,7 +195,9 @@
       settingsSection("periodSection","Réglage des périodes",`<p>Choisis 3, 4 ou 5 périodes pour chaque niveau, comme dans l’application.</p>${grades.map(grade=>`<div class="settingsPeriodRow"><span>${esc(GRADE_LABELS[grade])}</span><div role="group" aria-label="Périodes ${esc(GRADE_LABELS[grade])}">${[3,4,5].map(n=>`<button type="button" class="periodChoice ${n===periodCountForLevel(grade,prefs)?"selected":""}" data-grade="${grade}" data-count="${n}" aria-pressed="${n===periodCountForLevel(grade,prefs)}">${n}</button>`).join("")}</div></div>`).join("")}<button id="savePeriodsBtn">Enregistrer les périodes</button>`)+
       settingsSection("visualSection","Visuel",`<div class="row"><button id="basicVisualBtn" class="${profilePayload(prefs).interactiveHomeEnabled==="false"?"":"secondary"}">Visuel basique</button><button id="interactiveVisualBtn" class="${profilePayload(prefs).interactiveHomeEnabled==="true"?"":"secondary"}">Visuel interactif</button></div>
         <p class="muted" style="margin:14px 0 6px">Couleurs des professeurs dans le Planning global EPS. Ce choix ne vaut que sur cet appareil.</p>
-        <div class="row"><button id="palettePaleBtn" class="${prefs.planningPaletteVive?"secondary":""}">Couleurs claires</button><button id="paletteViveBtn" class="${prefs.planningPaletteVive?"":"secondary"}">Couleurs vives</button></div>`)+
+        <div class="row"><button id="palettePaleBtn" class="${prefs.planningPaletteVive?"secondary":""}">Couleurs claires</button><button id="paletteViveBtn" class="${prefs.planningPaletteVive?"":"secondary"}">Couleurs vives</button></div>
+        <p class="muted" style="margin:14px 0 6px">Mode sombre : il suit le réglage du téléphone ou de l’ordinateur. Ce choix ne vaut que sur cet appareil.</p>
+        <div class="row"><button id="themeSystemBtn" class="${localStorage.getItem("eps-theme")==="light"?"secondary":""}">Suivre le téléphone</button><button id="themeLightBtn" class="${localStorage.getItem("eps-theme")==="light"?"":"secondary"}">Toujours clair</button></div>`)+
       settingsSection("weatherSettingsSection","Météo de l’accueil",`<button type="button" id="toggleHomeWeatherBtn" aria-pressed="${weatherEnabled()}">${weatherEnabled()?"Masquer la météo":"Afficher la météo"}</button><p>Ville actuelle : <strong>${settingsEscape(weatherCity()?.name || "Non réglée")}</strong></p><form id="settingsWeatherForm"><label for="settingsWeatherCity">Ville<input id="settingsWeatherCity" placeholder="Ex. Marrakech" minlength="2" maxlength="100" required autocomplete="off"></label><button type="submit">Rechercher</button></form><div id="settingsWeatherResults" class="weatherSearchResults" aria-live="polite"></div><p class="muted">La ville recherchée est transmise à Open-Meteo. Aucune localisation GPS ni donnée scolaire n’est utilisée.</p>`)+
       `<p id="settingsOk" role="status" aria-live="polite"></p>`;
     renderInstitutionCard();
@@ -307,7 +309,7 @@
     });
     document.querySelectorAll(".cancelPendingInviteBtn").forEach(button=>button.onclick=async()=>{
       const row=button.closest("[data-pending-email]"), email=row.dataset.pendingEmail;
-      if(!confirm(`Annuler la réservation de ${email} ? Aucun mail ne lui a été envoyé.`))return;
+      if(!(await EpsDialog.confirm(`Annuler la réservation de ${email} ? Aucun mail ne lui a été envoyé.`)))return;
       button.disabled=true;
       try{
         const result=await teamAdminAction({action:"cancel_invite",email});
@@ -324,7 +326,7 @@
       finally{ button.disabled=false; }
     });
     document.querySelectorAll(".resetTeacherPasswordBtn").forEach(button=>button.onclick=async()=>{button.disabled=true;try{const result=await teamAdminAction({action:"reset_password",target_id:button.closest(".teacherAdminRow").dataset.teacherId});document.getElementById("settingsOk").textContent=result.message;}catch(e){document.getElementById("settingsOk").textContent=e.message;}finally{button.disabled=false;}});
-    document.querySelectorAll(".deleteTeacherBtn").forEach(button=>button.onclick=async()=>{const row=button.closest(".teacherAdminRow"),name=row.querySelector("strong").textContent;if(!confirm(`Supprimer définitivement le compte de ${name} et toutes ses données personnelles ? Les groupes et appels AS seront conservés.`))return;button.disabled=true;try{const result=await teamAdminAction({action:"delete",target_id:row.dataset.teacherId,confirm:true});row.remove();document.getElementById("settingsOk").textContent=result.message;}catch(e){document.getElementById("settingsOk").textContent=e.message;}finally{button.disabled=false;}});
+    document.querySelectorAll(".deleteTeacherBtn").forEach(button=>button.onclick=async()=>{const row=button.closest(".teacherAdminRow"),name=row.querySelector("strong").textContent;if(!(await EpsDialog.confirm(`Supprimer définitivement le compte de ${name} et toutes ses données personnelles ? Les groupes et appels AS seront conservés.`)))return;button.disabled=true;try{const result=await teamAdminAction({action:"delete",target_id:row.dataset.teacherId,confirm:true});row.remove();document.getElementById("settingsOk").textContent=result.message;}catch(e){document.getElementById("settingsOk").textContent=e.message;}finally{button.disabled=false;}});
     bind("settingsLogoutBtn",()=>document.getElementById("logoutBtn").click());
     bind("logoutAndEraseBtn",deconnecterEtEffacerCetAppareil);
     bind("settingsInstitutionBtn",async()=>{
@@ -374,6 +376,11 @@
       if(typeof renderPlanningTab==="function" && document.getElementById("planningGrid")) renderPlanningTab();
       return openSettings();
     });
+    for(const [id,light] of [["themeSystemBtn",false],["themeLightBtn",true]]) bind(id,()=>{
+      if(light)localStorage.setItem("eps-theme","light");else localStorage.removeItem("eps-theme");
+      document.documentElement.classList.toggle("eps-force-light",light);
+      return openSettings();
+    });
     bind("setPinBtn",()=>{const pin=document.getElementById("settingsPin").value;if(!/^\d{4,8}$/.test(pin))throw Error("Saisis entre 4 et 8 chiffres.");savePrefs({...loadPrefs(),pin});return openSettings();});
     bind("removePinBtn",()=>{const next=loadPrefs();delete next.pin;savePrefs(next);return openSettings();});
     bind("resetPersonalBtn",()=>resetSettingsData(false));bind("resetSchoolBtn",()=>resetSettingsData(true));
@@ -397,7 +404,7 @@
   }
   async function resetSettingsData(shared) {
     if(shared && !currentInstitution) throw Error("Un établissement rattaché est nécessaire.");
-    if(!confirm(shared?`Supprimer les données partagées de ${currentInstitution.name} pour tous les professeurs ? Action irréversible.`:"Supprimer mes classes, élèves, plannings, cours et évaluations ? Les données des collègues ne seront pas touchées. Action irréversible."))return;
+    if(!(await EpsDialog.confirm(shared?`Supprimer les données partagées de ${currentInstitution.name} pour tous les professeurs ? Action irréversible.`:"Supprimer mes classes, élèves, plannings, cours et évaluations ? Les données des collègues ne seront pas touchées. Action irréversible.")))return;
     const rpc=shared?"reset_institution_eps_data":"reset_my_eps_data";
     const res=await apiFetch(`${SUPABASE_URL}/rest/v1/rpc/${rpc}`,{method:"POST",body:JSON.stringify(shared?{p_confirmation_code:currentInstitution.code}:{})});
     if(!res.ok) throw Error("Réinitialisation non confirmée. Aucune remise à zéro locale effectuée.");

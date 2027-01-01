@@ -279,8 +279,8 @@
   }
 
   async function openAnnualExcelImport() {
-    if (importRunning) { alert('Un import est déjà en cours.'); return; }
-    if (typeof planningAdminMode === 'function' && !planningAdminMode()) { alert("Cet import est réservé à l'administrateur."); return; }
+    if (importRunning) { EpsDialog.alert('Un import est déjà en cours.'); return; }
+    if (typeof planningAdminMode === 'function' && !planningAdminMode()) { EpsDialog.alert("Cet import est réservé à l'administrateur."); return; }
     importRunning = true;
     try {
       let plan = buildPlan(await loadContext());
@@ -291,16 +291,16 @@
       const before = planText(plan);
       plan = buildPlan(await loadContext());
       if (planText(plan).replace(/[0-9a-f-]{36}/g, '') !== before.replace(/[0-9a-f-]{36}/g, '')) {
-        alert('Le planning a changé pendant la vérification. Rien n\'a été écrit : relancez l\'import pour voir la nouvelle liste.');
+        EpsDialog.alert('Le planning a changé pendant la vérification. Rien n\'a été écrit : relancez l\'import pour voir la nouvelle liste.');
         return;
       }
       const counts = await writePlan(plan);
       try { await modeHorsConnexion?.synchroniser(); } catch {}
       try { await loadPlanningSlots(); await loadPlanningActivities(); await loadPlanningCommunity(); } catch {}
-      alert(`Import terminé : ${counts.classes} classe(s), ${counts.slots} créneau(x), ${counts.activities} activité(s), ${counts.students} élève(s).`);
+      EpsDialog.alert(`Import terminé : ${counts.classes} classe(s), ${counts.slots} créneau(x), ${counts.activities} activité(s), ${counts.students} élève(s).`);
       if (typeof loadAnnualPlan === 'function') await loadAnnualPlan({ silent: true });
     } catch (error) {
-      alert(`Import interrompu : ${error?.message || error}`);
+      EpsDialog.alert(`Import interrompu : ${error?.message || error}`);
     } finally {
       importRunning = false;
     }

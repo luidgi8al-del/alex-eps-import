@@ -295,7 +295,7 @@ async function openUnssDatePanel(event) {
     const elementsManquants = [];
     if (!accompagnateurs.length) elementsManquants.push("aucun professeur accompagnateur");
     if (!participantsSelectionnes.size&&!forAdministration) elementsManquants.push("aucun élève participant");
-    if (elementsManquants.length && !confirm(`Cette fiche comporte ${elementsManquants.join(" et ")}.\n\nL’enregistrer quand même ?`)) {
+    if (elementsManquants.length && !(await EpsDialog.confirm(`Cette fiche comporte ${elementsManquants.join(" et ")}.\n\nL’enregistrer quand même ?`))) {
       error.textContent = "Complétez les accompagnateurs ou les participants avant d’enregistrer.";
       return;
     }
@@ -320,13 +320,13 @@ async function openUnssDatePanel(event) {
     if (forAdministration) {
       if (details.ficheValidee !== undefined) { nouveauxDetails.ficheValidee = details.ficheValidee; nouveauxDetails.ficheValideeLe = details.ficheValideeLe; }
     } else {
-      const toutEstBon = confirm("La fiche de cette date est-elle complète ?\n\nOK : tout est bon, l’alerte « à remplir » disparaît.\nAnnuler : il manque des choses, l’alerte reste.");
+      const toutEstBon = (await EpsDialog.confirm("La fiche de cette date est-elle complète ?\n\nOK : tout est bon, l’alerte « à remplir » disparaît.\nAnnuler : il manque des choses, l’alerte reste."));
       nouveauxDetails.ficheValidee = toutEstBon;
       nouveauxDetails.ficheValideeLe = new Date().toISOString();
     }
     const millis = new Date(date + "T12:00:00").getTime();
     const conflits = conflitsDateAs(millis, event?.id);
-    if (conflits.length && (!forAdministration || !event || date!==new Date(Number(event.start_date_epoch_millis)).toISOString().slice(0,10)) && !confirm(`Conflit de calendrier le ${new Date(millis).toLocaleDateString("fr-FR")} :\n\n• ${conflits.join("\n• ")}\n\nEnregistrer quand même cette date AS ?`)) {
+    if (conflits.length && (!forAdministration || !event || date!==new Date(Number(event.start_date_epoch_millis)).toISOString().slice(0,10)) && !(await EpsDialog.confirm(`Conflit de calendrier le ${new Date(millis).toLocaleDateString("fr-FR")} :\n\n• ${conflits.join("\n• ")}\n\nEnregistrer quand même cette date AS ?`))) {
       error.textContent = "Enregistrement annulé : choisissez une autre date ou confirmez le conflit.";
       return;
     }
@@ -337,7 +337,7 @@ async function openUnssDatePanel(event) {
   document.getElementById("asDateSave").onclick=()=>saveDateAs();
   document.getElementById("asDateDelete")?.addEventListener("click", async () => {
     if(!gestionAutorisee)return;
-    if (!confirm(`Supprimer la date AS « ${event.label} » ?`)) return;
+    if (!(await EpsDialog.confirm(`Supprimer la date AS « ${event.label} » ?`))) return;
     await supprimerLigne("institution_calendar_events", event.id); await loadUnssDates(); if (typeof loadInstitutionCalendar === "function") await loadInstitutionCalendar(); fermerFenetreUnss(); renderUnssDatesTab();
   });
 }

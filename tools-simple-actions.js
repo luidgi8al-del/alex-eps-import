@@ -16,9 +16,9 @@
   if(saved)set(saved.payload);
   const footer=document.createElement('section');footer.innerHTML=W.actions();host.append(footer);const find=id=>footer.querySelector('#'+id);
   find('wfSave').onclick=async()=>{const name=prompt('Nom du travail',title);if(!name)return;const b=find('wfSave');b.disabled=true;try{const saved=await EpsToolWorks.save(type,name,{...get(),id,createdAt},{classId:cls?.value||null,period:+period?.value||1});id=saved.id;title=saved.title;createdAt=saved.createdAt;find('wfStatus').textContent='Enregistré.'}catch(e){find('wfStatus').textContent='Enregistrement impossible : '+e.message}finally{b.disabled=false}};
-  find('wfNew').onclick=()=>{if(confirm('Nouvelle saisie ? Enregistrez auparavant le travail à conserver.')){set({});id=null;createdAt=null}};
+  find('wfNew').onclick=async ()=>{if((await EpsDialog.confirm('Nouvelle saisie ? Enregistrez auparavant le travail à conserver.'))){set({});id=null;createdAt=null}};
   find('wfResume').onclick=()=>EpsToolWorks.library(type,def.title,w=>render(type,w));
-  find('wfReset').onclick=()=>{if(!confirm('Réinitialiser la saisie courante ? Les travaux enregistrés sont conservés.'))return;const before=get();set({});const expected=JSON.stringify(get()),classValue=cls?.value;W.offerUndo(()=>{if(!host.contains(footer)||session?.user_id!==owner||cls?.value!==classValue||JSON.stringify(get())!==expected)throw Error('La saisie a changé depuis.');set(before)})};
+  find('wfReset').onclick=async ()=>{if(!(await EpsDialog.confirm('Réinitialiser la saisie courante ? Les travaux enregistrés sont conservés.')))return;const before=get();set({});const expected=JSON.stringify(get()),classValue=cls?.value;W.offerUndo(()=>{if(!host.contains(footer)||session?.user_id!==owner||cls?.value!==classValue||JSON.stringify(get())!==expected)throw Error('La saisie a changé depuis.');set(before)})};
   find('wfExport').onclick=()=>{};
   EpsToolActionMenus.register(find('wfSave').closest('.tool-savebar'),{document:()=>{const payload=get();return{title:def.title,context:cls?.selectedOptions[0]?.textContent||'Usage libre',headers:def.headers,rows:[type==='random'?[payload.result]:[...def.fields.map(key=>payload.fields[key]),payload.result]]}}});
  }

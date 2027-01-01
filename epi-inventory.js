@@ -53,7 +53,7 @@ function epiQrSvg(item){
 }
 function epiDownload(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function epiLabelHtml(items){return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Étiquettes EPI EPS LVH</title><style>@page{size:A4;margin:10mm}body{font-family:Arial;color:#000}.labels{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.label{break-inside:avoid;border:1px solid #bbb;text-align:center;padding:3mm}svg{width:38mm;height:38mm;display:block;margin:auto}b{font-size:16px}small{display:block;font-size:10px}h1,button{font-size:16px}@media print{h1,button{display:none}}</style><h1>EPS LVH · Étiquettes matériel</h1><button onclick="window.print()">Imprimer / enregistrer en PDF</button><div class="labels">${items.filter(i=>!i.deleted).map(i=>`<div class="label">${epiQrSvg(i)}<b>${equipmentText(i.internal_id)}</b><small>EPS LVH · ${equipmentText((EPI_CATEGORIES.find(c=>c[0]===i.category)||['','EPI'])[1])}</small></div>`).join('')}</div></html>`;}
-function downloadEpiLabels(items){try{epiDownload(new Blob([epiLabelHtml(items)],{type:'text/html;charset=utf-8'}),'EPS-LVH-etiquettes-EPI.html');}catch{alert('Impossible de générer les étiquettes. Réouvrez la fiche et réessayez.');}}
+function downloadEpiLabels(items){try{epiDownload(new Blob([epiLabelHtml(items)],{type:'text/html;charset=utf-8'}),'EPS-LVH-etiquettes-EPI.html');}catch{EpsDialog.alert('Impossible de générer les étiquettes. Réouvrez la fiche et réessayez.');}}
 
 function showEpiQr(item){
   const host=document.getElementById('epiQrCanvas');if(!host)return;

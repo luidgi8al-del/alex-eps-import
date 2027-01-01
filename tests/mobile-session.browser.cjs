@@ -17,7 +17,7 @@ const server = http.createServer((req,res)=>{
       await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
       await context.addInitScript({content:`const storageSet=Storage.prototype.setItem;\n${fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')}\nStorage.prototype.setItem=storageSet;`});
       if(standalone)await context.addInitScript(()=>{const original=window.matchMedia;window.matchMedia=q=>q==='(display-mode: standalone)'?{matches:true,media:q,addEventListener(){},removeEventListener(){}}:original.call(window,q)});
-      const page=await context.newPage(),errors=[];
+      await context.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const page=await context.newPage(),errors=[];
       page.setDefaultTimeout(12000);
       page.on('pageerror',e=>errors.push(e.message));
       page.on('dialog',d=>d.accept(d.type()==='prompt'?'Groupe essai':undefined));

@@ -39,11 +39,11 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/ep-test') {
     res.setHeader('Content-Type','text/html; charset=utf-8');
     const hooks='const originalEPPCSStore=window.EPPCSStore;window.EPPCSStore={...originalEPPCSStore,create(options){const api=originalEPPCSStore.create(options);return {...api,async load(){const held=window.holdLoadAt>0&&--window.holdLoadAt===0;const value=await api.load();if(held){window.loadHeld=true;await new Promise(resolve=>window.releaseLoad=()=>{window.loadHeld=false;resolve();});}return value;}};}};';
-    return res.end('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/eppcs.css"><style>body{margin:0;padding:12px}#app{max-width:1280px;margin:auto}</style></head><body><div id="app"></div><script>var session=JSON.parse(localStorage.getItem("test-session"));var SUPABASE_URL=location.origin;var SUPABASE_KEY="test-key";async function renouvelerSession(){return true;}</script><script src="/eppcs-store.js"></script><script>'+hooks+'</script><script src="/eppcs-lesson-model.js"></script><script src="/eppcs-ui.js"></script><script src="/eppcs.js"></script><script>EPSAtelierEPPCS.open(document.getElementById("app"));navigator.serviceWorker.register("/ep-test-sw.js");</script></body></html>');
+    return res.end('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles/site.css"><link rel="stylesheet" href="/styles/eppcs.css"><style>body{margin:0;padding:12px}#app{max-width:1280px;margin:auto}</style></head><body><div id="app"></div><script>var session=JSON.parse(localStorage.getItem("test-session"));var SUPABASE_URL=location.origin;var SUPABASE_KEY="test-key";async function renouvelerSession(){return true;}</script><script src="/eps-dialogs.js"></script><script src="/eppcs-store.js"></script><script>'+hooks+'</script><script src="/eppcs-lesson-model.js"></script><script src="/eppcs-ui.js"></script><script src="/eppcs.js"></script><script>EPSAtelierEPPCS.open(document.getElementById("app"));navigator.serviceWorker.register("/ep-test-sw.js");</script></body></html>');
   }
   if(url.pathname==='/ep-test-sw.js') {
     res.setHeader('Content-Type','text/javascript');
-    return res.end('self.addEventListener("install",e=>{e.waitUntil(caches.open("eppcs-synthetic-test").then(c=>c.addAll(["/ep-test","/styles/site.css","/styles/eppcs.css","/eppcs-store.js","/eppcs-lesson-model.js","/eppcs-ui.js","/eppcs.js"])).then(()=>self.skipWaiting()))});self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));self.addEventListener("fetch",e=>{if(!new URL(e.request.url).pathname.startsWith("/rest/"))e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)))})');
+    return res.end('self.addEventListener("install",e=>{e.waitUntil(caches.open("eppcs-synthetic-test").then(c=>c.addAll(["/ep-test","/styles/site.css","/styles/eppcs.css","/eps-dialogs.js","/eppcs-store.js","/eppcs-lesson-model.js","/eppcs-ui.js","/eppcs.js"])).then(()=>self.skipWaiting()))});self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));self.addEventListener("fetch",e=>{if(!new URL(e.request.url).pathname.startsWith("/rest/"))e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)))})');
   }
   const file=path.resolve(root,'.'+url.pathname);if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
   fs.readFile(file,(error,bytes)=>{res.writeHead(error?404:200,{'Content-Type':file.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});res.end(error?'':bytes);});
@@ -81,7 +81,7 @@ async function assertCompactBar(page,width){
       const owner='teacher-a-'+width,other='teacher-b-'+width;
       const context=await browser.newContext({viewport:{width,height:900}});
       await context.addInitScript(owner=>{if(!localStorage.getItem('test-session'))localStorage.setItem('test-session',JSON.stringify({user_id:owner,access_token:'token-'+owner}));},owner);
-      const page=await context.newPage(),errors=[];
+      await context.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const page=await context.newPage(),errors=[];
       page.on('pageerror',error=>errors.push(error.message));
       page.on('dialog',dialog=>dialog.accept());
       await page.goto(origin+'/ep-test#cours');
@@ -154,7 +154,7 @@ async function assertCompactBar(page,width){
       await noteTab(page);assert.equal(await page.locator('[data-ep-note-text]').inputValue(),'Ma version hors connexion — '+width);
       // Second browser tab updates the same IndexedDB while this editor is open.
       await page.locator('[data-ep-note-text]').fill('Saisie concurrente du premier onglet — '+width);
-      const second=await context.newPage();await second.goto(origin+'/ep-test#cours');await noteTab(second);
+      const second=await context.newPage(); await second.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});await second.goto(origin+'/ep-test#cours');await noteTab(second);
       await second.locator('[data-ep-note-text]').fill('Modification depuis le second onglet — '+width);
       await second.locator('[data-ep-action="save-notes"]').click();await waitClean(second,'Modification depuis le second onglet — '+width);
       await page.locator('[data-ep-action="save-notes"]').click();
@@ -174,7 +174,7 @@ async function assertCompactBar(page,width){
       for(const width of [390,1280]){
         const owner='teacher-a-'+(10000+width),context=await browser.newContext({viewport:{width,height:900}});
         await context.addInitScript(owner=>localStorage.setItem('test-session',JSON.stringify({user_id:owner,access_token:'token-'+owner})),owner);
-        const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+        await context.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
         await page.goto(origin+'/ep-test#cours');await waitClean(page);
         await page.locator('[data-eppcs-file]').setInputFiles({name:path.basename(packagePath),mimeType:'application/json',buffer:raw});
         await page.locator('[data-ep-course]').first().waitFor();await waitClean(page);

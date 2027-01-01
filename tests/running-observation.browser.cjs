@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURICom
  for(const width of [1280,390,320]){
   const c=await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await c.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
-  const p=await c.newPage(),errors=[],classWarnings=[];let cancelClassChange=false,cancelDistanceChange=false;
+  await c.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const p=await c.newPage(),errors=[],classWarnings=[];let cancelClassChange=false,cancelDistanceChange=false;
   p.setDefaultTimeout(15000);p.setDefaultNavigationTimeout(20000);
   p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{if(d.message().startsWith('Changer de distance')&&cancelDistanceChange)return d.dismiss();if(d.message().startsWith('Changer de classe')){classWarnings.push(d.message());if(cancelClassChange)return d.dismiss()}return d.accept(d.type()==='prompt'?'Observation test':undefined)});
   await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);

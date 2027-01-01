@@ -109,7 +109,7 @@ document.getElementById("authSubmitBtn").addEventListener("click", async () => {
 async function verifierAtelierEPPCSAvantDeconnexion(effacer = false) {
   const atelier = globalThis.EPSAtelierEPPCS;
   if (atelier?.hasUnsavedDraft?.()) {
-    alert(`${effacer ? 'Effacement' : 'Déconnexion'} annulé${effacer ? '' : 'e'} : une note EPPCS n’est pas encore enregistrée.\n\nRevenez dans Cours → Atelier EPPCS et choisissez « Enregistrer mes notes » pour la conserver, puis réessayez.`);
+    EpsDialog.alert(`${effacer ? 'Effacement' : 'Déconnexion'} annulé${effacer ? '' : 'e'} : une note EPPCS n’est pas encore enregistrée.\n\nRevenez dans Cours → Atelier EPPCS et choisissez « Enregistrer mes notes » pour la conserver, puis réessayez.`);
     return false;
   }
   const lireEtatEPPCS = async () => {
@@ -127,11 +127,11 @@ async function verifierAtelierEPPCSAvantDeconnexion(effacer = false) {
   // Supabase supplémentaire (ou sa temporisation) à chaque déconnexion.
   if (navigator.onLine && atelierUtilise) { await atelier?.sync?.(); state = await lireEtatEPPCS(); }
   if (state?.status?.pending || state?.conflicts?.length) {
-    alert(`${effacer ? 'Effacement' : 'Déconnexion'} annulé${effacer ? '' : 'e'} : des cours ou notes EPPCS attendent leur envoi, ou deux versions restent à départager.\n\nLes données sont conservées sur cet appareil. Ouvrez Cours → Atelier EPPCS pour consulter l’état de l’envoi et conserver une sauvegarde.`);
+    EpsDialog.alert(`${effacer ? 'Effacement' : 'Déconnexion'} annulé${effacer ? '' : 'e'} : des cours ou notes EPPCS attendent leur envoi, ou deux versions restent à départager.\n\nLes données sont conservées sur cet appareil. Ouvrez Cours → Atelier EPPCS pour consulter l’état de l’envoi et conserver une sauvegarde.`);
     return false;
   }
   if (effacer && await globalThis.EPPCSStore?.hasPendingAllLocal()) {
-    alert('Effacement annulé : une autre copie EPPCS de cet appareil contient des modifications non synchronisées.\n\nAucune copie n’a été effacée. Connectez-vous au compte concerné pour terminer l’envoi et conserver une sauvegarde.');
+    EpsDialog.alert('Effacement annulé : une autre copie EPPCS de cet appareil contient des modifications non synchronisées.\n\nAucune copie n’a été effacée. Connectez-vous au compte concerné pour terminer l’envoi et conserver une sauvegarde.');
     return false;
   }
   return true;
@@ -156,12 +156,12 @@ async function deconnecterEnSecurite() {
           pending ? `${pending} modification${pending > 1 ? 's' : ''} à envoyer` : '',
           conflicts ? `${conflicts} conflit${conflicts > 1 ? 's' : ''} à régler` : ''
         ].filter(Boolean).join(' et ');
-        alert(`Déconnexion annulée : ${details}.\n\nVos saisies restent conservées sur cet appareil. ${navigator.onLine ? 'Ouvrez Réglage → Compte web / synchronisation pour terminer.' : 'Reconnectez Internet, puis attendez le voyant vert avant de vous déconnecter.'}`);
+        EpsDialog.alert(`Déconnexion annulée : ${details}.\n\nVos saisies restent conservées sur cet appareil. ${navigator.onLine ? 'Ouvrez Réglage → Compte web / synchronisation pour terminer.' : 'Reconnectez Internet, puis attendez le voyant vert avant de vous déconnecter.'}`);
         return false;
       }
     }
   } catch (error) {
-    alert(`Déconnexion annulée : la copie locale n’a pas pu être vérifiée.\n\nVos données sont conservées. Réessayez ou vérifiez Réglage → Compte web / synchronisation.`);
+    EpsDialog.alert(`Déconnexion annulée : la copie locale n’a pas pu être vérifiée.\n\nVos données sont conservées. Réessayez ou vérifiez Réglage → Compte web / synchronisation.`);
     return false;
   } finally { bouton.disabled = false; }
   // La session est fermée, mais la copie hors connexion propre à ce compte reste sur l'appareil.
@@ -175,7 +175,7 @@ async function deconnecterEnSecurite() {
 document.getElementById("logoutBtn").addEventListener("click", deconnecterEnSecurite);
 
 async function deconnecterEtEffacerCetAppareil() {
-  if (!confirm("Effacer toutes les copies hors connexion enregistrées sur cet appareil ?\n\nLes données déjà synchronisées resteront sur le serveur. Cette action est destinée à un ordinateur perdu, prêté ou partagé.")) return false;
+  if (!(await EpsDialog.confirm("Effacer toutes les copies hors connexion enregistrées sur cet appareil ?\n\nLes données déjà synchronisées resteront sur le serveur. Cette action est destinée à un ordinateur perdu, prêté ou partagé."))) return false;
   try {
     if (!await verifierAtelierEPPCSAvantDeconnexion(true)) return false;
     const copieLocale = modeHorsConnexion || await demarrerModeHorsConnexion();
@@ -186,7 +186,7 @@ async function deconnecterEtEffacerCetAppareil() {
       ]);
       const pending = await countPendingOperations(), conflicts = await countConflicts();
       if (pending || conflicts) {
-        alert("Effacement annulé : certaines saisies ne sont pas encore envoyées ou un conflit reste à régler. Vos données sont conservées.");
+        EpsDialog.alert("Effacement annulé : certaines saisies ne sont pas encore envoyées ou un conflit reste à régler. Vos données sont conservées.");
         return false;
       }
     }
@@ -202,7 +202,7 @@ async function deconnecterEtEffacerCetAppareil() {
     showAuthView();
     return true;
   } catch (error) {
-    alert("L’effacement n’a pas pu être vérifié. Par sécurité, le compte reste ouvert et les données sont conservées.");
+    EpsDialog.alert("L’effacement n’a pas pu être vérifié. Par sécurité, le compte reste ouvert et les données sont conservées.");
     return false;
   }
 }
@@ -330,7 +330,7 @@ function renderInstitutionCard() {
       ? ` <span class="muted">Compte administrateur de l’établissement.</span>`
       : ` <button class="secondary" id="institutionLeaveBtn" style="margin-top:10px">Quitter cet établissement</button>`}`;
     if(!isAdministrator) document.getElementById("institutionLeaveBtn").addEventListener("click", async () => {
-      if(!confirm("Quitter cet établissement retirera l’accès au Planning et aux données partagées. Continuer ?"))return;
+      if(!(await EpsDialog.confirm("Quitter cet établissement retirera l’accès au Planning et aux données partagées. Continuer ?")))return;
       await apiFetch(`${SUPABASE_URL}/rest/v1/rpc/leave_institution`, { method: "POST", body: JSON.stringify({}) });
       currentInstitution = null;
       renderInstitutionCard();

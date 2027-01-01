@@ -121,7 +121,7 @@ async function openUnssGroupDetailPanel(group) {
       const membership = memberships.find(m => m.student_id === btn.dataset.removeMember);
       if (membership) {
         try { await supprimerLigne("unss_memberships", membership.id); }
-        catch (erreur) { alert(erreur.message); return; }
+        catch (erreur) { EpsDialog.alert(erreur.message); return; }
       }
       openUnssGroupDetailPanel(group);
     });
@@ -131,7 +131,7 @@ async function openUnssGroupDetailPanel(group) {
   document.getElementById("unssGroupCloseBtn").addEventListener("click", () => fermerFenetreUnss());
   document.getElementById("unssGroupDeleteBtn").addEventListener("click", async () => {
     try { await supprimerLigne("unss_groups", group.id); }
-    catch (erreur) { alert(erreur.message); return; }
+    catch (erreur) { EpsDialog.alert(erreur.message); return; }
     fermerFenetreUnss();
     await loadUnssGroups();
     renderUnssTab();
@@ -239,7 +239,7 @@ async function openUnssAddMemberPanel(group, excludeIds) {
               id: crypto.randomUUID(), user_id: session.user_id, group_id: group.id,
               student_id: el.dataset.addMember, enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString(), deleted: false
             });
-          } catch (erreur) { alert(erreur.message); return; }
+          } catch (erreur) { EpsDialog.alert(erreur.message); return; }
           openUnssGroupDetailPanel(group);
         });
       });
@@ -501,7 +501,7 @@ async function ouvrirElevesCreneau(slot) {
     const ligne = { id: crypto.randomUUID(), user_id: session.user_id, slot_id: slot.id,
       student_id: btn.dataset.ajouterVoeu, enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString(), deleted: false };
     try { await enregistrerLigne("unss_memberships", ligne); }
-    catch (erreur) { btn.disabled = false; alert(erreur.message); return; }
+    catch (erreur) { btn.disabled = false; EpsDialog.alert(erreur.message); return; }
     unssInscriptions.push(ligne);
     ouvrirElevesCreneau(slot);
   }));
@@ -543,7 +543,7 @@ function ouvrirAjoutElevesCreneau(slot) {
       const ligne = { id: crypto.randomUUID(), user_id: session.user_id, slot_id: slot.id,
         student_id: id, enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString(), deleted: false };
       try { await enregistrerLigne("unss_memberships", ligne); }
-      catch (erreur) { alert(erreur.message); return false; }
+      catch (erreur) { EpsDialog.alert(erreur.message); return false; }
       unssInscriptions.push(ligne);
     }
     return true;

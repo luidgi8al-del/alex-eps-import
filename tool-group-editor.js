@@ -50,7 +50,7 @@
       if(!current())return;
       if(choice.mode==='groups'){
         if(!state.groups.length)return;const used=new Set((rosters.get(state)||[]).map(s=>String(state.assignments[s.id]||'')));
-        const empty=state.groups.find(group=>!used.has(String(group.id)));if(empty)return alert(`${empty.name} est vide. Ajoutez un élève ou supprimez ce groupe.`);
+        const empty=state.groups.find(group=>!used.has(String(group.id)));if(empty)return EpsDialog.alert(`${empty.name} est vide. Ajoutez un élève ou supprimez ce groupe.`);
         if(!state.groups.some(g=>String(g.id)===String(state.activeGroup)))state.activeGroup=state.numericGroups?Number(state.groups[0].id):state.groups[0].id;
       }else state.activeGroup=state.numericGroups?0:'';
       if(!state.id&&!state.testSessionId&&!state.sessionId&&!state.createdAt){const period=await globalThis.EpsCompactTools?.periodForClass(state.classId);if(!current())return;if(period)state.period=period;state.createdAt=new Date().toISOString();}
@@ -101,7 +101,7 @@
       undoComposition(state,previous,draw);
     };
     overlay.querySelector('[data-group-delete]')?.addEventListener('click',async()=>{
-      if(!confirm('Supprimer ce groupe ? Les résultats seront conservés.'))return;
+      if(!(await EpsDialog.confirm('Supprimer ce groupe ? Les résultats seront conservés.')))return;
       const previous=structuredClone({groups:state.groups,assignments:state.assignments,activeGroup:state.activeGroup});
       state.assignments=composition(state,id,[]);state.groups=state.groups.filter(g=>String(g.id)!==String(id));if(String(state.activeGroup)===String(id))state.activeGroup='';state.editGroups=false;close();await draw();
       undoComposition(state,previous,draw);

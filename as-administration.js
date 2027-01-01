@@ -145,7 +145,7 @@
       try{
         await prepareTracking();
         const prior=track.status(snapshot),already=kind()==='both'?prior.form&&prior.participants:prior[kind()];
-        if(already&&!confirm('Ce document a déjà été envoyé le '+niceDate(already.sentAt)+'. Voulez-vous le renvoyer ?')){result.textContent='Nouvel envoi annulé.';return;}
+        if(already&&!(await EpsDialog.confirm('Ce document a déjà été envoyé le '+niceDate(already.sentAt)+'. Voulez-vous le renvoyer ?'))){result.textContent='Nouvel envoi annulé.';return;}
         const blob=await getBlob(format),content=await base64(blob);
         if(!current())throw Error('Le compte EPS a changé. Aucun nouvel envoi n’a été lancé.');
         if(blob.size>3*1024*1024)throw Error('Le document dépasse 3 Mo. Téléchargez-le et envoyez-le depuis votre messagerie.');

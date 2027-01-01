@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{try{let file=path.join(root,decodeURI
   const context=await browser.newContext({serviceWorkers:'block'});
   await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
   await context.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
-  const page=await context.newPage();page.on('dialog',dialog=>dialog.accept());await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const page=await context.newPage(); await page.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});page.on('dialog',dialog=>dialog.accept());await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.evaluate(()=>{
     window.schemaTestDb={eps_test_sessions:{},eps_test_results:{}};
     enregistrerLigne=async(table,row)=>{

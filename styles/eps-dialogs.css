@@ -1,0 +1,13 @@
+/* Fenêtres maison (eps-dialogs.js) : même géométrie que les autres fenêtres du site. */
+.eps-dialog-overlay{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(12,33,50,.52);backdrop-filter:blur(2px);animation:epsDialogFade .12s ease-out}
+.eps-dialog{width:min(460px,100%);max-height:min(80vh,640px);overflow:auto;padding:22px 22px 18px;border-radius:22px;background:var(--ui-surface,#fff);color:var(--ui-navy,#15334b);box-shadow:var(--ui-shadow,0 22px 70px rgba(10,43,67,.25));border-top:5px solid var(--ui-blue,#087dca)}
+.eps-dialog-danger{border-top-color:var(--ui-danger,#c83737)}
+.eps-dialog h2{margin:0 0 8px;font-size:1.1rem}
+.eps-dialog p{margin:0;white-space:pre-line;line-height:1.5;font-size:.98rem}
+.eps-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.eps-dialog-actions button{min-height:44px;margin:0;padding:0 18px;border-radius:12px;font-weight:700}
+.eps-dialog-actions .eps-dialog-ok.danger{background:var(--ui-danger,#c83737);border-color:var(--ui-danger,#c83737);color:#fff}
+.eps-dialog-actions button:focus-visible{outline:3px solid var(--ui-blue,#087dca);outline-offset:2px}
+@media (max-width:520px){.eps-dialog-actions{flex-direction:column-reverse}.eps-dialog-actions button{width:100%}}
+@keyframes epsDialogFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.eps-dialog-overlay{animation:none}}

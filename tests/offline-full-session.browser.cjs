@@ -23,7 +23,7 @@ async function launch(offline){
   }
   return fakeFetch(url,opts);
  };`});
- await context.setOffline(offline);const p=await context.newPage();p.setDefaultTimeout(15000);p.on('dialog',d=>d.accept());return p;
+ await context.setOffline(offline);const p=await context.newPage(); await p.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});p.setDefaultTimeout(15000);p.on('dialog',d=>d.accept());return p;
 }
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/index.html`;

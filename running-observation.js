@@ -34,15 +34,15 @@
    EpsToolActionMenus.register(host.querySelector('.tool-savebar'),{document:documentData});
    if(clock)host.querySelectorAll('.common-groups button,.common-groups select,#wfClass,#wfFree,#wfNew,#wfReset,#wfResume,#wfSave').forEach(e=>e.disabled=true);
    host.querySelectorAll('[data-ro-run]').forEach(b=>b.onclick=()=>{if(clock)return;state.run=+b.dataset.roRun;draw()});
-   host.querySelector('#roDistance').onchange=e=>{
+   host.querySelector('#roDistance').onchange=async e=>{
     if(clock)return;const distance=+e.target.value,hasTimes=Object.values(state.values).some(v=>v.runs?.some(r=>r?.first!=null||r?.total!=null));
-    if(hasTimes&&!confirm('Changer de distance effacera les temps et les observations de cette fiche. Les groupes, les observateurs et les travaux enregistrés seront conservés. Continuer ?')){e.target.value=state.distance;return}
+    if(hasTimes&&!(await EpsDialog.confirm('Changer de distance effacera les temps et les observations de cette fiche. Les groupes, les observateurs et les travaux enregistrés seront conservés. Continuer ?'))){e.target.value=state.distance;return}
     state.distance=distance;if(hasTimes)Object.values(state.values).forEach(v=>{v.runs=(v.runs||[]).map(r=>({observerId:r?.observerId||''}))});dirty();draw();
    };
    host.querySelector('#roCount').onchange=e=>{if(clock)return;state.count=+e.target.value;state.run=Math.min(state.run,state.count-1);Object.keys(state.values).forEach(id=>state.values[id]=M().extendRuns(state.values[id],state.count));dirty();draw()};
    host.querySelector('#roDifficulty').oninput=e=>{state.difficulty=+e.target.value;dirty();host.querySelector('#roDifficultyLabel').textContent=state.difficulty+' %';host.querySelectorAll('[data-ro-score]').forEach(el=>{const s=all.find(s=>String(s.id)===el.dataset.roScore);if(s)el.textContent=noteText(s)})};
-   host.querySelector('#roStart').onclick=()=>{if(clock)return;const ids=list.filter(s=>get(s.id).total==null).map(s=>s.id);if(ids.some(id=>get(id).first!=null)){alert('Un passage intermédiaire est déjà relevé. Modifiez ou effacez les temps de cet élève avant un nouveau départ.');return}if(!ids.length)return;clock={start:performance.now(),run:state.run,ids};ticker=setInterval(timer,100);draw()};
-   host.querySelector('#roStop')?.addEventListener('click',()=>{if(!confirm('Arrêter le chrono ? Les passages relevés restent conservés. Vous pourrez modifier les temps incomplets.'))return;halt();draw()});
+   host.querySelector('#roStart').onclick=()=>{if(clock)return;const ids=list.filter(s=>get(s.id).total==null).map(s=>s.id);if(ids.some(id=>get(id).first!=null)){EpsDialog.alert('Un passage intermédiaire est déjà relevé. Modifiez ou effacez les temps de cet élève avant un nouveau départ.');return}if(!ids.length)return;clock={start:performance.now(),run:state.run,ids};ticker=setInterval(timer,100);draw()};
+   host.querySelector('#roStop')?.addEventListener('click',async ()=>{if(!(await EpsDialog.confirm('Arrêter le chrono ? Les passages relevés restent conservés. Vous pourrez modifier les temps incomplets.')))return;halt();draw()});
    host.querySelectorAll('[data-ro-tap]').forEach(b=>b.onclick=()=>{
     if(!alive())return;const id=b.dataset.roTap,r=get(id);
     if(!clock){const d=modal('Mode du coureur',`<p>${esc(studentLabel(all.find(s=>s.id===id)))}</p><p>Mode appliqué à toutes les courses de cet élève.</p><button data-ro-mode="run">Course</button><button data-ro-mode="walk" class="secondary">Marche rapide</button>`);d.querySelectorAll('[data-ro-mode]').forEach(btn=>btn.onclick=()=>{if(!alive())return;state.values[id]??={runs:[]};state.values[id].walking=btn.dataset.roMode==='walk';dirty();d.close();draw()});return}
@@ -54,7 +54,7 @@
    host.querySelectorAll('[data-ro-edit]').forEach(b=>b.onclick=()=>{
     if(clock)return;const id=b.dataset.roEdit,r=get(id),run=state.run,d=modal('Modifier les temps',`<p>Durées en secondes. Le total ${state.distance} m doit être supérieur au passage ${half} m.</p><label>Passage ${half} m<input id="roFirst" type="number" min="0.1" step="0.1" value="${r.first==null?'':Math.round(r.first*10)/10}"></label><label>Total ${state.distance} m<input id="roTotal" type="number" min="0.1" step="0.1" value="${r.total==null?'':Math.round(r.total*10)/10}"></label><p data-error role="alert"></p><button data-apply>Enregistrer les temps</button><button data-clear class="danger">Effacer ces deux temps</button>`);
     d.querySelector('[data-apply]').onclick=()=>{if(!alive())return;const first=+d.querySelector('#roFirst').value,total=+d.querySelector('#roTotal').value;if(!M().complete({first,total})){d.querySelector('[data-error]').textContent='Renseignez deux temps positifs, avec le total supérieur au passage intermédiaire.';return}set(id,{...get(id,run),first,total,validated:false},run);d.close();draw()};
-    d.querySelector('[data-clear]').onclick=()=>{if(!alive()||!confirm('Effacer les temps de cette course pour cet élève ?'))return;set(id,{...get(id,run),first:null,total:null,validated:false},run);d.close();draw()};
+    d.querySelector('[data-clear]').onclick=async ()=>{if(!alive()||!(await EpsDialog.confirm('Effacer les temps de cette course pour cet élève ?')))return;set(id,{...get(id,run),first:null,total:null,validated:false},run);d.close();draw()};
    });
    timer();
   }

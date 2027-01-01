@@ -96,7 +96,8 @@ async function loadGlobalSearchRecords(epoch, owner) {
     ['students','Élèves','id,first_name,last_name,class_id'],
     ['cycles','Cours','id,apsa_name,grade,session_count,class_id'],
     ['equipment','Matériel','id,name,category,location'],
-    ['epi_items','EPI','id,internal_id,manufacturer,model,location']
+    ['epi_items','EPI','id,internal_id,manufacturer,model,location'],
+    ['unss_students','Licenciés AS','id,first_name,last_name,division,licensed']
   ];
   await Promise.all(definitions.map(async ([table,label,fields]) => {
     try {
@@ -128,6 +129,8 @@ async function loadGlobalSearchRecords(epoch, owner) {
   tables.cycles.forEach(c => add('course',c.id,'Cours',c.apsa_name,[classes.get(String(c.class_id)), (typeof GRADE_LABELS !== 'undefined' && GRADE_LABELS[c.grade]) || c.grade, (c.session_count || 0) + ' séances'].filter(Boolean).join(' · ')));
   tables.equipment.forEach(e => add('equipment',e.id,'Matériel',e.name,e.location,e.category));
   tables.epi_items.forEach(e => add('epi',e.id,'EPI',e.internal_id,[e.manufacturer,e.model,e.location].filter(Boolean).join(' · ')));
+  // Même résultat que dans l'application : un licencié ouvre ASLVH, liste filtrée sur son nom.
+  tables.unss_students.filter(s => s.licensed).forEach(s => add('licensed',s.id,'Licencié AS',String(s.last_name || '').toUpperCase() + ' ' + (s.first_name || ''),['Licencié AS', s.division].filter(Boolean).join(' · ')));
   try {
     if (!globalThis.EPSAtelierEPPCS?.searchChapters) throw Error('Atelier indisponible');
     const chapters = await EPSAtelierEPPCS.searchChapters({isCurrent:current});

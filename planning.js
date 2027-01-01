@@ -743,7 +743,7 @@ function ouvrirJourCalendrier(iso, eventId = null, ajouter = false) {
     const question = multiJours
       ? `Supprimer tout l'événement "${saisi.label}" (du ${dateFr(isoDate(new Date(saisi.start_date_epoch_millis)))} au ${dateFr(isoDate(new Date(saisi.end_date_epoch_millis)))}) ?`
       : `Supprimer "${saisi.label}" du ${dateFr(iso)} ?`;
-    if (!confirm(question)) return;
+    if (!(await EpsDialog.confirm(question))) return;
     panel.style.display = "none";
     await deleteCalendarEvent(saisi.id);
   };
@@ -795,7 +795,7 @@ async function openPlanningFullscreen() {
   try {
     await grid.requestFullscreen();
   } catch (e) {
-    alert("Le plein écran n'est pas disponible sur ce navigateur.");
+    EpsDialog.alert("Le plein écran n'est pas disponible sur ce navigateur.");
     return;
   }
   try {
@@ -923,7 +923,7 @@ function renderPlanningValidation() {
     try {
       await setPlanningValidated(!planningValidated);
     } catch (e) {
-      alert(e.message);
+      EpsDialog.alert(e.message);
     } finally {
       button.disabled = false;
       renderPlanningValidation();
@@ -1197,8 +1197,8 @@ function openPeriodDatePanel(numero) {
     // Une periode qui se termine avant de commencer casserait le classement des cycles.
     if (fin < debut) { erreur.textContent = "La date de fin doit suivre la date de début."; return; }
     const chevauche = periodesTerminale.find(p => p.number !== numero && debut <= p.end_date && fin >= p.start_date);
-    if (chevauche && !confirm("Cette période chevauche la période " + chevauche.number + " ("
-        + dateFr(chevauche.start_date) + " - " + dateFr(chevauche.end_date) + "). Enregistrer quand même ?")) return;
+    if (chevauche && !(await EpsDialog.confirm("Cette période chevauche la période " + chevauche.number + " ("
+        + dateFr(chevauche.start_date) + " - " + dateFr(chevauche.end_date) + "). Enregistrer quand même ?"))) return;
 
     const corps = { school_year: ANNEE_PERIODES, grade: "TERMINALE", number: numero,
                     start_date: debut, end_date: fin, deleted: false, updated_at: new Date().toISOString() };
@@ -1218,7 +1218,7 @@ function openPeriodDatePanel(numero) {
 
   const suppr = document.getElementById("periodDeleteBtn");
   if (suppr) suppr.addEventListener("click", async function () {
-    if (!confirm("Supprimer les dates de la période " + numero + " ?")) return;
+    if (!(await EpsDialog.confirm("Supprimer les dates de la période " + numero + " ?"))) return;
     try { await supprimerLigne("eps_period_dates", existante.id); }
     catch (e) { document.getElementById("periodError").textContent = e.message || "Suppression impossible."; return; }
     panel.style.display = "none";

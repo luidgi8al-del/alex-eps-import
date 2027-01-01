@@ -9,7 +9,7 @@ const server=http.createServer((req,res)=>{let file=path.join(root,decodeURIComp
   await context.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
   await context.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
   if(mode==='pwa')await context.addInitScript(()=>{const old=matchMedia;window.matchMedia=q=>q==='(display-mode: standalone)'?{matches:true,media:q,addEventListener(){},removeEventListener(){}}:old(q)});
-  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept(d.type()==='prompt'?'Endurance':undefined));
+  await context.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept(d.type()==='prompt'?'Endurance':undefined));
   await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
   await page.evaluate(()=>{
    const read=lireTable;window.auditDb={};

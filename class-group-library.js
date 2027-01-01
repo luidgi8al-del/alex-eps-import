@@ -31,12 +31,12 @@
         const rows=await list(state.classId),dialog=document.createElement('dialog');
         dialog.style.cssText='max-width:min(92vw,600px);border:1px solid #bdd6e8;border-radius:18px;padding:24px';
         dialog.innerHTML='<h3>Groupes de la classe</h3><p>Une copie sera utilisée dans ce test. La composition conservée ne sera pas modifiée.</p>';
-        rows.forEach(row=>{const b=document.createElement('button');b.textContent=row.name;b.style.display='block';b.onclick=async()=>{try{const imported=await copy(row.id,students);if(!imported.groups.length)throw Error('Aucun élève de cette composition ne participe à ce test.');if(state.groups.length&&!confirm('Remplacer les groupes de ce test ? Les résultats sont conservés.'))return;Object.assign(state,structuredClone(imported));dialog.close();await draw()}catch(e){alert(e.message)}};dialog.append(b)});
+        rows.forEach(row=>{const b=document.createElement('button');b.textContent=row.name;b.style.display='block';b.onclick=async()=>{try{const imported=await copy(row.id,students);if(!imported.groups.length)throw Error('Aucun élève de cette composition ne participe à ce test.');if(state.groups.length&&!(await EpsDialog.confirm('Remplacer les groupes de ce test ? Les résultats sont conservés.')))return;Object.assign(state,structuredClone(imported));dialog.close();await draw()}catch(e){EpsDialog.alert(e.message)}};dialog.append(b)});
         if(!rows.length){const p=document.createElement('p');p.textContent='Aucune composition conservée pour cette classe.';dialog.append(p)}
         const close=document.createElement('button');close.textContent='Annuler';close.onclick=()=>dialog.close();dialog.append(close);dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
-      }catch(e){alert('Groupes indisponibles : '+e.message)}
+      }catch(e){EpsDialog.alert('Groupes indisponibles : '+e.message)}
     });
-    document.getElementById('wfSaveClassGroups')?.addEventListener('click',async()=>{const name=prompt('Nom de la composition','Groupes de la classe');if(!name?.trim())return;try{await save(state.classId,name.trim(),state.groups,state.assignments);alert('Composition conservée dans la classe. Les modifications du test resteront indépendantes.')}catch(e){alert('Composition non confirmée : '+e.message)}});
+    document.getElementById('wfSaveClassGroups')?.addEventListener('click',async()=>{const name=prompt('Nom de la composition','Groupes de la classe');if(!name?.trim())return;try{await save(state.classId,name.trim(),state.groups,state.assignments);EpsDialog.alert('Composition conservée dans la classe. Les modifications du test resteront indépendantes.')}catch(e){EpsDialog.alert('Composition non confirmée : '+e.message)}});
   }
   globalThis.EpsClassGroups={list,copy,save,controls,bind,fromArrays,arrays};
 })();

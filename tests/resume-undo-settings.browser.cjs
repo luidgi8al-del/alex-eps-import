@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{try{let p=path.join(root,decodeURICom
  for(const mobile of [false,true]){
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},isMobile:mobile,serviceWorkers:'block'});
   await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
-  await context.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8').replace('const MAINTENANT = new Date().toISOString();',"const MAINTENANT = '2020-01-01T00:00:00Z';").replace('Storage.prototype.setItem = function () { /* le banc d\'essai n\'ecrit rien */ };','/* isolated context: real local storage for recovery */')});const p=await context.newPage();p.on('dialog',d=>d.accept());
+  await context.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8').replace('const MAINTENANT = new Date().toISOString();',"const MAINTENANT = '2020-01-01T00:00:00Z';").replace('Storage.prototype.setItem = function () { /* le banc d\'essai n\'ecrit rien */ };','/* isolated context: real local storage for recovery */')});const p=await context.newPage(); await p.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});p.on('dialog',d=>d.accept());
   p.on('pageerror',e=>console.log('PAGEERROR',e.message));await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof EpsToolResume==='object');
   await p.evaluate(()=>{globalThis.elevesActifsPourSeance=(id,list)=>list;showTab('outils');resetToolsWorkspace();epsOpenTest='TROIS_500';openTool('tests')});
   await p.locator('#toolClass').selectOption('cl-3e6');await p.waitForSelector('[data-run-student="el-3"]');

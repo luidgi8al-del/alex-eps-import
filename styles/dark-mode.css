@@ -1,0 +1,21 @@
+/* Mode sombre qui suit le réglage du téléphone ou de l'ordinateur (chantier du 01/01/2027).
+ *
+ * Le site compte plus de 1 800 couleurs écrites en dur et des centaines de styles en ligne :
+ * un thème par variables aurait laissé la plupart des cartes blanches avec un texte devenu clair.
+ * On inverse donc la luminosité de toute la page en conservant les teintes (inversion + rotation
+ * de 180°), puis on ré-inverse ce qui doit garder ses vraies couleurs : photos, images, vidéos,
+ * dessins et QR codes (noir sur blanc, sinon certains lecteurs ne les reconnaissent pas).
+ * La racine est exemptée de l'effet « bloc conteneur » du filtre : les fenêtres fixes restent
+ * en place. L'impression n'est pas concernée. « Toujours clair » dans Réglages > Visuel pose la
+ * classe eps-force-light et coupe tout. */
+@media screen and (prefers-color-scheme: dark) {
+  html:not(.eps-force-light) { filter: invert(1) hue-rotate(180deg); background: #fff; }
+  html:not(.eps-force-light) :is(img, video, canvas, iframe, [data-keep-colors]) { filter: invert(1) hue-rotate(180deg); }
+  html:not(.eps-force-light) :is(img, video, canvas, iframe, [data-keep-colors]) :is(img, video, canvas, iframe, [data-keep-colors]) { filter: none; }
+  /* Pastilles d'activité des Outils : leurs emojis (coureur, nageur…) gardent leurs vraies couleurs. */
+  html:not(.eps-force-light) .tools-activity-card > i { filter: invert(1) hue-rotate(180deg); }
+  /* Les voiles derrière les fenêtres sont sombres en clair : inversés, ils deviendraient un
+     brouillard blanc. Un voile blanc dans la page donne, après inversion, le voile noir attendu. */
+  html:not(.eps-force-light) :is(.eps-dialog-overlay, .ui-modal-overlay, .searchOverlay, .unified-export-overlay,
+    .home-urgent-overlay, .tool-work-overlay, .liveTools) { background: rgba(255, 255, 255, .55); }
+}

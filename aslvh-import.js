@@ -394,5 +394,5 @@ async function appliquerImport() {
   importEnCours = null;
   await loadUnssStudents();
   renderUnssTab();
-  alert(`${r.resume.reconnus} élève(s) reconnu(s), ${r.resume.nouveaux} ajouté(s), aucun doublon.`);
+  EpsDialog.alert(`${r.resume.reconnus} élève(s) reconnu(s), ${r.resume.nouveaux} ajouté(s), aucun doublon.`);
 }

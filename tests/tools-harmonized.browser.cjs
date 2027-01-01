@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{const f=path.join(root,decodeURICompo
   const c=await browser.newContext({viewport:mode==='desktop'?{width:1440,height:950}:{width:390,height:844},isMobile:mode!=='desktop',hasTouch:mode!=='desktop',serviceWorkers:'block'});
   await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await c.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
   if(mode==='pwa')await c.addInitScript(()=>{const m=matchMedia;window.matchMedia=q=>q==='(display-mode: standalone)'?{matches:true,addEventListener(){},removeEventListener(){}}:m(q)});
-  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept(d.type()==='prompt'?'Travail test':undefined));await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
+  await c.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept(d.type()==='prompt'?'Travail test':undefined));await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
   const open=async id=>{await p.evaluate(id=>{showTab('outils');resetToolsWorkspace();openTool(id)},id)};
   // True climbing screen: create, Cancel, remove, move, add. No other group's members offered.
   await open('climb-test');await p.locator('#wfClass').selectOption('cl-3e6');await p.locator('[data-tool-create-group]').click();

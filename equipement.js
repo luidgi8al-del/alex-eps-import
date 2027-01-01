@@ -472,7 +472,7 @@ async function addEpiItem() {
   document.getElementById("cancelNewEpi").onclick=renderEpi;
   document.getElementById("confirmNewEpi").onclick=async()=>{
     const internalId=reference.value.trim().toUpperCase();if(!internalId)return;
-    if(epiList.some(x=>String(x.internal_id).toUpperCase()===internalId))return alert("Cette référence existe déjà.");
+    if(epiList.some(x=>String(x.internal_id).toUpperCase()===internalId))return EpsDialog.alert("Cette référence existe déjà.");
   const id = crypto.randomUUID();
   await enregistrerLigne("epi_items", {
     id, user_id: session.user_id, internal_id: internalId,

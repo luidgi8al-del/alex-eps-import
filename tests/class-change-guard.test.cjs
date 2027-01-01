@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const elements={wfClass:{value:''},wfPeriod:{},wfFree:{value:''}};
 let warnings=0,accept=false,draws=0;
 const ctx={structuredClone,document:{getElementById:id=>elements[id]},toolClasses:[],toolPanel:{inert:false},confirm:()=>{warnings++;return accept}};
-vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../tools-workflows.js'),'utf8'),ctx);
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../tools-workflows.js'),'utf8'),require('./dialog-bridge.cjs')(ctx));
 const W=ctx.EpsToolWorkflow;
 async function change(state,target='class-b',active=false){elements.wfClass.value=target;W.bindContext(state,async()=>{draws++},()=>active);await elements.wfClass.onchange()}
 (async()=>{

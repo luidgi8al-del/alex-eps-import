@@ -107,9 +107,9 @@ addEventListener('resize',()=>{if(runningPlein)runAjusterGrille()});
 function runTerrainBind(host,test,eleves){
   const repeindre=()=>paintRunningSeriesTest(test);
   const message=t=>{const el=document.getElementById('runChronoMsg');if(el)el.textContent=t};
-  host.querySelectorAll('[data-run-choix]').forEach(b=>b.onclick=()=>{
+  host.querySelectorAll('[data-run-choix]').forEach(b=>b.onclick=async ()=>{
     const nom=b.dataset.runChoix,v=b.dataset.runValeur;
-    if(nom==='Chronométrage'){if(v===runningChrono)return;if(runningDepart!=null&&!confirm('Le chrono tourne. Revenir en saisie manuelle l’arrête. Continuer ?'))return;if(v==='manuel')runArreter(false);runningChrono=v;try{localStorage.setItem('eps_run_chrono',v)}catch{}}
+    if(nom==='Chronométrage'){if(v===runningChrono)return;if(runningDepart!=null&&!(await EpsDialog.confirm('Le chrono tourne. Revenir en saisie manuelle l’arrête. Continuer ?')))return;if(v==='manuel')runArreter(false);runningChrono=v;try{localStorage.setItem('eps_run_chrono',v)}catch{}}
     else if(nom==='Affichage'){runningVue=v;try{localStorage.setItem('eps_run_vue',v)}catch{}}
     else if(nom==='Course'){runningCourse=+v}
     if(!runGrilleVisible())runningPlein=false;
@@ -119,7 +119,7 @@ function runTerrainBind(host,test,eleves){
   document.getElementById('runBegin')?.addEventListener('click',()=>{epsTestStarted=true;runReglagesOuverts=false;runGroupesOuverts=false;repeindre()});
   host.querySelectorAll('[data-run-deplier]').forEach(b=>b.onclick=()=>{if(b.dataset.runDeplier==='reglages')runReglagesOuverts=!runReglagesOuverts;else runGroupesOuverts=!runGroupesOuverts;repeindre()});
   document.getElementById('runChronoGo')?.addEventListener('click',()=>{runningDepart=Date.now();runningArretAuto=null;runningArrivees=[];repeindre();runDemarrerTicker()});
-  document.getElementById('runChronoStop')?.addEventListener('click',()=>{if(!confirm('Arrêter le chrono ? Les temps déjà relevés sont conservés.'))return;runArreter(false);repeindre()});
+  document.getElementById('runChronoStop')?.addEventListener('click',async ()=>{if(!(await EpsDialog.confirm('Arrêter le chrono ? Les temps déjà relevés sont conservés.')))return;runArreter(false);repeindre()});
   document.getElementById('runAnnulerArrivee')?.addEventListener('click',()=>{
     const derniere=runningArrivees.pop();if(!derniere){message('Aucune arrivée à annuler.');return}
     const [id,i,avant]=derniere;if(runningValues[id])runningValues[id][i]=avant;

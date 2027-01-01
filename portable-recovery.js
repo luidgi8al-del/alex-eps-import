@@ -16,8 +16,8 @@
       const json=await local.engine.withExclusiveRecovery(()=>module.exportLocalBackup(owner,local.adapter.tables));
       if(session?.user_id!==owner)throw Error('Le compte a changé.');
       download(json,`EPS-LVH-site-PWA-${new Date().toISOString().slice(0,10)}.json`);
-      alert('Copie locale exportée, y compris les saisies en attente et les conflits. Les données jamais téléchargées sur cet appareil ne sont pas incluses. Ce fichier contient des données personnelles : conservez-le dans un endroit protégé.');
-    }catch(e){alert(`Sauvegarde non confirmée : ${e.message}`);}
+      EpsDialog.alert('Copie locale exportée, y compris les saisies en attente et les conflits. Les données jamais téléchargées sur cet appareil ne sont pas incluses. Ce fichier contient des données personnelles : conservez-le dans un endroit protégé.');
+    }catch(e){EpsDialog.alert(`Sauvegarde non confirmée : ${e.message}`);}
   }
   async function restoreDeviceBackup(file){
     try {
@@ -26,16 +26,16 @@
       const module=await import('./pwa/storage/portable-backup.js');
       const json=await file.text();
       await module.validateLocalBackup(json,owner,local.adapter.tables);
-      if(!confirm('Fermez les autres fenêtres et onglets EPS avant de continuer. Fichier contrôlé : remplacer la copie locale de ce compte ? Le serveur et votre connexion ne seront pas remplacés. Les saisies de la sauvegarde reprendront leur synchronisation.'))return;
+      if(!(await EpsDialog.confirm('Fermez les autres fenêtres et onglets EPS avant de continuer. Fichier contrôlé : remplacer la copie locale de ce compte ? Le serveur et votre connexion ne seront pas remplacés. Les saisies de la sauvegarde reprendront leur synchronisation.')))return;
       const previous=await local.engine.withExclusiveRecovery(()=>module.exportLocalBackup(owner,local.adapter.tables));
       download(previous,`EPS-LVH-avant-restauration-${Date.now()}.json`);
       const result=await local.engine.withExclusiveRecovery(async()=>{
         if(session?.user_id!==owner)throw Error('Le compte a changé.');
         return module.restoreLocalBackup(json,owner,local.adapter.tables);
       });
-      alert(`Copie restaurée : ${result.records} fiches, ${result.pending} saisies en attente. Rechargez l’application puis vérifiez la synchronisation. Préparez ce nouvel appareil avant de partir sans réseau.`);
+      await EpsDialog.alert(`Copie restaurée : ${result.records} fiches, ${result.pending} saisies en attente. Rechargez l’application puis vérifiez la synchronisation. Préparez ce nouvel appareil avant de partir sans réseau.`);
       location.reload();
-    }catch(e){alert(`Restauration non confirmée : ${e.message}. Le serveur n’a pas été remplacé.`);}
+    }catch(e){EpsDialog.alert(`Restauration non confirmée : ${e.message}. Le serveur n’a pas été remplacé.`);}
   }
   globalThis.exportDeviceBackup=exportDeviceBackup;
   globalThis.restoreDeviceBackup=restoreDeviceBackup;

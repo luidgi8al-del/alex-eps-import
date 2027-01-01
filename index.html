@@ -4,8 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EPS — Espace enseignant</title>
+<script>try{if(localStorage.getItem("eps-theme")==="light")document.documentElement.classList.add("eps-force-light")}catch(e){}</script>
 <link rel="stylesheet" href="styles/site.css?v=20261207-conflicts-front-1">
 <link rel="stylesheet" href="styles/ui-system.css?v=20260927-3">
+<link rel="stylesheet" href="styles/eps-dialogs.css?v=20270101-dialogs-1">
   <link rel="stylesheet" href="home-navigation.css?v=20261210-cartes-2">
 <link rel="stylesheet" href="styles/tools-workspace.css?v=20261209-common-launch-1">
 <link rel="stylesheet" href="styles/stop-course.css?v=20261104-chrono-1">
@@ -16,6 +18,7 @@
 <link rel="stylesheet" href="styles/mobile-navigation.css?v=20261112-mobile-2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/eps-lvh-192.svg">
+<link rel="stylesheet" href="styles/dark-mode.css?v=20270101-sombre-1">
 </head>
 <body>
   <div class="header">
@@ -561,6 +564,8 @@
 
   <!-- Catalogue des exercices rapides : sorti du fichier principal, c'est surtout des donnees
        (15 packs de sports) et le dessin des schemas. -->
+  <!-- Fenêtres maison (remplacent alert/confirm) : avant tous les modules qui les utilisent. -->
+  <script src="eps-dialogs.js?v=20270101-dialogs-2"></script>
   <script src="page-titres.js?v=20261212-audit-1"></script>
   <script src="quick-exercises.js"></script>
   <script src="eps-tests.js"></script>
@@ -624,8 +629,9 @@
   <link rel="stylesheet" href="styles/epi-inventory.css?v=20261108-epi-1">
   <!-- Version explicite : un onglet ouvert avant une mise en ligne ne doit pas reutiliser
        l'ancien formulaire des creneaux AS depuis le cache HTTP du navigateur. -->
-  <link rel="stylesheet" href="styles/as-downloads.css?v=20261103-as-downloads-1">
+  <link rel="stylesheet" href="styles/as-downloads.css?v=20270101-bilan-1">
   <script src="as-downloads.js?v=20261219-as-download-sexe-naissance-1"></script>
+  <script src="as-bilan.js?v=20270101-bilan-1"></script>
   <!-- PDF et Word chargés seulement à l'export (lazy-scripts.js). -->
   <script src="lazy-scripts.js?v=20270101-lazy-1"></script>
   <script src="as-administration-documents.js?v=20261208-admin-3"></script>
@@ -1103,7 +1109,12 @@
         // restaurer, c'est-a-dire trop tard.
         "unss_slots", "installation_conflict_overrides", "eps_test_sessions", "eps_test_results",
         "saved_teams", "saved_team_members", "class_notes", "class_documents", "class_document_returns",
-        "eps_installation_interventions", "eps_lesson_archives"];
+        "eps_installation_interventions", "eps_lesson_archives",
+        // Oubliées jusqu'au 01/01/2027 : notes EPPCS, travaux d'outils enregistrés, accidents,
+        // photos des justificatifs, dates des périodes, validations de planning, évaluations
+        // d'équipe et favoris. Les tables techniques (files d'e-mails, notifications) restent à part.
+        "eps_eppcs_documents", "eps_saved_tool_works", "health_accidents", "health_dispensation_photos",
+        "eps_period_dates", "planning_validations", "team_evaluations", "tool_favorites"];
       const dump = { exportedAt: new Date().toISOString(), account: session.email };
       // Lecture paginee : PostgREST plafonne le nombre de lignes rendues, et une sauvegarde
       // tronquee ne se remarque qu'au moment de restaurer. On note aussi les tables qui n'ont pas

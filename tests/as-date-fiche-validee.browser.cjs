@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURICom
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:'chrome',headless:true});try{
  for(const width of [1280,390]){
   const c=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await c.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
-  const p=await c.newPage(),errors=[],questions=[];p.on('pageerror',e=>errors.push(e.message));let reponse=true;
+  await c.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const p=await c.newPage(),errors=[],questions=[];p.on('pageerror',e=>errors.push(e.message));let reponse=true;
   // Les autres confirmations (professeur, conflit) sont acceptées ; celle de la fiche reçoit la réponse du test.
   p.on('dialog',d=>{if(/fiche de cette date est-elle complète/.test(d.message())){questions.push(d.message());return reponse?d.accept():d.dismiss();}d.accept();});
   await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);

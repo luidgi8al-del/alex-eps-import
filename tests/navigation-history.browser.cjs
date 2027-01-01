@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURICom
   const c=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
   await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
   await c.addInitScript({content:'const navRealSet=Storage.prototype.setItem;'+fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')+';Storage.prototype.setItem=navRealSet;'});
-  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await c.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForSelector('#mainView[style*="block"]');
   await p.evaluate(()=>EpsMobileDisplay.setMode('mobile'));
   await p.locator('#mobileHome .tool-resume-card').click();await p.waitForFunction(()=>history.state?.tool===true);

@@ -143,18 +143,25 @@
     overlay.id='unssExportDialog';overlay.className='unified-export-overlay as-download-overlay';
     overlay.innerHTML=`<section class="unified-export-dialog as-download-dialog" role="dialog" aria-modal="true" aria-labelledby="asDownloadTitle">
       <header><div><h3 id="asDownloadTitle">Télécharger une liste AS</h3></div><button type="button" data-as-close aria-label="Fermer">×</button></header>
-      <main><fieldset><legend>Quelle liste souhaitez-vous ?</legend>
+      <main><fieldset data-as-documents hidden><legend>Document</legend><div class="as-download-formats"><label><input type="radio" name="asDownloadDoc" value="list" checked> Listes</label><label><input type="radio" name="asDownloadDoc" value="year"> Bilan de l’année</label><label><input type="radio" name="asDownloadDoc" value="student"> Présences d’un élève</label></div></fieldset>
+      <p data-as-year-description hidden>Créneaux (appels et taux de présence), licenciés par catégorie et par sexe, sorties AS réalisées et à venir, depuis le 1er août.</p>
+      <fieldset data-as-student-wrap hidden><legend>Élève</legend><input type="search" data-as-student-search placeholder="Nom de l’élève" aria-label="Nom de l’élève" autocomplete="off"><div class="as-download-student-results" data-as-student-results></div></fieldset>
+      <fieldset data-as-list-only><legend>Quelle liste souhaitez-vous ?</legend>
       <label><input type="radio" name="asDownloadKind" value="all" checked> Tous les élèves inscrits</label>
       <label><input type="radio" name="asDownloadKind" value="activity"> Sélection personnalisée</label>
       <label><input type="radio" name="asDownloadKind" value="missing"> Les dossiers incomplets</label></fieldset>
       <fieldset data-as-activity-wrap hidden><legend>Filtres combinables</legend><div class="as-download-filter-columns"><div><strong>Activités</strong><div data-as-activities></div></div><div><strong>Créneaux</strong><div data-as-slots></div></div><div><strong>Catégories d’âge</strong><div data-as-categories></div></div></div></fieldset>
-      <fieldset data-as-details-wrap><legend>Informations à ajouter</legend><label><input type="checkbox" data-as-sex-column> Ajouter le sexe</label><label><input type="checkbox" data-as-birth-column> Ajouter la date de naissance</label><label><input type="checkbox" data-as-category-column> Ajouter la catégorie</label><label><input type="checkbox" data-as-student-mail> Ajouter le mail élève</label><label><input type="checkbox" data-as-parent-mail> Ajouter le mail parent</label></fieldset>
-      <p data-as-description></p><p data-as-count role="status" aria-live="polite">Chargement des inscriptions…</p>
+      <fieldset data-as-details-wrap data-as-list-only><legend>Informations à ajouter</legend><label><input type="checkbox" data-as-sex-column> Ajouter le sexe</label><label><input type="checkbox" data-as-birth-column> Ajouter la date de naissance</label><label><input type="checkbox" data-as-category-column> Ajouter la catégorie</label><label><input type="checkbox" data-as-student-mail> Ajouter le mail élève</label><label><input type="checkbox" data-as-parent-mail> Ajouter le mail parent</label></fieldset>
+      <p data-as-description data-as-list-only></p><p data-as-count role="status" aria-live="polite">Chargement des inscriptions…</p>
       <fieldset><legend>Format</legend><div class="as-download-formats"><label><input type="radio" name="asDownloadFormat" value="xlsx" checked> Excel (.xlsx)</label><label><input type="radio" name="asDownloadFormat" value="pdf"> PDF</label></div></fieldset>
       <p class="muted">Les listes utilisent les données disponibles sur cet appareil.</p><p data-as-error role="alert" class="error"></p><button type="button" data-as-retry hidden>Réessayer</button></main>
       <footer><button type="button" class="secondary" data-as-close>Annuler</button><button type="button" data-as-download disabled>Télécharger</button></footer></section>`;
     document.body.appendChild(overlay);
     let snapshot=null, currentReport=null, loading=false, generation=0;
+    // Bilan de l'année et présences d'un élève : calculés à la demande, hors de la liste.
+    let otherReport=null, otherLoading=false, otherError=false, otherGeneration=0, pickedStudent=null;
+    const docChoice=()=>options.bilan?overlay.querySelector('[name="asDownloadDoc"]:checked').value:'list';
+    if(options.bilan)overlay.querySelector('[data-as-documents]').hidden=false;
     const current=()=>overlay.isConnected && options.isCurrent();
     const count=overlay.querySelector('[data-as-count]'), error=overlay.querySelector('[data-as-error]'), download=overlay.querySelector('[data-as-download]');
     const activities=overlay.querySelector('[data-as-activities]'), slots=overlay.querySelector('[data-as-slots]'), categories=overlay.querySelector('[data-as-categories]'), retry=overlay.querySelector('[data-as-retry]');
@@ -175,7 +182,21 @@
     overlay.querySelectorAll('[data-as-close]').forEach(b=>b.onclick=close);
     overlay.onclick=event=>{if(event.target===overlay)close()};
     function update(){
-      const chosen=kind();overlay.querySelector('[data-as-activity-wrap]').hidden=chosen!=='activity';
+      const doc=docChoice(), chosen=kind();
+      overlay.querySelectorAll('[data-as-list-only]').forEach(node=>node.hidden=doc!=='list');
+      overlay.querySelector('[data-as-student-wrap]').hidden=doc!=='student';
+      overlay.querySelector('[data-as-year-description]').hidden=doc!=='year';
+      overlay.querySelector('#asDownloadTitle').textContent=doc==='list'?'Télécharger une liste AS':'Télécharger un document AS';
+      overlay.querySelector('[data-as-activity-wrap]').hidden=doc!=='list' || chosen!=='activity';
+      if(doc!=='list'){
+        currentReport=otherReport;
+        download.disabled=otherLoading || !currentReport?.rows.length;
+        count.textContent=otherError?'Le document n’a pas pu être préparé. Réessayez.'
+          :doc==='student' && !pickedStudent?'Cherchez puis choisissez un licencié.'
+          :otherLoading || !currentReport?'Préparation…'
+          :currentReport.rows.length?currentReport.context:'Aucune séance pointée pour cet élève cette année.';
+        return;
+      }
       overlay.querySelector('[data-as-description]').textContent={all:'Une ligne par licencié, avec ses activités AS et sa taille de maillot.',activity:'Les inscriptions effectives, regroupées par activité, avec les créneaux. Les vœux seuls ne sont pas des inscriptions.',missing:'Paiement et/ou certificat médical manquant, avec les activités de chaque élève.'}[chosen];
       const selected={activities:[...overlay.querySelectorAll('[data-as-activity]:checked')].map(input=>input.value),slots:[...overlay.querySelectorAll('[data-as-slot]:checked')].map(input=>input.value),categories:[...overlay.querySelectorAll('[data-as-category]:checked')].map(input=>input.value)};
       const includeDetails={sex:overlay.querySelector('[data-as-sex-column]').checked,birthDate:overlay.querySelector('[data-as-birth-column]').checked,category:overlay.querySelector('[data-as-category-column]').checked,studentMail:overlay.querySelector('[data-as-student-mail]').checked,parentMail:overlay.querySelector('[data-as-parent-mail]').checked};
@@ -183,6 +204,32 @@
       download.disabled=loading || !currentReport?.rows.length;
       if(currentReport)count.textContent=currentReport.rows.length?currentReport.context+' à télécharger.':chosen==='missing'?'Aucun dossier incomplet pour cette sélection.':'Aucune inscription pour cette sélection.';
     }
+    async function loadOther(){
+      const token=++otherGeneration, doc=docChoice();
+      otherReport=null;otherError=false;otherLoading=doc==='year' || !!pickedStudent;update();
+      if(!otherLoading)return;
+      try {
+        const result=doc==='year'?await options.bilan.year(current):await options.bilan.student(pickedStudent,current);
+        if(token===otherGeneration && current())otherReport=result;
+      } catch (_) {if(token===otherGeneration)otherError=true}
+      finally {if(token===otherGeneration && overlay.isConnected){otherLoading=false;update()}}
+    }
+    const plain=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    function renderStudentResults(){
+      const terms=plain(overlay.querySelector('[data-as-student-search]').value).split(/\s+/).filter(Boolean);
+      const list=terms.length&&snapshot?snapshot.students.filter(s=>{const name=plain(`${s.last_name} ${s.first_name}`);return terms.every(t=>name.includes(t))})
+        .sort((a,b)=>compare(a.last_name,b.last_name)||compare(a.first_name,b.first_name)).slice(0,8):[];
+      overlay.querySelector('[data-as-student-results]').replaceChildren(...list.map(s=>{
+        const button=document.createElement('button');button.type='button';button.className='secondary';
+        button.textContent=`${String(s.last_name||'').toLocaleUpperCase('fr')} ${s.first_name||''}`.trim();
+        button.setAttribute('aria-pressed',String(String(pickedStudent)===String(s.id)));
+        button.onclick=()=>{pickedStudent=String(s.id);renderStudentResults();void loadOther()};
+        return button;
+      }));
+    }
+    overlay.querySelectorAll('[name="asDownloadDoc"]').forEach(input=>input.onchange=()=>{if(docChoice()==='list'){otherGeneration++;otherLoading=false;update()}else void loadOther()});
+    const studentSearch=overlay.querySelector('[data-as-student-search]');
+    studentSearch.oninput=()=>{pickedStudent=null;otherGeneration++;otherReport=null;otherLoading=false;renderStudentResults();update()};
     overlay.querySelectorAll('[name="asDownloadKind"]').forEach(input=>input.onchange=()=>{overlay.querySelectorAll('[data-as-activity],[data-as-slot],[data-as-category]').forEach(c=>c.checked=false);update()});
     overlay.querySelectorAll('[data-as-sex-column],[data-as-birth-column],[data-as-category-column]').forEach(input=>input.onchange=update);overlay.querySelector('[data-as-student-mail]').onchange=update;overlay.querySelector('[data-as-parent-mail]').onchange=update;
     async function load(){
@@ -197,7 +244,18 @@
         if(!current() || token!==generation)return;
         count.textContent='Liste non disponible pour le moment.';
         error.textContent='Les inscriptions n’ont pas pu être chargées. Réessayez avec une connexion ; vos données sont conservées.';retry.hidden=false;
-      } finally {if(current() && token===generation){loading=false;update()}}
+      } finally {
+        if(current() && token===generation){
+          loading=false;update();
+          // Ouverte depuis la fiche d'un élève : directement sur ses présences.
+          const initial=options.bilan&&options.initialStudent&&snapshot?.students.find(s=>String(s.id)===String(options.initialStudent));
+          if(initial && !pickedStudent){
+            overlay.querySelector('[name="asDownloadDoc"][value="student"]').checked=true;
+            studentSearch.value=`${initial.last_name||''} ${initial.first_name||''}`.trim();
+            pickedStudent=String(initial.id);renderStudentResults();void loadOther();
+          }
+        }
+      }
     }
     retry.onclick=load;
     download.onclick=()=>{

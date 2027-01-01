@@ -677,7 +677,7 @@ async function modifierNoteClasse(note) {
   try {
     await apiFetch(`${SUPABASE_URL}/rest/v1/class_notes?id=eq.${note.id}`,
       { method: "PATCH", body: JSON.stringify({ content: texte, updated_at: maintenant }) });
-  } catch (e) { alert(e.message); return; }
+  } catch (e) { EpsDialog.alert(e.message); return; }
   note.content = texte; note.updated_at = maintenant;
   renderClassDashboard();
 }
@@ -781,7 +781,7 @@ function ecModifierGroupes(equipe, membres) {
         await apiFetch(`${SUPABASE_URL}/rest/v1/saved_teams?id=eq.${equipe.id}`,
           { method: "PATCH", body: JSON.stringify({ updated_at: maintenant }) });
       } catch (err) {
-        alert(err.message || "Les groupes n’ont pas été enregistrés.");
+        EpsDialog.alert(err.message || "Les groupes n’ont pas été enregistrés.");
         bouton.target.disabled = false;
         return;
       }
@@ -924,14 +924,14 @@ function ecEvaluerEquipe(equipe, membres, cycle) {
 
 async function ecSupprimerEquipe(equipe) {
   if (!equipe) return;
-  if (!confirm(`Supprimer « ${equipe.name} » et sa composition ? Aucun élève de la classe n’est supprimé.`)) return;
+  if (!(await EpsDialog.confirm(`Supprimer « ${equipe.name} » et sa composition ? Aucun élève de la classe n’est supprimé.`))) return;
   const maintenant = new Date().toISOString();
   try {
     await apiFetch(`${SUPABASE_URL}/rest/v1/saved_team_members?saved_team_id=eq.${equipe.id}`,
       { method: "PATCH", body: JSON.stringify({ deleted: true, updated_at: maintenant }) });
     await apiFetch(`${SUPABASE_URL}/rest/v1/saved_teams?id=eq.${equipe.id}`,
       { method: "PATCH", body: JSON.stringify({ deleted: true, updated_at: maintenant }) });
-  } catch (e) { alert(e.message); return; }
+  } catch (e) { EpsDialog.alert(e.message); return; }
   ecEquipes = ecEquipes.filter(t => t.id !== equipe.id);
   fermerDetailClasse();
   renderClassDashboard();
@@ -1048,7 +1048,7 @@ async function ecChangerNiveau(studentId, niveau, champ) {
     eleve.eps_level = String(niveau);
   } catch (e) {
     eleve.eps_level = avant;
-    alert(e.message);
+    EpsDialog.alert(e.message);
   }
   champ.disabled = false;
   renderClassDashboard();
@@ -1283,7 +1283,7 @@ async function ecRetirerEleveDeClasse(studentId, bouton) {
   const eleve = ecEleve(studentId);
   if (!eleve) return;
   const nom = ecNomEleve(eleve);
-  if (!confirm(`Retirer ${nom} de la classe ${dashboardClass.label} ?\n\nL’élève disparaîtra de cette classe. Ses résultats et son historique ne seront pas effacés physiquement.`)) return;
+  if (!(await EpsDialog.confirm(`Retirer ${nom} de la classe ${dashboardClass.label} ?\n\nL’élève disparaîtra de cette classe. Ses résultats et son historique ne seront pas effacés physiquement.`))) return;
   bouton.disabled = true;
   try {
     if (modeHorsConnexion) {
@@ -1298,7 +1298,7 @@ async function ecRetirerEleveDeClasse(studentId, bouton) {
     renderClassDashboard();
   } catch (e) {
     bouton.disabled = false;
-    alert(e.message || "Impossible de retirer cet élève pour le moment.");
+    EpsDialog.alert(e.message || "Impossible de retirer cet élève pour le moment.");
   }
 }
 
@@ -1495,7 +1495,7 @@ function ecOuvrirTestEnFenetre(t) {
 
 async function ecSupprimerTest(t) {
   if (!t) return;
-  if (!confirm(`Supprimer le test « ${t.test_name || "Test"} » et ses résultats ?`)) return;
+  if (!(await EpsDialog.confirm(`Supprimer le test « ${t.test_name || "Test"} » et ses résultats ?`))) return;
   const maintenant = new Date().toISOString();
   try {
     // Effacement = ligne marquee, jamais une suppression SQL : c'est ce qui le fait aussi
@@ -1506,7 +1506,7 @@ async function ecSupprimerTest(t) {
       await apiFetch(`${SUPABASE_URL}/rest/v1/eps_test_results?session_id=eq.${t.id}`,
         { method: "PATCH", body: JSON.stringify({ deleted: true, updated_at: maintenant }) });
     } catch { /* la session effacee suffit a les masquer */ }
-  } catch (e) { alert(e.message || "Suppression impossible."); return; }
+  } catch (e) { EpsDialog.alert(e.message || "Suppression impossible."); return; }
   dashboardTests = dashboardTests.filter(x => x.id !== t.id);
   ecResultatsTests = ecResultatsTests.filter(r => r.session_id !== t.id);
   fermerDetailClasse();
@@ -1590,7 +1590,7 @@ async function ecDupliquerEvaluation(evaluation, cible) {
  * « Utilisation libre » : on repose la classe et la periode, comme au moment de l'enregistrement.
  */
 async function ecRouvrirTravail(travail) {
-  if(travail.compatibilityError){alert(travail.compatibilityError);return}
+  if(travail.compatibilityError){EpsDialog.alert(travail.compatibilityError);return}
   const outils = { tournament: "renderTournamentWeb", observer: "renderObserverWeb",
     rotations: "renderRotationsWeb", acrosport: "renderAcrosportWeb",measures:"renderMeasures",effort:"renderEffortWeb",random:"renderRandomWeb",'bac-grid':'renderBacGridWeb','bac-climb':'renderBacClimbWeb','running-observation':'renderRunningObservationWeb' };
   const dessin = ['volley-evaluation','basket-evaluation'].includes(travail.type)?renderTeamSportEvaluationWeb:globalThis[outils[travail.type]] || (travail.type === "climb-observation" ? renderClimbObservationWeb : travail.type === "climb-test" ? renderClimbTestWeb : ["swim","aptitudes","speed","impacts"].includes(travail.type) ? w => renderPersistedTool(travail.type,w) : null);
@@ -1651,9 +1651,9 @@ async function ecOuvrirDivers() {
     const w = travaux.find(x => x.id === b.dataset.ecTravail);
     b.onclick = () => ecRouvrirTravail(w);
     ecAppuiLong(b, async () => {
-      if (!confirm(`Supprimer « ${w.title || "Travail"} » ?`)) return;
+      if (!(await EpsDialog.confirm(`Supprimer « ${w.title || "Travail"} » ?`))) return;
       try { await enregistrerLigne("eps_saved_tool_works", { ...w._raw, deleted: true, updated_at: new Date().toISOString() }); }
-      catch (e) { alert(e.message || "Suppression impossible."); return; }
+      catch (e) { EpsDialog.alert(e.message || "Suppression impossible."); return; }
       ecOuvrirDivers();
     });
   });
@@ -1908,7 +1908,7 @@ async function ecRenommerDocument(doc) {
   if (!titre || titre === doc.title) return;
   try {
     await modifierDocumentClasse(doc, { title: titre });
-  } catch (e) { alert(e.message); return; }
+  } catch (e) { EpsDialog.alert(e.message); return; }
   renderClassDashboard();
 }
 
@@ -1960,11 +1960,11 @@ function ecDessinerDispenses(panel) {
 }
 
 async function ecSupprimerDispense(d) {
-  if (!confirm(`Supprimer la dispense de ${ecNomEleve(ecEleve(d.student_id))} ?`)) return;
+  if (!(await EpsDialog.confirm(`Supprimer la dispense de ${ecNomEleve(ecEleve(d.student_id))} ?`))) return;
   try {
     await apiFetch(`${SUPABASE_URL}/rest/v1/health_dispensations?id=eq.${d.id}`,
       { method: "PATCH", body: JSON.stringify({ deleted: true, updated_at: new Date().toISOString() }) });
-  } catch (e) { alert(e.message || "Suppression impossible."); return; }
+  } catch (e) { EpsDialog.alert(e.message || "Suppression impossible."); return; }
   dashboardDispenses = dashboardDispenses.filter(x => x.id !== d.id);
   renderClassDashboard();
 }

@@ -96,7 +96,7 @@
       host.querySelector('#tePeriod').onchange=e=>{period=+e.target.value;save();};
       host.querySelectorAll('[data-name]').forEach(e=>e.oninput=()=>{criteria[+e.dataset.name].name=e.value;save();});
       host.querySelectorAll('[data-max]').forEach(e=>e.oninput=()=>{criteria[+e.dataset.max].max=+e.value;save();});
-      host.querySelectorAll('[data-remove]').forEach(e=>e.onclick=()=>{if(!confirm('Supprimer ce critère de cette évaluation ?'))return;criteria.splice(+e.dataset.remove,1);save();draw();});
+      host.querySelectorAll('[data-remove]').forEach(e=>e.onclick=async ()=>{if(!(await EpsDialog.confirm('Supprimer ce critère de cette évaluation ?')))return;criteria.splice(+e.dataset.remove,1);save();draw();});
       host.querySelector('#teAdd').onclick=()=>{criteria.push({id:crypto.randomUUID(),name:'Nouveau critère',max:5});save();draw();};
       const teamHost=host.querySelector('#teTeams');
       if(active===null){
@@ -107,10 +107,10 @@
         teamHost.innerHTML='<div style="display:flex;justify-content:space-between"><h3>Équipe '+letter(i)+'</h3><button id="teCloseGroup" aria-label="Fermer cette équipe">×</button></div><p>Note individuelle : chaque élève peut avoir une note différente.</p>'+g.map(s=>'<article class="card"><h4>'+esc(name(s))+'</h4>'+criteria.map(c=>'<label>'+esc(c.name)+' / '+c.max+'<input type="number" step="any" min="0" max="'+c.max+'" data-student-score="'+esc(s.id)+'" data-criterion="'+c.id+'" value="'+esc(value(s,i,c))+'"></label>').join('')+'</article>').join('')+'<details><summary>Appliquer une note commune à l’équipe</summary>'+criteria.map(c=>'<label>'+esc(c.name)+' / '+c.max+'<input type="number" step="any" data-common="'+c.id+'"></label>').join('')+'<button id="teApplyCommon">Appliquer aux membres</button></details>';
         teamHost.querySelector('#teCloseGroup').onclick=closeGroup;
         teamHost.querySelectorAll('[data-student-score]').forEach(e=>e.oninput=()=>{(individual[e.dataset.studentScore]??={})[e.dataset.criterion]=e.value;save();});
-        teamHost.querySelector('#teApplyCommon').onclick=()=>{
+        teamHost.querySelector('#teApplyCommon').onclick=async ()=>{
           const inputs=[...teamHost.querySelectorAll('[data-common]')].filter(e=>e.value!=='');
           if(inputs.some(e=>!Number.isFinite(+e.value)||+e.value<0||+e.value>criteria.find(c=>c.id===e.dataset.common).max)){status('Note commune hors barème.');return;}
-          if(!inputs.length||!confirm('Appliquer ces notes à tous les membres ? Les notes déjà saisies pour ces critères seront remplacées.'))return;
+          if(!inputs.length||!(await EpsDialog.confirm('Appliquer ces notes à tous les membres ? Les notes déjà saisies pour ces critères seront remplacées.')))return;
           for(const s of g)for(const e of inputs)(individual[s.id]??={})[e.dataset.common]=e.value;
           save();draw();
         };

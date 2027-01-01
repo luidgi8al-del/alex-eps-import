@@ -347,7 +347,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
   const etatGmailOuverture = typeof gmailDraftState === "function" ? gmailDraftState() : { connected: false, email: "" };
   const gmailProfessionnelActif = Boolean(etatGmailOuverture.connected && etatGmailOuverture.email);
   if (!rows.length) {
-    alert("Aucun élève licencié à contacter.");
+    EpsDialog.alert("Aucun élève licencié à contacter.");
     return;
   }
   document.getElementById("asSlotEmailOverlay")?.remove();
@@ -731,7 +731,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
   const verifierCompteGmail = async () => {
     const state = await ensureGmailProfessional();
     const attendu = String((typeof loadPrefs === "function" ? loadPrefs().proEmail : "") || "").trim().toLowerCase();
-    if (attendu && state.email !== attendu && !confirm(`Le compte Gmail connecté est ${state.email}, alors que le profil enseignant indique ${attendu}. Continuer avec ${state.email} ?`)) throw Error("Choisissez votre compte Gmail professionnel.");
+    if (attendu && state.email !== attendu && !(await EpsDialog.confirm(`Le compte Gmail connecté est ${state.email}, alors que le profil enseignant indique ${attendu}. Continuer avec ${state.email} ?`))) throw Error("Choisissez votre compte Gmail professionnel.");
     overlay.querySelector("#asEmailGmailStatus").textContent = state.email;
     return state;
   };
@@ -778,7 +778,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
       if (fin >= limite) break;
     }
     const lot = toutes.slice(0, fin);
-    if (!confirm(`Créer ${lot.length} brouillon(s) personnalisés dans votre Gmail professionnel ? Aucun message ne sera envoyé automatiquement.`)) return;
+    if (!(await EpsDialog.confirm(`Créer ${lot.length} brouillon(s) personnalisés dans votre Gmail professionnel ? Aucun message ne sera envoyé automatiquement.`))) return;
     envoiEnCours = true; bouton.disabled = true; verrouillerDestinataires(true);
     overlay.querySelectorAll("[data-email-close]").forEach(b => b.disabled = true);
     let crees = 0;
@@ -810,7 +810,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
     if (!brouillonsGmailPrepares.length) { resultat.textContent = "Aucun lot de brouillons n’est prêt dans cette fenêtre."; return; }
     const state = await verifierCompteGmail().catch(error => { resultat.innerHTML = `<span class="error">${unssText(error.message)}</span>`; return null; });
     if (!state) return;
-    if (!confirm(`Envoyer maintenant ${brouillonsGmailPrepares.length} message(s) depuis ${state.email} ? Les messages partiront progressivement. Cette action ne peut pas être annulée.`)) return;
+    if (!(await EpsDialog.confirm(`Envoyer maintenant ${brouillonsGmailPrepares.length} message(s) depuis ${state.email} ? Les messages partiront progressivement. Cette action ne peut pas être annulée.`))) return;
     envoiEnCours = true; verrouillerDestinataires(true);
     overlay.querySelectorAll("button").forEach(button => button.disabled = true);
     const lotInitial = [...brouillonsGmailPrepares];
@@ -870,7 +870,7 @@ async function ouvrirEmailGlobalLicencies(rows) {
     const confirmation = resumeStudentId
       ? `Reprendre l’envoi à partir de ${String(eleveReprise?.last_name || "").toLocaleUpperCase("fr-FR")} ${eleveReprise?.first_name || ""}, inclus(e), puis continuer par lots de 100 ?`
       : `Envoyer ${c.nombre} e-mail(s) séparés en ${lotsPrevus} lot(s) de 100 maximum au groupe « ${libellesFiltres[filtre()]} » ?`;
-    if (!confirm(confirmation)) return;
+    if (!(await EpsDialog.confirm(confirmation))) return;
     envoiEnCours = true; verrouillerDestinataires(true);
     overlay.querySelectorAll("[data-email-close]").forEach(b => b.disabled = true);
     bouton.disabled = true; resultat.textContent = resumeStudentId ? "Préparation de la reprise…" : `Préparation de ${lotsPrevus} lot(s)…`;
@@ -1077,7 +1077,7 @@ async function ouvrirEmailCreneau(slot) {
     if (!subject || !message) { resultat.textContent = "L’objet et le message sont obligatoires."; return; }
     const resteCreneau = `${subject}\n${message}`.match(/\[[^\]\n]{1,80}\]/)?.[0];
     if (resteCreneau) { resultat.textContent = `Remplacez « ${resteCreneau} » dans ${subject.includes(resteCreneau) ? "l’objet" : "le message"} avant l’envoi.`; overlay.querySelector("#asEmailMessageStep").open = true; return; }
-    if (!confirm(`Envoyer ${c.nombre} e-mail(s) séparés et confidentiels ?`)) return;
+    if (!(await EpsDialog.confirm(`Envoyer ${c.nombre} e-mail(s) séparés et confidentiels ?`))) return;
     bouton.disabled = true; piecesJointes.lock(true); resultat.textContent = "Envoi en cours…";
     try {
       const attachmentPayload = await piecesJointes.forServer();
@@ -1132,7 +1132,7 @@ async function ouvrirFicheCreneau(slot) {
   document.getElementById('asExport').after(extraireEmails);
   extraireEmails.onclick=()=>{
     try { exporterEmailsCreneau(slot); }
-    catch(error) { alert(error.message||'Le fichier Excel n’a pas pu être créé.'); }
+    catch(error) { EpsDialog.alert(error.message||'Le fichier Excel n’a pas pu être créé.'); }
   };
   document.getElementById("asMetricInscrits").onclick=()=>ouvrirListeInscritsCreneau(slot);
 }
@@ -1170,9 +1170,9 @@ async function supprimerCreneau(slotId) {
 
 Attention : ${demandes} élève(s) ont placé ce créneau dans leurs voeux. Le voeu restera lisible mais ne pointera plus sur un créneau.`
     : "";
-  if (!confirm(`Supprimer le créneau "${slot ? slot.activity_name : ""}" ?${avertissement}`)) return;
+  if (!(await EpsDialog.confirm(`Supprimer le créneau "${slot ? slot.activity_name : ""}" ?${avertissement}`))) return;
   try { await supprimerLigne("unss_slots", slotId); }
-  catch (erreur) { alert(erreur.message || "Créneau non supprimé. Vérifiez votre connexion."); return; }
+  catch (erreur) { EpsDialog.alert(erreur.message || "Créneau non supprimé. Vérifiez votre connexion."); return; }
   await loadUnssSlots();
   renderUnssTab();
 }
@@ -1459,6 +1459,7 @@ function openUnssStudentPanel(student, licensing, directoryEditing = false) {
       </div></div>
     ` : ""}
     <div class="student-editor-actions"><button id="unssSaveBtn">✓ Enregistrer</button>
+    ${!isNew && student.licensed ? `<button class="secondary" id="unssAttendanceBtn">Présences de l’année</button>` : ""}
     ${!isNew && student.licensed && unssAdmin ? `<button class="secondary" id="unssUnlicenseBtn">Retirer la licence AS</button>` : ""}
     <button class="secondary" id="unssCancelBtn">Annuler</button></div>
     <div class="error" id="unssError"></div>`;
@@ -1484,12 +1485,14 @@ function openUnssStudentPanel(student, licensing, directoryEditing = false) {
     if (details) details.style.display = document.getElementById("unssHostAvailable").value === "oui" ? "" : "none";
   });
   document.getElementById("unssCancelBtn").addEventListener("click", () => fermerFenetreUnss());
+  // En un clic depuis la fiche : la fenêtre Télécharger s'ouvre sur les présences de cet élève.
+  document.getElementById("unssAttendanceBtn")?.addEventListener("click", () => showLicenciesExport(student.id));
   // Retirer la licence sans effacer la fiche : l'eleve redevient un simple eleve du repertoire,
   // ses voeux et sa taille de maillot n'ont plus de raison d'etre gardes. A distinguer de
   // "Supprimer", qui efface toute la fiche (identite comprise) et n'a rien a voir avec cette
   // demande frequente : ne plus le voir dans les licencies AS sans perdre son dossier eleve.
   document.getElementById("unssUnlicenseBtn")?.addEventListener("click", async () => {
-    if (!confirm(`Retirer la licence AS de ${student.first_name} ${student.last_name} ? L'élève reste dans le répertoire, mais disparaît des licenciés AS.`)) return;
+    if (!(await EpsDialog.confirm(`Retirer la licence AS de ${student.first_name} ${student.last_name} ? L'élève reste dans le répertoire, mais disparaît des licenciés AS.`))) return;
     try {
       await enregistrerLigne("unss_students", {
         ...student, licensed: false,

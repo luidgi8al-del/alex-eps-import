@@ -970,7 +970,7 @@ async function editCriterion(criterionId) {
   const label = prompt("Nom du critère :", criterion.label);
   if (label === null) return;
   if (label.trim() === "") {
-    if (confirm("Supprimer ce critère et toutes ses notes ?")) {
+    if ((await EpsDialog.confirm("Supprimer ce critère et toutes ses notes ?"))) {
       if (modeHorsConnexion) await modeHorsConnexion.supprimer("evaluation_criteria", criterionId);
       else await apiFetch(`${SUPABASE_URL}/rest/v1/evaluation_criteria?id=eq.${criterionId}`, {
         method: "PATCH", body: JSON.stringify({ deleted: true, updated_at: new Date().toISOString() })
@@ -1137,7 +1137,7 @@ function returnFromPronoteTransfer() {
       return response;
     } catch (error) {
       // Closing any ordinary tool must stay silent when no extension/transfer is present.
-      if (active) alert(`${error.message} Rechargez l’extension EPS LVH 0.2.1 puis actualisez EPS et PRONOTE. Vous pouvez aussi séparer les vues depuis le menu de la vue partagée de Chrome. PRONOTE reste ouvert, vos notes ne sont pas effacées.`);
+      if (active) EpsDialog.alert(`${error.message} Rechargez l’extension EPS LVH 0.2.1 puis actualisez EPS et PRONOTE. Vous pouvez aussi séparer les vues depuis le menu de la vue partagée de Chrome. PRONOTE reste ouvert, vos notes ne sont pas effacées.`);
       return { ok: false };
     }
   })();

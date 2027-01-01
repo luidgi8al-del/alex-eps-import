@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => {
       const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
       await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
       await context.addInitScript({ content: fs.readFileSync(path.join(root, 'tests/faux-serveur.js'), 'utf8') });
-      const page = await context.newPage();
+      const page = await context.newPage(); await page.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});
       const errors = []; page.on('pageerror', e => errors.push(e.message));
       page.on('dialog', d => d.accept());
       await page.goto(`http://127.0.0.1:${port}/#emails`);

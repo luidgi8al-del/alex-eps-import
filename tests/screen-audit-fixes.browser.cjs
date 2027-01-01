@@ -5,7 +5,7 @@ const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURICom
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:'chrome',headless:true});try{
  for(const width of [1280,390]){
   const c=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await c.addInitScript({content:'const realSetItem=Storage.prototype.setItem;'+fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')+';Storage.prototype.setItem=realSetItem;'});
-  const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(15000);await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
+  await c.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(15000);await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
   await p.evaluate(async()=>{await demarrerModeHorsConnexion();rafraichirApresSynchro=()=>{};document.querySelectorAll('[id^=tab-]').forEach(el=>el.style.display=el.id==='tab-classes'?'block':'none');document.getElementById('subtab-classes').style.display='block';const cls=[{...__fauxServeur.DONNEES.classes[0],id:'cl-3e6',name:'3e6',grade:'TROISIEME'}];planningClassLabel=r=>r.name;await loadImports({rows:cls,skipAutoOpen:true});toggleClasseAccordeon(true);});
   await p.locator('[data-class-choice="cl-3e6"]').click();await p.waitForSelector('.ec-classe-compacte');
 

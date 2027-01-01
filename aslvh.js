@@ -652,10 +652,41 @@ let unssAdmin = false;
  * Choisir une liste AS et son format, comme dans l'APK. Les données sont relues en entier :
  * la recherche et la pagination affichées ne limitent jamais le téléchargement.
  */
-function showLicenciesExport() {
+function showLicenciesExport(eleveInitial = null) {
   const owner = session?.user_id;
+  const lireTout = async (table, isCurrent) => {
+    if (!isCurrent()) throw Error('Compte changé');
+    const rows = tableSuivie(table) ? (await modeHorsConnexion.lire(table)).rows
+      : await (async () => {
+        const response = await apiFetchAll(`${SUPABASE_URL}/rest/v1/${table}?deleted=eq.false&select=*`);
+        if (!response.ok) throw Error('Lecture indisponible');
+        return response.rows;
+      })();
+    if (!isCurrent() || !Array.isArray(rows)) throw Error('Lecture interrompue');
+    return rows.filter(row => !row.deleted);
+  };
+  // Bilan et présences : mêmes règles que AsBilanReport.kt, sur les données de cet appareil.
+  const donneesBilan = async isCurrent => {
+    const [students, slots, memberships, sessions, attendance, events] = await Promise.all(
+      ['unss_students','unss_slots','unss_memberships','unss_sessions','unss_attendance','institution_calendar_events'].map(t => lireTout(t, isCurrent)));
+    const outings = events.filter(estVraieDateAs).map(e => {
+      const ids = lireDetailsDateAs(e.comment).participantStudentIds;
+      return { label: e.label, date: Number(e.start_date_epoch_millis || 0), participants: Array.isArray(ids) ? ids.length : null };
+    });
+    return { students, slots, memberships, sessions, attendance, outings };
+  };
   return EpsAsDownloads.open({
     isCurrent: () => !!owner && session?.user_id === owner,
+    initialStudent: eleveInitial,
+    bilan: {
+      year: async isCurrent => EpsAsBilan.yearReport(await donneesBilan(isCurrent)),
+      student: async (id, isCurrent) => {
+        const data = await donneesBilan(isCurrent);
+        const eleve = data.students.find(s => String(s.id) === String(id));
+        if (!eleve) throw Error('Élève introuvable');
+        return EpsAsBilan.studentAttendance(data, eleve);
+      }
+    },
     load: async isCurrent => {
       const read = async table => {
         if (!isCurrent()) throw Error('Compte changé');
@@ -720,7 +751,7 @@ function exportLicenciesCsv(rows) {
 
 function printLicenciesPdf(rows) {
   const w = open("", "_blank");
-  if (!w) { alert("Autorisez les fenêtres surgissantes."); return; }
+  if (!w) { EpsDialog.alert("Autorisez les fenêtres surgissantes."); return; }
   w.document.write(`<html><head><meta charset=utf-8><title>Inscrits à l'AS</title><style>
     body{font:12px Arial;color:#123a59;padding:24px}
     header{background:#087dca;color:white;padding:18px;border-radius:12px}
@@ -1123,7 +1154,7 @@ function renderUnssTab() {
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       try { await supprimerLigne("unss_students", btn.dataset.delete); }
-      catch (erreur) { alert(erreur.message); return; }
+      catch (erreur) { EpsDialog.alert(erreur.message); return; }
       await loadUnssStudents();
       renderUnssTab();
     });
@@ -1139,7 +1170,7 @@ async function autoriserGestionRepertoire() {
   const autorise = await estAdministrateur(true);
   unssAdmin = autorise;
   if (autorise) return true;
-  alert("L’import CSV, l’ajout manuel et la suppression du répertoire sont réservés à l’administrateur de l’établissement. Si vous êtes administrateur, vérifiez la connexion puis réessayez.");
+  EpsDialog.alert("L’import CSV, l’ajout manuel et la suppression du répertoire sont réservés à l’administrateur de l’établissement. Si vous êtes administrateur, vérifiez la connexion puis réessayez.");
   return false;
 }
 
@@ -1181,7 +1212,7 @@ async function supprimerSelectionRepertoire() {
   const current = () => session?.user_id === owner;
   const ids = new Set([...selectionEleves].map(String));
   const choisis = unssStudents.filter(s => !s.deleted && ids.has(String(s.id)));
-  if (!choisis.length) { alert("Aucun élève disponible dans cette sélection. Actualisez le répertoire."); return; }
+  if (!choisis.length) { EpsDialog.alert("Aucun élève disponible dans cette sélection. Actualisez le répertoire."); return; }
   suppressionSelectionEnCours = true;
   let supprimes = 0;
   let suppressionTentative = false;
@@ -1204,7 +1235,7 @@ async function supprimerSelectionRepertoire() {
       && unssStudents.some(actuel => String(actuel.id) === String(s.id) && !actuel.deleted && !actuel.licensed));
     const preserves = choisis.length - aSupprimer.length;
     if (!aSupprimer.length) {
-      alert("Les élèves cochés sont licenciés AS ou déjà inscrits à une activité : ils sont conservés.");
+      EpsDialog.alert("Les élèves cochés sont licenciés AS ou déjà inscrits à une activité : ils sont conservés.");
       return;
     }
     const noms = aSupprimer.slice(0,10).map(s => `• ${s.last_name || ""} ${s.first_name || ""} (${s.division || s.school_class_label || s.class_label || "division non renseignée"})`).join("\n");
@@ -1212,7 +1243,7 @@ async function supprimerSelectionRepertoire() {
       + (aSupprimer.length > 10 ? `\n… et ${aSupprimer.length - 10} autre(s) élève(s) coché(s).` : "")
       + (preserves ? `\n\n${preserves} élève(s) coché(s) sont conservés : licenciés AS ou inscrits à une activité.` : "")
       + "\n\nLes élèves non cochés restent inchangés. Cette suppression sera synchronisée avec les autres appareils.";
-    if (!confirm(message) || !current()) return;
+    if (!(await EpsDialog.confirm(message)) || !current()) return;
     for (const student of aSupprimer) {
       if (!current()) return;
       suppressionTentative = true;
@@ -1224,9 +1255,9 @@ async function supprimerSelectionRepertoire() {
       for (const id of selectionEleves) if (String(id) === String(student.id)) selectionEleves.delete(id);
       unssStudents = unssStudents.filter(s => String(s.id) !== String(student.id));
     }
-    alert(`${supprimes} suppression(s) enregistrée(s).` + (preserves ? ` ${preserves} élève(s) coché(s) conservé(s) pour l’AS.` : ""));
+    EpsDialog.alert(`${supprimes} suppression(s) enregistrée(s).` + (preserves ? ` ${preserves} élève(s) coché(s) conservé(s) pour l’AS.` : ""));
   } catch (_) {
-    if (current()) alert(supprimes
+    if (current()) EpsDialog.alert(supprimes
       ? `${supprimes} suppression(s) enregistrée(s), puis l’opération s’est interrompue. Les autres élèves restent cochés ; réessayez.`
       : suppressionTentative ? "La suppression n’a pas pu être confirmée. Votre sélection est conservée ; synchronisez le répertoire avant de réessayer."
       : "Les droits ou les inscriptions AS n’ont pas pu être vérifiés. Aucun élève n’a été supprimé. Votre sélection est conservée.");

@@ -7,7 +7,7 @@ function entries(bytes){let pos=0,out={};while(bytes.readUInt32LE(pos)===0x04034
  const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});
  await c.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
  await c.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
- const p=await c.newPage();await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
+ const p=await c.newPage(); await p.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});await p.goto(`http://127.0.0.1:${server.address().port}`);await p.waitForFunction(()=>typeof epsPageFullyReady!=='undefined'&&epsPageFullyReady);
  await p.evaluate(async()=>{
   unssStudents=[{id:'a',last_name:'École',first_name:'Léa',student_email:'lea@example.org',parent_email:'p1@example.org; p2@example.org',parent1_email:'p1@example.org'},{id:'b',last_name:'Arnaud',first_name:'=1+1',parent_email:''},{id:'c',last_name:'AUTRE-CRENEAU',student_email:'outside@example.org'},{id:'d',last_name:'INSCRIPTION-SUPPRIMEE'},{id:'e',last_name:'ELEVE-SUPPRIME',deleted:true}];
   unssInscriptions=[{slot_id:'slot',student_id:'a'},{slot_id:'slot',student_id:'a'},{slot_id:'slot',student_id:'b'},{slot_id:'other',student_id:'c'},{slot_id:'slot',student_id:'d',deleted:true},{slot_id:'slot',student_id:'e'}];unssSeances=[];

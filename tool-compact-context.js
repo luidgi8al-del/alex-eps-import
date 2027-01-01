@@ -31,7 +31,7 @@
   if(cls.dataset.compactBound)return;
   cls.dataset.compactBound='true';const original=cls.onchange,kind=cls.id,title=hero.querySelector('h2')?.textContent,owner=session?.user_id;
   cls.onchange=async event=>{
-   if(session?.user_id!==owner){alert('Le compte a changé. Rouvrez cet outil depuis Outils.');return;}
+   if(session?.user_id!==owner){EpsDialog.alert('Le compte a changé. Rouvrez cet outil depuis Outils.');return;}
    const requested=cls.value;
    if(original)await original(event);else if(fallbacks.has(kind))await fallbacks.get(kind)(requested);
    const currentPanel=activePanel();if(currentPanel!==panel)return;

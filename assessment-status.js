@@ -54,7 +54,7 @@
   };
  }
  function actions(kind,source,classId,period,automatic,onSaved){const done=completed(classId,kind,source.id,automatic);return[
-  {libelle:done?'Remettre dans À reprendre':'Marquer comme terminée',action:async()=>{try{await set(classId,period,kind,source,!done);onSaved?.();}catch(e){alert('Le statut n’a pas pu être enregistré : '+e.message);}}},
+  {libelle:done?'Remettre dans À reprendre':'Marquer comme terminée',action:async()=>{try{await set(classId,period,kind,source,!done);onSaved?.();}catch(e){EpsDialog.alert('Le statut n’a pas pu être enregistré : '+e.message);}}},
   {libelle:'Modifier la date',action:()=>dateDialog(kind,source,onSaved)}
  ];}
  globalThis.EpsAssessmentStatus={completed,load,set,changeDate,day,timestamp,actions,error:classId=>entry(classId).error};

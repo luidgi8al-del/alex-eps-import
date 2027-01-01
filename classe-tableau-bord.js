@@ -1482,8 +1482,8 @@ function renderCreatedCourses() {
       div.querySelector('[data-action="open"]').addEventListener("click", () => openCreatedCourse(r, classLabel));
       // Audit du 12/12/2026 : un seul toucher effacait le cycle, sans question, et le bouton
       // touchait "Ouvrir". Il est descendu dans le pied de la carte et demande confirmation.
-      div.querySelector('[data-action="delete"]').addEventListener("click", () => {
-        if (!confirm(`Supprimer le cours ${r.classRow ? planningClassLabel(r.classRow) : "sans classe"} · ${r.apsa_name || ""} ?`)) return;
+      div.querySelector('[data-action="delete"]').addEventListener("click", async () => {
+        if (!(await EpsDialog.confirm(`Supprimer le cours ${r.classRow ? planningClassLabel(r.classRow) : "sans classe"} · ${r.apsa_name || ""} ?`))) return;
         deleteCycle(r.id);
       });
       const evalBtn = div.querySelector('[data-action="evaluations"]');
@@ -1747,7 +1747,7 @@ function modifierFicheEleve(studentId){
 }
 
 function exporterDossierEleveCsv(student,documents,dispenses,tests){const rows=[['Dossier élève',`${student.last_name} ${student.first_name}`],['Classe',dashboardClass.label],[],['TESTS'],['Valeur','Résultat'],...tests.map(t=>[t.input_value,`${t.result_value} ${t.result_unit||''}`]),[],['DOCUMENTS'],['Document','État'],...documents.map(x=>[x.doc.title,x.returned?'Rendu':'Manquant']),[],['DISPENSES'],['Début','Fin'],...dispenses.map(d=>[d.start_date,d.end_date])];const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`dossier-${student.last_name}-${student.first_name}.csv`;a.click();URL.revokeObjectURL(a.href)}
-function imprimerDossierEleve(student,documents,dispenses,tests){const w=open('','_blank');if(!w)return alert('Autorisez les fenêtres surgissantes.');const birth=student.birth_date?new Date(student.birth_date+'T12:00:00').toLocaleDateString('fr-FR'):'Non renseignée';w.document.write(`<html><head><meta charset="utf-8"><title>Dossier élève</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12px Arial;color:#173a57;margin:0}.head{display:flex;align-items:center;border-bottom:3px solid #087dca;padding-bottom:10px}.head img{width:245px;max-height:82px;object-fit:contain}.head div{margin-left:auto;text-align:right;line-height:1.5}.identity{background:#edf6ff;border-radius:14px;padding:14px;margin:18px 0}.identity h1{font-size:23px;color:#087dca;margin:0 0 7px}.identity p{margin:3px 0}h2{font-size:16px;color:#173a57;border-left:5px solid #087dca;padding-left:8px;margin-top:20px}table{width:100%;border-collapse:collapse;margin:9px 0}td,th{border:1px solid #ccd9e2;padding:8px;text-align:left}th{background:#087dca;color:white}.empty{color:#607b8d;padding:9px;border:1px dashed #ccd9e2}.foot{margin-top:28px;border-top:1px solid #ccd9e2;padding-top:8px;color:#607b8d}@media print{button{display:none}}</style></head><body><header class="head"><img src="assets/lvh.jpeg"><div><b>Lycée Victor Hugo</b><br>Lycée français de Marrakech<br>Service EPS</div></header><section class="identity"><h1>DOSSIER INDIVIDUEL DE L’ÉLÈVE</h1><p><b>${planningText(String(student.last_name||'').toUpperCase())} ${planningText(student.first_name)}</b></p><p>Classe : ${planningText(dashboardClass.label)} · Date de naissance : ${birth}</p></section><h2>Évaluations et tests</h2>${tests.length?`<table><tr><th>Épreuve</th><th>Résultat</th></tr>${tests.map(t=>`<tr><td>${planningText(t.input_unit||'Test')}</td><td>${t.result_value} ${planningText(t.result_unit||'')}</td></tr>`).join('')}</table>`:'<div class="empty">Aucun résultat enregistré.</div>'}<h2>Documents à rendre</h2>${documents.length?`<table><tr><th>Document</th><th>État</th></tr>${documents.map(x=>`<tr><td>${planningText(x.doc.title)}</td><td>${x.returned?'Rendu':'Manquant'}</td></tr>`).join('')}</table>`:'<div class="empty">Aucun document suivi.</div>'}<h2>Dispenses</h2>${dispenses.length?`<table><tr><th>Début</th><th>Fin</th></tr>${dispenses.map(d=>`<tr><td>${d.start_date}</td><td>${d.end_date}</td></tr>`).join('')}</table>`:'<div class="empty">Aucune dispense.</div>'}<p class="foot">Document généré le ${new Date().toLocaleDateString('fr-FR')} depuis l’espace EPS LVH.</p><button onclick="print()">Enregistrer / imprimer en PDF</button></body></html>`);w.document.close()}
+function imprimerDossierEleve(student,documents,dispenses,tests){const w=open('','_blank');if(!w)return EpsDialog.alert('Autorisez les fenêtres surgissantes.');const birth=student.birth_date?new Date(student.birth_date+'T12:00:00').toLocaleDateString('fr-FR'):'Non renseignée';w.document.write(`<html><head><meta charset="utf-8"><title>Dossier élève</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12px Arial;color:#173a57;margin:0}.head{display:flex;align-items:center;border-bottom:3px solid #087dca;padding-bottom:10px}.head img{width:245px;max-height:82px;object-fit:contain}.head div{margin-left:auto;text-align:right;line-height:1.5}.identity{background:#edf6ff;border-radius:14px;padding:14px;margin:18px 0}.identity h1{font-size:23px;color:#087dca;margin:0 0 7px}.identity p{margin:3px 0}h2{font-size:16px;color:#173a57;border-left:5px solid #087dca;padding-left:8px;margin-top:20px}table{width:100%;border-collapse:collapse;margin:9px 0}td,th{border:1px solid #ccd9e2;padding:8px;text-align:left}th{background:#087dca;color:white}.empty{color:#607b8d;padding:9px;border:1px dashed #ccd9e2}.foot{margin-top:28px;border-top:1px solid #ccd9e2;padding-top:8px;color:#607b8d}@media print{button{display:none}}</style></head><body><header class="head"><img src="assets/lvh.jpeg"><div><b>Lycée Victor Hugo</b><br>Lycée français de Marrakech<br>Service EPS</div></header><section class="identity"><h1>DOSSIER INDIVIDUEL DE L’ÉLÈVE</h1><p><b>${planningText(String(student.last_name||'').toUpperCase())} ${planningText(student.first_name)}</b></p><p>Classe : ${planningText(dashboardClass.label)} · Date de naissance : ${birth}</p></section><h2>Évaluations et tests</h2>${tests.length?`<table><tr><th>Épreuve</th><th>Résultat</th></tr>${tests.map(t=>`<tr><td>${planningText(t.input_unit||'Test')}</td><td>${t.result_value} ${planningText(t.result_unit||'')}</td></tr>`).join('')}</table>`:'<div class="empty">Aucun résultat enregistré.</div>'}<h2>Documents à rendre</h2>${documents.length?`<table><tr><th>Document</th><th>État</th></tr>${documents.map(x=>`<tr><td>${planningText(x.doc.title)}</td><td>${x.returned?'Rendu':'Manquant'}</td></tr>`).join('')}</table>`:'<div class="empty">Aucun document suivi.</div>'}<h2>Dispenses</h2>${dispenses.length?`<table><tr><th>Début</th><th>Fin</th></tr>${dispenses.map(d=>`<tr><td>${d.start_date}</td><td>${d.end_date}</td></tr>`).join('')}</table>`:'<div class="empty">Aucune dispense.</div>'}<p class="foot">Document généré le ${new Date().toLocaleDateString('fr-FR')} depuis l’espace EPS LVH.</p><button onclick="print()">Enregistrer / imprimer en PDF</button></body></html>`);w.document.close()}
 
 /** Une dispense qui couvre aujourd'hui. */
 function dispenseEnCours(d) {
@@ -1801,16 +1801,16 @@ async function ajouterNoteClasse() {
   const ligne = { id: crypto.randomUUID(), user_id: session.user_id, class_id: dashboardClass.row.id,
     content: texte.trim(), created_at: maintenant, updated_at: maintenant, deleted: false };
   try { await ecrireNoteClasse(ligne); }
-  catch (e) { alert(e.message); return; }
+  catch (e) { EpsDialog.alert(e.message); return; }
   notesClasse.unshift(ligne);
   renderClassDashboard();
 }
 
 async function supprimerNoteClasse(id) {
-  if (!confirm("Supprimer cette note ?")) return;
+  if (!(await EpsDialog.confirm("Supprimer cette note ?"))) return;
   try {
     await ecrireNoteClasse({id,deleted:true,updated_at:new Date().toISOString()},true);
-  } catch (e) { alert(e.message); return; }
+  } catch (e) { EpsDialog.alert(e.message); return; }
   notesClasse = notesClasse.filter(n => n.id !== id);
   renderClassDashboard();
 }
@@ -1826,7 +1826,7 @@ async function ajouterDocumentClasse() {
     await demarrerModeHorsConnexion();
     await enregistrerLigne("class_documents", ligne);
   }
-  catch (e) { alert(e.message); return; }
+  catch (e) { EpsDialog.alert(e.message); return; }
   documentsClasse.unshift(ligne);
   renderClassDashboard();
 }
@@ -1880,16 +1880,16 @@ async function basculerArchiveDocument(doc) {
     const archive = !doc.archived;
     await modifierDocumentClasse(doc, { archived: archive, archived_at: archive ? maintenant : null });
     fermerDetailClasse();renderClassDashboard();
-  } catch(e) { alert(e.message || "Archivage impossible. Exécutez schema_rattrapage_web.sql."); }
+  } catch(e) { EpsDialog.alert(e.message || "Archivage impossible. Exécutez schema_rattrapage_web.sql."); }
 }
 
 async function supprimerDocumentClasse(doc) {
-  if (!confirm(`Supprimer définitivement « ${doc.title} » ?`)) return;
+  if (!(await EpsDialog.confirm(`Supprimer définitivement « ${doc.title} » ?`))) return;
   try {
     await demarrerModeHorsConnexion();
     await supprimerLigne("class_documents", doc.id);
     documentsClasse=documentsClasse.filter(d=>d.id!==doc.id);fermerDetailClasse();renderClassDashboard();
-  } catch(e) { alert(e.message); }
+  } catch(e) { EpsDialog.alert(e.message); }
 }
 
 /**
@@ -1915,7 +1915,7 @@ async function basculerRenduClasse(documentId, studentId) {
       await enregistrerLigne("class_document_returns", ligne);
       rendusClasse.push(ligne);
     }
-  } catch (e) { alert(e.message); }
+  } catch (e) { EpsDialog.alert(e.message); }
 }
 
 /**

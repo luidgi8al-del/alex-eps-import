@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{try{let p=path.join(root,decodeURICom
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},isMobile:mobile,serviceWorkers:'block'});
   await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
   await context.addInitScript({content:fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')});
-  const page=await context.newPage();page.on('dialog',d=>d.accept());await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>typeof EpsToolSave==='object');
+  const page=await context.newPage(); await page.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});page.on('dialog',d=>d.accept());await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>typeof EpsToolSave==='object');
   await page.evaluate(()=>{showTab('outils');openTool('aptitudes')});await page.waitForSelector('.tool-save-indicator');
   const colour=()=>page.locator('.tool-save-indicator').getAttribute('data-state');assert.equal(await colour(),'red');
   await page.evaluate(()=>{const p=document.getElementById('toolPanel');p.insertAdjacentHTML('beforeend','<input id="proofInput"><button id="proofSave">Enregistrer</button>');globalThis.toolPanel=p;document.getElementById('proofSave').onclick=async()=>EpsToolSave.written(true)});

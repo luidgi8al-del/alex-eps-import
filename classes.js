@@ -721,12 +721,23 @@ globalThis.EPSGlobalSearchEntities = Object.freeze({
     if (localStorage.getItem(`eps:installation-manager-role:${owner}`) !== "false") {
       throw new Error("Votre compte doit être vérifié avant d’ouvrir ce résultat.");
     }
-    if (!['class', 'student', 'equipment', 'epi'].includes(kind) || !/^[a-zA-Z0-9_.:-]{1,160}$/.test(String(id || ''))) {
+    if (!['class', 'student', 'equipment', 'epi', 'licensed'].includes(kind) || !/^[a-zA-Z0-9_.:-]{1,160}$/.test(String(id || ''))) {
       throw new Error("Ce résultat ne peut plus être ouvert. Relancez la recherche.");
     }
     const isCurrent = () => session?.user_id === owner && (!options.isCurrent || options.isCurrent());
     if (!isCurrent()) return false;
     const readRows = (table, path, readOptions = {}) => EPSGlobalSearchRead.table(table, path, { ...readOptions, isCurrent });
+    if (kind === 'licensed') {
+      if (showTab('unss', { skipModuleStart: true }) === false) return false;
+      await initUnssTab();
+      if (!isCurrent()) return false;
+      const licencie = unssStudents.find(row => String(row.id) === String(id) && row.licensed && !row.deleted);
+      if (!licencie) throw new Error("Ce licencié n’est plus dans la liste AS. Relancez la recherche.");
+      rechercheEleveFiltre = `${licencie.last_name || ''} ${licencie.first_name || ''}`.trim();
+      unssPage = 1;
+      renderUnssTab();
+      return true;
+    }
     if (kind === 'equipment' || kind === 'epi') {
       if (showTab('equipement', { skipModuleStart: true }) === false) return false;
       return openEquipmentSearchResult(kind, String(id), { isCurrent, readRows });

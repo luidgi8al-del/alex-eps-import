@@ -4,7 +4,7 @@
   const labels={red:'Pas encore enregistré : utilisez Enregistrer avant de fermer.',orange:'Enregistré sur cet appareil. Envoi en attente : ne ressaisissez pas votre travail ; la synchronisation reprendra avec le réseau.',green:'Enregistré et synchronisé.'};
   function colour(){return saveFailed||savedRevision!==revision?'red':confirmed?'green':'orange'}
   function message(){if(saveFailed)return 'Dernier enregistrement non confirmé. Gardez cet écran ouvert et réessayez Enregistrer ; ne supprimez pas les données de cet appareil.';if(colour()==='orange'&&(detail.conflicts||detail.state==='error'))return 'Enregistré sur cet appareil. Envoi à vérifier dans Réglage → Compte web / synchronisation ; ne ressaisissez pas votre travail.';return labels[colour()]}
-  function render(){document.querySelectorAll('.tool-save-indicator').forEach(dot=>{const c=colour(),label=message();dot.dataset.state=c;dot.setAttribute('aria-label',label);dot.title=label;dot.onclick=()=>alert(message());});}
+  function render(){document.querySelectorAll('.tool-save-indicator').forEach(dot=>{const c=colour(),label=message();dot.dataset.state=c;dot.setAttribute('aria-label',label);dot.title=label;dot.onclick=()=>EpsDialog.alert(message());});}
   function reset(){generation++;revision=0;savedRevision=-1;confirmed=false;batch=null;saveFailed=false;render()}
   function dirty(){revision++;confirmed=false;render()}
   function written(queued){if(batch){batch.writes++;batch.queued ||= queued}}

@@ -230,7 +230,7 @@
         if (!savedConflict || savedConflict.local?.text !== draft.text || (savedConflict.local?.status || 'preparer') !== draft.status)
           throw Error('Enregistre les autres brouillons avant de choisir une version. Aucun brouillon n’a été effacé.');
       }
-      if (!confirm('Conserver cette version ? L’autre ne sera plus proposée dans l’atelier. Télécharge une sauvegarde avant de poursuivre si tu veux garder les deux.')) return;
+      if (!(await EpsDialog.confirm('Conserver cette version ? L’autre ne sera plus proposée dans l’atelier. Télécharge une sauvegarde avant de poursuivre si tu veux garder les deux.'))) return;
       const conflict = (await activeStore.load()).conflicts.find(c => c.key === button.dataset.key);
       if (conflict?.key === 'library') validateLibrary(conflict[action === 'resolve-local' ? 'local' : 'remote']);
       snapshot = await activeStore.resolveConflict(button.dataset.key, action === 'resolve-local' ? 'local' : 'remote');

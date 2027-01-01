@@ -29,7 +29,7 @@ async function main(){
     const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
     await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
     await context.addInitScript({content:'const originalSelectionSet=Storage.prototype.setItem;\n'+fs.readFileSync(path.join(root,'tests/faux-serveur.js'),'utf8')+'\nStorage.prototype.setItem=originalSelectionSet;('+fixture.toString()+')();'});
-    const page=await context.newPage(),errors=[],dialogs=[];let accept=false;
+    await context.addInitScript(()=>{globalThis.__EPS_NATIVE_DIALOGS__=true});const page=await context.newPage(),errors=[],dialogs=[];let accept=false;
     page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async dialog=>{dialogs.push(dialog.message());if(dialog.type()==='confirm' && accept)await dialog.accept();else await dialog.dismiss()});
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     await page.waitForFunction(()=>typeof epsPageFullyReady!=='undefined' && epsPageFullyReady);
