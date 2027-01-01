@@ -16,7 +16,7 @@ for (const marker of [
   'data-ec-menu-grid',
   'class="ec-evaluation-commandes"',
   'Triées par date récente',
-  'Aucune évaluation pour cette période',
+  'Aucune évaluation pour ce filtre',
   'id="ecActionsEvaluations"',
   'function ecCreerNouveauTest()',
   'Évaluation ponctuelle · suivre les progrès',

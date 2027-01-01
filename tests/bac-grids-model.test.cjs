@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const APP_ROOT=require('./app-root.cjs');
 const S=require('../bac-rubrics.js'),M=require('../bac-grids-model.js');
 assert.equal(Object.keys(S).length,9);
 const params={outcome:'win',difficulty:'1.1',round:'no',figure0:'A',figure1:'B',figure2:'C',figure3:'D',missing:'0'};
@@ -32,5 +33,5 @@ assert.equal(M.total(S.badminton,{degrees:[3,3],choices:[2,2],notes:[8,4]}),12);
 assert.equal(M.total(S.sauvetage,{degrees:[3,3],choices:[2,5],notes:[6,6]}),12);
 assert.equal(M.total(S.pentabond,{degrees:[3,3],choices:[6,6],notes:[6,6]}),12);
 const raw=fs.readFileSync(path.join(__dirname,'../bac_referentiels/afl1-grids.json'),'utf8');assert.deepEqual(JSON.parse(raw),S);
-assert.equal(raw,fs.readFileSync(path.join(__dirname,'../../installation-manager-current/app/src/main/assets/bac_referentiels/afl1-grids.json'),'utf8'));
+assert.equal(raw,fs.readFileSync(path.join(APP_ROOT,'app/src/main/assets/bac_referentiels/afl1-grids.json'),'utf8'));
 console.log('PASS nine AFL1 grids:',count,'valid rubric combinations, corrections, adjustments, null/zero, identical web/Android source');

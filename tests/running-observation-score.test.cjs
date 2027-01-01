@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),M=require('../running-observation-model.js');
+const APP_ROOT=require('./app-root.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../outils.js'),'utf8'),ctx=vm.createContext({});
 vm.runInContext(source.slice(source.indexOf('function runningRegularity('),source.indexOf('function runningSummary(')),ctx);
 const rules=vm.runInContext('({regularity:runningRegularity,performance:runningPerformance,walking:walkingPerformance})',ctx);
@@ -17,6 +18,6 @@ for(const distance of [250,500])for(const count of [1,3,5,10])for(const difficul
  const config={distance,count,difficulty,version:2},student={...pupil(Array.from({length:count},(_,i)=>distance===250?70+i%3:140+i%3)),walking};
  fixtures.push({config,pupil:student,sex,expected:M.summary(student,config,sex,rules)});
 }
-const target=path.join(__dirname,'../../installation-manager-current/app/build/reports/running-observation-score-parity.json');fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,JSON.stringify(fixtures));
-const checkedIn=path.join(__dirname,'../../installation-manager-current/app/src/test/resources/running-observation-score-parity.json');assert.deepEqual(JSON.parse(fs.readFileSync(checkedIn,'utf8')),fixtures);
+const target=path.join(APP_ROOT,'app/build/reports/running-observation-score-parity.json');fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,JSON.stringify(fixtures));
+const checkedIn=path.join(APP_ROOT,'app/src/test/resources/running-observation-score-parity.json');assert.deepEqual(JSON.parse(fs.readFileSync(checkedIn,'utf8')),fixtures);
 console.log('PASS classic grade, missing times/sex, walking, single-run scale, observers, preservation; '+fixtures.length+' Android parity fixtures');

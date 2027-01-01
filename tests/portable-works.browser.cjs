@@ -1,6 +1,7 @@
 const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
+const APP_ROOT=require('./app-root.cjs');
 const {chromium}=require('C:/Users/Hp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root=path.resolve(__dirname,'..'),reports=path.resolve(root,'../installation-manager-current/app/build/reports');
+const root=path.resolve(__dirname,'..'),reports=path.resolve(APP_ROOT,'app/build/reports');
 const android=JSON.parse(fs.readFileSync(path.join(reports,'portable-fixtures.json'),'utf8'));
 const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURIComponent(req.url.split('?')[0]));if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f))}catch{res.statusCode=404;res.end()}});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:'chrome',headless:true});let incoming=android;try{

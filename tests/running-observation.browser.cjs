@@ -1,4 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const APP_ROOT=require('./app-root.cjs');
 const {chromium}=require('C:/Users/Hp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root=path.resolve(__dirname,'..'),reports=path.join(root,'../tmp/running-observation-tests');fs.mkdirSync(reports,{recursive:true});
 const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURIComponent(req.url.split('?')[0]));if(fs.statSync(f).isDirectory())f=path.join(f,'index.html');res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':f.endsWith('.json')?'application/json':'text/html');res.end(fs.readFileSync(f))}catch{res.statusCode=404;res.end()}});
@@ -57,13 +58,13 @@ const server=http.createServer((req,res)=>{try{let f=path.join(root,decodeURICom
   const sticky=await p.locator('.ro-table td:first-child').evaluate(el=>{const x=el.getBoundingClientRect().left;el.closest('.ro-scroll').scrollLeft=200;return Math.abs(el.getBoundingClientRect().left-x)<2});assert(sticky);
   await p.locator('.ro-scroll').evaluate(e=>e.scrollLeft=0);await p.locator('.ro-work').screenshot({path:path.join(reports,`observation-${width}.png`)});
   if(width===1280){
-   const file=path.join(root,'../installation-manager-current/app/build/reports/running-observation-wire.json');
+   const file=path.join(APP_ROOT,'app/build/reports/running-observation-wire.json');
    const android=JSON.parse(fs.readFileSync(file,'utf8'));assert(android.values['el-0'],'Generate current Android fixture first');
    await p.evaluate(async payload=>renderRunningObservationWeb({classId:'cl-3e6',period:1,title:'Android → site → Android',payload}),android);
    assert.equal(await p.locator('[data-ro-row="el-0"] [data-ro-field="observerId"]').inputValue(),'el-1');
    await p.locator('[data-ro-edit="el-0"]').click();await p.locator('#roFirst').fill('61');await p.locator('#roTotal').fill('130');await p.locator('dialog [data-apply]').click();await p.locator('[data-ro-check="el-0"]').click();
    const before=await p.evaluate(()=>__writes.length);await p.locator('#toolPanel .tool-direct-actions').first().getByRole('button',{name:/Enregistrer/}).first().click();if(await p.locator('#toolSaveConfirm').count())await p.locator('#toolSaveConfirm').click();await p.waitForFunction(n=>__writes.length>n,before);
-   const back=await p.evaluate(()=>__writes.at(-1).payload);fs.writeFileSync(path.join(root,'../installation-manager-current/app/build/reports/running-observation-browser-return.json'),back);
+   const back=await p.evaluate(()=>__writes.at(-1).payload);fs.writeFileSync(path.join(APP_ROOT,'app/build/reports/running-observation-browser-return.json'),back);
    console.log('PASS native fixture imported, edited and saved by browser for Android reimport');
   }
   assert.deepEqual(errors,[]);console.log('PASS',width,'groups cancel/save, three clocks, feedback, save/reopen class, export, correction, fixed names');await c.close();

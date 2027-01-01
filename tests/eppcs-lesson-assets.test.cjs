@@ -18,5 +18,7 @@ test('EPPCS loads the lesson model before its view and controller, including the
     assert(context.self.EPS_OFFLINE_ASSETS.includes('./' + source), 'Exact versioned URL must be available offline');
     assert(fs.existsSync(path.join(root, source.split('?')[0])));
   }
-  assert(!context.self.EPS_OFFLINE_ASSETS.some(source => /\.docx|\.eppcs\.json|atelier-eppcs\//i.test(source)), 'Private course documents never enter the public cache');
+  // Le formulaire vierge de sortie AS est un modèle public : seul document Word autorisé dans le cache.
+  const publicDocuments = new Set(['./assets/as-administration/formulaire-sortie.docx']);
+  assert(!context.self.EPS_OFFLINE_ASSETS.some(source => !publicDocuments.has(source) && /\.docx|\.eppcs\.json|atelier-eppcs\//i.test(source)), 'Private course documents never enter the public cache');
 });

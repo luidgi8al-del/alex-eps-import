@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const APP_ROOT=require('./app-root.cjs');
 const M=require('../bac-climb-model.js');
 for(let d=0;d<4;d++)for(let r=0;r<7;r++){
  const value={route:M.routes[r],degrees:[d,d]};
@@ -16,5 +17,5 @@ for(let d=0;d<4;d++){
 const v={route:'4a',degrees:[0,2],manualNotes:[0,4.25]};assert.equal(M.setDegree(v,0,0,true).manualNotes[0],0);assert.equal(M.setDegree(v,0,1,true).manualNotes[0],2.25);assert.equal(v.degrees[0],0);
 const rubric=JSON.parse(fs.readFileSync(path.join(__dirname,'../bac_referentiels/escalade-afl1.json')));
 assert.equal(rubric.criteria.length,2);for(const c of rubric.criteria){assert.equal(c.degrees.length,4);for(const text of c.degrees)assert(text.length>100)}
-assert.equal(fs.readFileSync(path.join(__dirname,'../bac_referentiels/escalade-afl1.json'),'utf8'),fs.readFileSync(path.join(__dirname,'../../installation-manager-current/app/src/main/assets/bac_referentiels/escalade-afl1.json'),'utf8'));
+assert.equal(fs.readFileSync(path.join(__dirname,'../bac_referentiels/escalade-afl1.json'),'utf8'),fs.readFileSync(path.join(APP_ROOT,'app/src/main/assets/bac_referentiels/escalade-afl1.json'),'utf8'));
 console.log('PASS Escalade AFL1: 28 route/degree combinations, both criteria, zero/missing/manual, identical full rubric web/Android');

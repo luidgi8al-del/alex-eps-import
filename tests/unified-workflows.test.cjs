@@ -12,7 +12,8 @@ assert(web.includes('Supprimer (restaurable)'));
 assert(web.includes('offerUndo'));
 assert(css.includes('.tool-work-overlay'));
 assert(css.includes('safe-area-inset-bottom'));
-assert(android.includes('UnifiedActionCard("Retrouver"'));
+// « Retrouver » a été fondu dans « Ouvrir et modifier » (1e31092) ; Dupliquer reste une action à part.
+assert(android.includes('UnifiedActionCard("Dupliquer"'));
 assert(android.includes('UnifiedActionCard("Ouvrir et modifier"'));
 assert(dashboard.includes('UnifiedActionCard("Ouvrir et modifier"'));
 assert(dashboard.includes('UnifiedActionCard("Supprimer"'));

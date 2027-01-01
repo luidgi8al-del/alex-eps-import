@@ -8,7 +8,7 @@ const css=fs.readFileSync(path.join(root,'home-navigation.css'),'utf8');
 assert.match(html,/class="homeAlert"/);
 assert.match(html,/id="homeAlertContent"/);
 assert.match(html,/>ALERTE</);
-assert.match(css,/grid-template-columns:minmax\(225px,1fr\) minmax\(430px,2\.3fr\) minmax\(115px,\.55fr\)/);
+assert.match(css,/#tab-home \.homeHero \{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
 assert.doesNotMatch(html,/class="homeWelcome"/);
 assert.match(html,/class="todayGreeting"><span id="homeGreeting">/);
 assert.match(css,/body \.header \{[^}]*padding:10px 26px 9px/);
