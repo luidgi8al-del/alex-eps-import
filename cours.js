@@ -289,7 +289,7 @@ async function renderCyclePreview() {
     <div class="card">
       <h2 style="margin-bottom:4px">${apsa} — ${GRADE_LABELS[grade] || grade}</h2>
       <div class="muted">${count} seances${content ? " · " + content.champApprentissage : ""}</div>
-      ${content ? "" : '<div class="muted" style="margin-top:8px">Contenu détaillé pas encore écrit pour cette activité à ce niveau.</div>'}
+      ${content ? "" : '<div class="muted u-mt-8">Contenu détaillé pas encore écrit pour cette activité à ce niveau.</div>'}
     </div>
     ${rows}`;
 
@@ -321,16 +321,16 @@ function materialLines(list, studentCount) {
     return m.note ? `${quantity} ${m.label} (${m.note})` : `${quantity} ${m.label}`;
   });
 }
-const block = (k, html) => `<div style="margin-top:10px"><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">${k}</div>${html}</div>`;
+const block = (k, html) => `<div class="u-mt-10"><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">${k}</div>${html}</div>`;
 
 function situationHtml(s, studentCount) {
   return `
-    <div class="card" style="margin-top:12px">
+    <div class="card u-mt-12">
       <div class="top">
         <strong>${s.title}</strong>
         <span class="badge ${s.role === "NOYAU" ? "off" : ""}">${s.role} · ${s.dur} min</span>
       </div>
-      <div style="margin-top:6px">${s.objective}</div>
+      <div class="u-mt-6">${s.objective}</div>
       ${block("But pour l'élève", `<em>« ${s.studentGoal} »</em>`)}
       ${block("Matériel", li(materialLines(s.material, studentCount)))}
       ${block("Organisation", s.organization)}
@@ -361,30 +361,30 @@ function showSessionSheet(content, s, position) {
   const studentCount = 28;
   el.innerHTML = `
     <div class="top">
-      <h2 style="margin:0">S${position || s.number} — ${s.theme}</h2>
+      <h2 class="u-m-0">S${position || s.number} — ${s.theme}</h2>
       <div style="display:flex; gap:8px">
-        <button id="startLiveBtn" style="margin-top:0">Démarrer le cours</button>
-        <button class="secondary" id="closeSheetBtn" style="margin-top:0">Fermer</button>
+        <button id="startLiveBtn" class="u-mt-0">Démarrer le cours</button>
+        <button class="secondary u-mt-0" id="closeSheetBtn">Fermer</button>
       </div>
     </div>
-    <div style="margin-top:8px">${s.mainObjective}</div>
+    <div class="u-mt-8">${s.mainObjective}</div>
     ${block("Objectifs secondaires", li(s.secondaryObjectives))}
     ${block("Lien avec la séance précédente", s.linkToPrevious)}
     ${block("à acquérir avant la séance suivante", s.prerequisiteForNext)}
 
-    <h2 style="margin-top:18px">à préparer avant le cours — installation ${s.setup.installationMinutes} min</h2>
+    <h2 class="u-mt-18">à préparer avant le cours — installation ${s.setup.installationMinutes} min</h2>
     ${block(`Matériel pour ${studentCount} élèves`, li(materialLines(s.setup.material, studentCount)))}
     ${block("Mise en place", li(s.setup.instructions))}
     ${block("Schéma", `<pre style="white-space:pre-wrap;font-size:12px;margin:2px 0 0">${s.setup.sketch}</pre>`)}
 
-    <h2 style="margin-top:18px">Échauffement — ${s.warmup.steps.reduce((a, b) => a + b.dur, 0)} min</h2>
+    <h2 class="u-mt-18">Échauffement — ${s.warmup.steps.reduce((a, b) => a + b.dur, 0)} min</h2>
     <div class="muted">${s.warmup.rationale}</div>
     ${s.warmup.steps.map(w => block(`${w.dur} min · ${w.title}`, li(w.details))).join("")}
 
-    <h2 style="margin-top:18px">Situations</h2>
+    <h2 class="u-mt-18">Situations</h2>
     ${s.situations.map(x => situationHtml(x, studentCount)).join("")}
 
-    <h2 style="margin-top:18px">Bilan — ${s.closing.dur} min</h2>
+    <h2 class="u-mt-18">Bilan — ${s.closing.dur} min</h2>
     ${block("Questions", li(s.closing.questions))}
     ${block("à retenir", s.closing.key)}
     ${block("Rôles sociaux", li(s.socialRoles))}
@@ -659,11 +659,11 @@ function renderEvaluationPanel() {
   const label = `${GRADE_LABELS[evalCourse.grade] || evalCourse.grade}${evalCourse.class_number || ""}`;
   let html = `<div class="card">
     <div class="top">
-      <h2 style="margin:0">Évaluations — ${evalCourse.apsa_name} (${label})</h2>
+      <h2 class="u-m-0">Évaluations — ${evalCourse.apsa_name} (${label})</h2>
       <div class="no-print" style="display:flex; gap:8px">
-        <button id="saveEvalBtn" style="margin-top:0">Enregistrer</button>
-        ${evalOpenedId ? `<button class="danger" data-delete-eval="${evalOpenedId}" style="margin-top:0">Supprimer</button>` : ""}
-        <button class="secondary" id="closeEvalBtn" style="margin-top:0">Fermer</button>
+        <button id="saveEvalBtn" class="u-mt-0">Enregistrer</button>
+        ${evalOpenedId ? `<button class="danger u-mt-0" data-delete-eval="${evalOpenedId}">Supprimer</button>` : ""}
+        <button class="secondary u-mt-0" id="closeEvalBtn">Fermer</button>
       </div>
     </div>`;
   EVAL_TYPES.filter(t => !evalTypeFiltre || t.value === evalTypeFiltre).forEach(t => {
@@ -678,13 +678,13 @@ function renderEvaluationPanel() {
         html += `<div class="card" style="margin:4px 0; ${evalOpenedId === ev.id ? "border-color:var(--primary)" : ""}">
           <div class="top">
             <span data-open-eval="${ev.id}" style="cursor:pointer; font-weight:600">${ev.label}</span>
-            <button class="danger" data-delete-eval="${ev.id}" style="margin-top:0">Supprimer</button>
+            <button class="danger u-mt-0" data-delete-eval="${ev.id}">Supprimer</button>
           </div>
         </div>`;
       });
-      html += `<div class="row" style="margin-top:8px">
+      html += `<div class="row u-mt-8">
         <input type="text" id="newEvalLabel" placeholder="Intitulé (ex : Assurage mi-cycle)">
-        <button class="secondary" id="newEvalBtn" data-type="${t.value}" style="margin-top:0">+ Nouvelle grille</button>
+        <button class="secondary u-mt-0" id="newEvalBtn" data-type="${t.value}">+ Nouvelle grille</button>
       </div></div>`;
     }
   });
@@ -831,21 +831,21 @@ function renderEvaluationTable(focusTarget = null) {
   // tableau plantait alors sur "Cannot read properties of undefined", et l'ecran restait fige.
   if (!evaluation) {
     evalOpenedId = null;
-    wrap.innerHTML = `<div class="muted" style="margin-top:10px">Cette grille n'existe plus.</div>`;
+    wrap.innerHTML = `<div class="muted u-mt-10">Cette grille n'existe plus.</div>`;
     return;
   }
   let html = `<div class="card">
     <div class="top">
-      <h2 style="margin:0">${evaluation.label}</h2>
+      <h2 class="u-m-0">${evaluation.label}</h2>
       <div class="no-print">
-        <button class="secondary" id="addCritBtn" style="margin-top:0">+ Critère</button>
-        <button class="secondary" id="exportCsvBtn" style="margin-top:0">Exporter Excel</button>
-        <button class="secondary" id="printPdfBtn" style="margin-top:0">Imprimer / PDF</button>
-        <button id="exportPronoteBtn" style="margin-top:0">Exporter vers PRONOTE</button>
+        <button class="secondary u-mt-0" id="addCritBtn">+ Critère</button>
+        <button class="secondary u-mt-0" id="exportCsvBtn">Exporter Excel</button>
+        <button class="secondary u-mt-0" id="printPdfBtn">Imprimer / PDF</button>
+        <button id="exportPronoteBtn" class="u-mt-0">Exporter vers PRONOTE</button>
       </div>
     </div>
-    <div class="muted" style="margin-top:4px">Le total additionne toutes les colonnes. Une case vide = pas encore évalué.</div>
-    <div style="overflow-x:auto"><table class="scoreTable"><thead><tr><th>Élève</th>`;
+    <div class="muted u-mt-4">Le total additionne toutes les colonnes. Une case vide = pas encore évalué.</div>
+    <div class="u-scroll-x"><table class="scoreTable"><thead><tr><th>Élève</th>`;
   evalCriteria.forEach(c => { html += `<th>${c.label}<br><span class="muted">/${c.max_points}</span> <span class="no-print" data-edit-crit="${c.id}" style="cursor:pointer">✎</span></th>`; });
   html += `<th>Total<br><span class="muted">/${evalTotalMax()}</span></th></tr></thead><tbody>`;
   evalStudents.forEach((s, studentIndex) => {
@@ -1345,7 +1345,7 @@ function renderTimersHub() {
 function renderChrono() {
   stopToolTimer(); toolElapsed = 0;
   const body = document.getElementById("timerBody");
-  body.innerHTML = `<div class="toolDisplay" id="chronoDisplay" style="margin-top:14px">00:00.00</div><div class="toolActions"><button id="chronoStart">DÉPART</button><button class="secondary" id="chronoReset">REMISE À ZÉRO</button></div><div class="row"><input id="lapName" placeholder="Nom facultatif"><button id="lapBtn" style="margin-top:0">Relever un temps</button></div><div id="laps"></div>`;
+  body.innerHTML = `<div class="toolDisplay u-mt-14" id="chronoDisplay">00:00.00</div><div class="toolActions"><button id="chronoStart">DÉPART</button><button class="secondary" id="chronoReset">REMISE À ZÉRO</button></div><div class="row"><input id="lapName" placeholder="Nom facultatif"><button id="lapBtn" class="u-mt-0">Relever un temps</button></div><div id="laps"></div>`;
   document.getElementById("chronoStart").onclick = () => {
     if (toolRunning) { toolElapsed += Date.now() - toolStartedAt; stopToolTimer(); document.getElementById("chronoStart").textContent="DÉPART"; }
     else { toolStartedAt=Date.now(); toolRunning=true; document.getElementById("chronoStart").textContent="PAUSE"; toolTimerId=setInterval(()=>document.getElementById("chronoDisplay").textContent=formatToolTime(toolElapsed+Date.now()-toolStartedAt),30); }
@@ -1357,7 +1357,7 @@ function renderChrono() {
 function renderCountdown() {
   stopToolTimer();
   const body=document.getElementById("timerBody");
-  body.innerHTML=`<div class="row" style="margin-top:14px"><input id="countSeconds" type="number" min="1" value="60" aria-label="Durée en secondes"><button id="countApply" style="margin-top:0">Appliquer</button></div><div class="toolDisplay" id="countDisplay">01:00</div><div class="toolActions"><button id="countStart">DÉPART</button><button class="secondary" id="countReset">RÉINITIALISER</button></div>`;
+  body.innerHTML=`<div class="row u-mt-14"><input id="countSeconds" type="number" min="1" value="60" aria-label="Durée en secondes"><button id="countApply" class="u-mt-0">Appliquer</button></div><div class="toolDisplay" id="countDisplay">01:00</div><div class="toolActions"><button id="countStart">DÉPART</button><button class="secondary" id="countReset">RÉINITIALISER</button></div>`;
   let total=60, remaining=60;
   const draw=()=>document.getElementById("countDisplay").textContent=`${String(Math.floor(remaining/60)).padStart(2,"0")}:${String(remaining%60).padStart(2,"0")}`;
   document.getElementById("countApply").onclick=()=>{ total=Math.max(1,parseInt(document.getElementById("countSeconds").value)||60); remaining=total; draw(); };
@@ -1366,7 +1366,7 @@ function renderCountdown() {
 }
 function renderIntervalTimer() {
   stopToolTimer(); const body=document.getElementById("timerBody");
-  body.innerHTML=`<div class="row" style="margin-top:14px"><div><label>Effort (s)</label><input id="iw" type="number" value="30"></div><div><label>Récupération (s)</label><input id="ir" type="number" value="30"></div><div><label>Répétitions</label><input id="in" type="number" value="8"></div></div><div class="toolDisplay" id="intervalDisplay">PRÊT</div><div class="toolActions"><button id="intervalStart">DÉPART</button><button class="secondary" id="intervalReset">RÉINITIALISER</button></div>`;
+  body.innerHTML=`<div class="row u-mt-14"><div><label>Effort (s)</label><input id="iw" type="number" value="30"></div><div><label>Récupération (s)</label><input id="ir" type="number" value="30"></div><div><label>Répétitions</label><input id="in" type="number" value="8"></div></div><div class="toolDisplay" id="intervalDisplay">PRÊT</div><div class="toolActions"><button id="intervalStart">DÉPART</button><button class="secondary" id="intervalReset">RÉINITIALISER</button></div>`;
   let phase="EFFORT", rep=1, remaining=30;
   const reset=()=>{stopToolTimer();phase="EFFORT";rep=1;remaining=Math.max(1,+document.getElementById("iw").value||30);document.getElementById("intervalDisplay").innerHTML=`PRÊT<br><small>${remaining} s</small>`;document.getElementById("intervalStart").textContent="DÉPART";}; reset();
   document.getElementById("intervalStart").onclick=()=>{if(toolRunning){stopToolTimer();document.getElementById("intervalStart").textContent="DÉPART";return;}toolRunning=true;document.getElementById("intervalStart").textContent="PAUSE";toolTimerId=setInterval(()=>{remaining--;if(remaining<=0){beep(350);if(phase==="EFFORT"){phase="RÉCUPÉRATION";remaining=Math.max(1,+document.getElementById("ir").value||30);}else{rep++;if(rep>(+document.getElementById("in").value||8)){stopToolTimer();document.getElementById("intervalDisplay").textContent="TERMINÉ";return;}phase="EFFORT";remaining=Math.max(1,+document.getElementById("iw").value||30);}}document.getElementById("intervalDisplay").innerHTML=`${phase}<br><small>${remaining} s · ${rep}/${document.getElementById("in").value}</small>`;},1000);};

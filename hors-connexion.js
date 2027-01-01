@@ -213,8 +213,8 @@ function fenetreConflits() {
   voile.className = "searchOverlay ui-modal-overlay";
   voile.id = "conflictOverlay";
   voile.innerHTML = `<div class="searchSheet" role="dialog" aria-modal="true" aria-labelledby="conflictTitle">
-    <div class="top" style="margin-bottom:6px"><h2 id="conflictTitle" style="margin:0">Saisies à trancher</h2>
-      <button class="secondary" id="conflictClose" style="margin-top:0">Fermer</button></div></div>`;
+    <div class="top u-mb-6"><h2 id="conflictTitle" class="u-m-0">Saisies à trancher</h2>
+      <button class="secondary u-mt-0" id="conflictClose">Fermer</button></div></div>`;
   document.body.appendChild(voile);
   voile.querySelector(".searchSheet").appendChild(panneau);
   voile.querySelector("#conflictClose").addEventListener("click", () => fermerFenetreConflits());

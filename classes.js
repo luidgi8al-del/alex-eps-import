@@ -866,7 +866,7 @@ function editStudentRowHtml(index, s) {
       <td><input type="text" data-field="parent1_email" placeholder="Parent 1" value="${planningText(s.parent1_email || "")}"><input type="text" data-field="parent2_email" placeholder="Parent 2" value="${planningText(s.parent2_email || "")}"></td>
       <td><input type="date" data-field="birth_date" value="${s.birth_date_epoch_millis != null ? new Date(Number(s.birth_date_epoch_millis)).toISOString().slice(0,10) : ""}"></td>
       <td><input type="tel" data-field="parent_phone" value="${planningText(s.parent_phone || "")}"></td>
-      <td><button class="danger" data-action="removeRow" style="margin-top:0">Suppr.</button></td>
+      <td><button class="danger u-mt-0" data-action="removeRow">Suppr.</button></td>
     </tr>`;
 }
 

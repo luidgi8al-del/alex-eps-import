@@ -263,8 +263,8 @@
    const enCours=lignes.filter(d=>d.end_date>=today).sort((a,b)=>a.end_date.localeCompare(b.end_date));
    const passees=lignes.filter(d=>d.end_date<today).sort((a,b)=>b.end_date.localeCompare(a.end_date));
    const tableau=(titre,rows,vide)=>`<section class="card"><h2>${titre} <span class="muted" style="font-weight:400">(${rows.length})</span></h2>`
-     +(rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Élève</th><th>Classe</th><th>Début</th><th>Fin</th><th>Motif</th><th>Aptitude / sport adapté</th><th>Saisie par</th></tr></thead><tbody>`
-       +rows.map(d=>`<tr><td><button class="secondary" style="margin-top:0" data-fiche="${healthEsc(d.id)}">${healthEsc(eleveNomme(d.student_id,d))}</button>`
+     +(rows.length?`<div class="u-scroll-x"><table><thead><tr><th>Élève</th><th>Classe</th><th>Début</th><th>Fin</th><th>Motif</th><th>Aptitude / sport adapté</th><th>Saisie par</th></tr></thead><tbody>`
+       +rows.map(d=>`<tr><td><button class="secondary u-mt-0" data-fiche="${healthEsc(d.id)}">${healthEsc(eleveNomme(d.student_id,d))}</button>`
          +`<small class="health-adaptation-mobile">${healthEsc([aptitudeLibelle(d.aptitude),d.adapted_activities].filter(Boolean).join(' · ')||'Sport adapté non renseigné')}</small></td>`
          +`<td>${healthEsc(classeNommee(d.class_id,d))}</td><td>${jourFr(d.start_date)}</td><td>${jourFr(d.end_date)}</td>`
          +`<td>${healthEsc(motifLibelle(d.reason_kind)||'—')}</td>`
@@ -329,9 +329,9 @@
         +`<label>Précision (facultatif)<input type="text" id="ficheReason" maxlength="200" value="${healthEsc(d.reason||'')}"></label>`
       : `<div class="muted">Le motif s’affichera une fois <code>schema_sante_2.sql</code> appliqué.</div>`;
     corps.innerHTML=`<div class="muted">${healthEsc(classeNommee(d.class_id,d))}</div>`
-      +`<div class="muted" style="margin-top:4px">${healthActive(d)?'En cours':'Terminée'} · saisie par <span id="dispenseFicheAuteur">…</span></div>`
+      +`<div class="muted u-mt-4">${healthActive(d)?'En cours':'Terminée'} · saisie par <span id="dispenseFicheAuteur">…</span></div>`
       +(sienne
-        ? `<form id="ficheForm" style="margin-top:10px">
+        ? `<form id="ficheForm" class="u-mt-10">
              <label>Début<input type="date" id="ficheStart" value="${healthEsc(d.start_date)}" required></label>
              <label>Fin<input type="date" id="ficheEnd" value="${healthEsc(d.end_date)}" required></label>
              ${motifs}
@@ -342,23 +342,23 @@
              </div>
              <div class="error" id="ficheErreur"></div>
            </form>`
-        : `<div style="margin-top:10px"><strong>Du ${jourFr(d.start_date)} au ${jourFr(d.end_date)}</strong></div>`
-          +`<div style="margin-top:8px"><strong>Motif</strong><div>${healthEsc(motifLibelle(d.reason_kind)||'Non précisé')}</div>`
+        : `<div class="u-mt-10"><strong>Du ${jourFr(d.start_date)} au ${jourFr(d.end_date)}</strong></div>`
+          +`<div class="u-mt-8"><strong>Motif</strong><div>${healthEsc(motifLibelle(d.reason_kind)||'Non précisé')}</div>`
           +`${d.reason?`<div class="muted">${healthEsc(d.reason)}</div>`:''}</div>`
-          +(d.aptitude?`<div style="margin-top:8px"><strong>Aptitude</strong><div>${healthEsc(aptitudeLibelle(d.aptitude))}</div>`
+          +(d.aptitude?`<div class="u-mt-8"><strong>Aptitude</strong><div>${healthEsc(aptitudeLibelle(d.aptitude))}</div>`
             +`${d.adapted_activities?`<div class="muted">${healthEsc(d.adapted_activities)}</div>`:''}</div>`:'')
-          +`<div class="muted" style="margin-top:12px">Saisie par un collègue : elle ne se modifie que depuis son compte.</div>`);
+          +`<div class="muted u-mt-12">Saisie par un collègue : elle ne se modifie que depuis son compte.</div>`);
     voile.classList.add('open');
     photoDeLaDispense(d.id).then(photo=>{if(!photo||!corps.isConnected)return;
       if(estPdfJustificatif(photo)){
         // Un PDF s'ouvre dans un nouvel onglet (lecteur du navigateur), sans adresse publique.
-        corps.insertAdjacentHTML('beforeend',`<div class="infirmerie-fiche-photo" style="margin-top:12px"><button type="button" class="secondary" id="ficheJustificatifPdf">📄 Ouvrir le justificatif (PDF)</button></div>`);
+        corps.insertAdjacentHTML('beforeend',`<div class="infirmerie-fiche-photo u-mt-12"><button type="button" class="secondary" id="ficheJustificatifPdf">📄 Ouvrir le justificatif (PDF)</button></div>`);
         corps.querySelector('#ficheJustificatifPdf').onclick=()=>{const octets=Uint8Array.from(atob(photo.slice(photo.indexOf(',')+1)),c=>c.charCodeAt(0));
           const url=URL.createObjectURL(new Blob([octets],{type:'application/pdf'}));
           if(!window.open(url,'_blank')){const lien=document.createElement('a');lien.href=url;lien.download='justificatif-dispense.pdf';lien.click();}
           setTimeout(()=>URL.revokeObjectURL(url),60000);};
         return;}
-      corps.insertAdjacentHTML('beforeend',`<details class="infirmerie-fiche-photo" style="margin-top:12px"><summary>📎 Photo de la dispense</summary><img src="${photo}" alt="Photo de la dispense" style="max-width:100%;border:1px solid #ccd9e2;border-radius:10px;margin-top:8px"></details>`);});
+      corps.insertAdjacentHTML('beforeend',`<details class="infirmerie-fiche-photo u-mt-12"><summary>📎 Photo de la dispense</summary><img src="${photo}" alt="Photo de la dispense" style="max-width:100%;border:1px solid #ccd9e2;border-radius:10px;margin-top:8px"></details>`);});
     corps.querySelector('#dispenseFicheAuteur').textContent=
       d.entered_by==='INFIRMERIE' ? 'l’infirmerie' : await nomEnseignant(d.user_id);
     if(!sienne)return;
@@ -657,8 +657,8 @@
   function renderInfirmerieHistorique(body){
     const lignes=healthDispenses.filter(d=>d.entered_by==='INFIRMERIE').sort((a,b)=>String(b.start_date).localeCompare(String(a.start_date)));
     body.innerHTML=`<section class="card"><h2>Dispenses saisies par l’infirmerie <span class="muted" style="font-weight:400">(${lignes.length})</span></h2>`
-      +(lignes.length?`<div style="overflow-x:auto"><table><thead><tr><th>Élève</th><th>Classe</th><th>Début</th><th>Fin</th><th>Motif</th></tr></thead><tbody>`
-        +lignes.map(d=>`<tr><td><button class="secondary" style="margin-top:0" data-fiche="${healthEsc(d.id)}">${healthEsc(eleveNomme(d.student_id,d))}</button></td><td>${healthEsc(classeNommee(d.class_id,d))}</td><td>${jourFr(d.start_date)}</td><td>${jourFr(d.end_date)}</td><td>${healthEsc(motifLibelle(d.reason_kind)||'—')}</td></tr>`).join('')
+      +(lignes.length?`<div class="u-scroll-x"><table><thead><tr><th>Élève</th><th>Classe</th><th>Début</th><th>Fin</th><th>Motif</th></tr></thead><tbody>`
+        +lignes.map(d=>`<tr><td><button class="secondary u-mt-0" data-fiche="${healthEsc(d.id)}">${healthEsc(eleveNomme(d.student_id,d))}</button></td><td>${healthEsc(classeNommee(d.class_id,d))}</td><td>${jourFr(d.start_date)}</td><td>${jourFr(d.end_date)}</td><td>${healthEsc(motifLibelle(d.reason_kind)||'—')}</td></tr>`).join('')
         +`</tbody></table></div>`
         :`<p class="muted">${saisieInfirmerieDispo?'Aucune dispense saisie par l’infirmerie.':'La provenance « Infirmerie » s’affichera une fois <code>schema_sante_5_saisie_infirmerie.sql</code> appliqué.'}</p>`)+`</section>`;
     body.querySelectorAll('[data-fiche]').forEach(b=>b.onclick=()=>ouvrirFicheDispense(b.dataset.fiche));

@@ -209,8 +209,8 @@ function renderOfficialPrograms() {
           <div class="muted">${[p.class_level, p.champ_apprentissage, p.version_label].filter(Boolean).join(" · ") || "Aucun détail"}</div>
         </div>
         <div style="display:flex; gap:6px">
-          <button class="secondary" data-open-prog="${p.id}" style="margin-top:0">Ouvrir</button>
-          <button class="danger" data-del-prog="${p.id}" style="margin-top:0">Supprimer</button>
+          <button class="secondary u-mt-0" data-open-prog="${p.id}">Ouvrir</button>
+          <button class="danger u-mt-0" data-del-prog="${p.id}">Supprimer</button>
         </div>
       </div>`).join("");
   }).join("");
@@ -218,12 +218,12 @@ function renderOfficialPrograms() {
   wrap.innerHTML = `<div class="card">
     <div class="top">
       <div>
-        <h2 style="margin:0">Programmes officiels</h2>
+        <h2 class="u-m-0">Programmes officiels</h2>
         <div class="muted">Recopiez ici les textes officiels (Eduscol, Bulletin officiel). Rien n'est pre-rempli : ce sont vos textes, avec leur source.</div>
       </div>
-      <button id="addProgramBtn" style="margin-top:0">+ Programme</button>
+      <button id="addProgramBtn" class="u-mt-0">+ Programme</button>
     </div>
-    ${byLevel || '<div class="muted" style="margin-top:12px">Aucun programme enregistré.</div>'}
+    ${byLevel || '<div class="muted u-mt-12">Aucun programme enregistré.</div>'}
   </div>`;
 
   document.getElementById("addProgramBtn").onclick = addOfficialProgram;
@@ -248,8 +248,8 @@ function renderProgramDetail() {
 
   wrap.innerHTML = `<div class="card">
     <div class="top">
-      <h2 style="margin:0">${p.title || "Programme"}</h2>
-      <button class="secondary" id="backProgramsBtn" style="margin-top:0">Retour</button>
+      <h2 class="u-m-0">${p.title || "Programme"}</h2>
+      <button class="secondary u-mt-0" id="backProgramsBtn">Retour</button>
     </div>
     <label for="progLevel">Niveau d'enseignement</label>
     <select id="progLevel">${SCHOOL_LEVELS.map(([k, l]) =>
@@ -605,7 +605,7 @@ function calendrierPanneauBas() {
 function renderInstitutionCalendar() {
   const wrap = document.getElementById("calendarWrap");
   wrap.innerHTML = `<div class="card">
-    <h2 style="margin:0">Planification établissement 2026-2027</h2>
+    <h2 class="u-m-0">Planification établissement 2026-2027</h2>
     <div class="muted">Vue annuelle. Cliquez sur un jour pour ajouter ou modifier un événement.</div>
     ${globalThis.EpsLvhCalendar ? '<div class="muted">Complété avec le calendrier LVH du 04/12/2026. Vos dates déjà enregistrées restent prioritaires.</div>' : ''}
     ${legendeCalendrier()}
@@ -1137,7 +1137,7 @@ async function renderPeriodDatesTab() {
       const d = periodeStandard(p.number, nombre);
       return "<td>" + dateFr(d.start) + '<br><span class="muted">' + dateFr(d.end) + "</span></td>";
     }).join("");
-    return '<tr><th style="text-align:left">' + planningText(niveau[1]) + "</th>" + cellules + "</tr>";
+    return '<tr><th class="u-ta-left">' + planningText(niveau[1]) + "</th>" + cellules + "</tr>";
   }).join("");
 
   const lignesTerminale = Array.from({ length: nbTerminale }, (_, i) => i + 1).map(function (numero) {
@@ -1147,23 +1147,23 @@ async function renderPeriodDatesTab() {
     const chevauchement = p
       ? libelleChevauchement(p.start_date, p.end_date)
       : '<span class="muted">-</span>';
-    return '<tr><th style="text-align:left">Période ' + numero + "</th><td>" + debut + "</td><td>" + fin
+    return '<tr><th class="u-ta-left">Période ' + numero + "</th><td>" + debut + "</td><td>" + fin
       + "</td><td><strong>" + chevauchement + "</strong></td>"
-      + '<td><button class="secondary" data-periode="' + numero + '" style="margin-top:0">'
+      + '<td><button class="secondary u-mt-0" data-periode="' + numero + '">'
       + (p ? "Modifier" : "Définir") + "</button></td></tr>";
   }).join("");
 
   wrap.innerHTML =
     '<div class="card"><h2>Terminale</h2>'
     + '<div class="muted">Découpage personnalisé en ' + nbTerminale + ' période(s). Ces dates sont partagées avec vos collègues et avec l\'application. La colonne <em>Correspond à</em> indique les périodes du calendrier commun recouvertes : une période Terminale est souvent à cheval sur deux.</div>'
-    + '<table style="margin-top:10px"><thead><tr><th style="text-align:left">Période</th><th>Début</th><th>Fin</th><th>Correspond à</th><th></th></tr></thead>'
+    + '<table class="u-mt-10"><thead><tr><th class="u-ta-left">Période</th><th>Début</th><th>Fin</th><th>Correspond à</th><th></th></tr></thead>'
     + "<tbody>" + lignesTerminale + "</tbody></table></div>"
-    + '<div class="card" style="margin-top:14px"><h2>Autres niveaux</h2>'
+    + '<div class="card u-mt-14"><h2>Autres niveaux</h2>'
     + '<div class="muted">Dates reprises du calendrier commun de l\'établissement : elles ne se modifient pas ici, comme dans l\'application. Le nombre de périodes par niveau se règle dans Réglages.</div>'
-    + '<div style="overflow-x:auto"><table style="margin-top:10px"><thead><tr><th style="text-align:left">Niveau</th>'
+    + '<div class="u-scroll-x"><table class="u-mt-10"><thead><tr><th class="u-ta-left">Niveau</th>'
     + PERIODES_STANDARD.map(p => "<th>P" + p.number + "</th>").join("")
     + "</tr></thead><tbody>" + lignesStandard + "</tbody></table></div></div>"
-    + '<div id="periodDatesMsg" class="muted" style="margin-top:10px" role="status" aria-live="polite"></div>';
+    + '<div id="periodDatesMsg" class="muted u-mt-10" role="status" aria-live="polite"></div>';
 
   wrap.querySelectorAll("[data-periode]").forEach(function (btn) {
     btn.addEventListener("click", () => openPeriodDatePanel(Number(btn.dataset.periode)));
@@ -1312,7 +1312,7 @@ function renderPlanningTab() {
   }
   const newClassHint = document.getElementById("planningNewClassHint");
   if (planningMode === "global" && planningNewlyCreatedClasses.length > 0) {
-    newClassHint.innerHTML = `<span>Nouvelle(s) classe(s) creee(s) automatiquement : ${planningNewlyCreatedClasses.map(planningClassLabel).join(", ")}. Rendez-vous dans Classes pour les compléter (importer les élèves).</span><button class="secondary" id="planningNewClassOk" style="margin-top:0">OK</button>`;
+    newClassHint.innerHTML = `<span>Nouvelle(s) classe(s) creee(s) automatiquement : ${planningNewlyCreatedClasses.map(planningClassLabel).join(", ")}. Rendez-vous dans Classes pour les compléter (importer les élèves).</span><button class="secondary u-mt-0" id="planningNewClassOk">OK</button>`;
     newClassHint.style.display = "flex";
     document.getElementById("planningNewClassOk").addEventListener("click", () => {
       planningNewlyCreatedClasses = [];
@@ -1538,7 +1538,7 @@ function renderPlanningEpsGrid() {
     return;
   }
   if (planningCommunityError) {
-    wrap.innerHTML = `<div class="error" style="padding:20px">${planningCommunityError} <button class="secondary" id="planningEpsRetry" style="margin-top:8px">Réessayer</button></div>`;
+    wrap.innerHTML = `<div class="error" style="padding:20px">${planningCommunityError} <button class="secondary u-mt-8" id="planningEpsRetry">Réessayer</button></div>`;
     document.getElementById("planningEpsRetry").addEventListener("click", async () => { await loadPlanningCommunity(); renderPlanningTab(); });
     return;
   }
@@ -1908,7 +1908,7 @@ function renderPlanningInstallationsGrid() {
     `<button type="button" class="periodChip${d.key === planningInstallationDay ? " active" : ""}" data-install-day="${d.key}">${d.label}</button>`
   ).join("") + `</div>`;
 
-  html += `<div style="overflow-x:auto"><table class="installTable"><thead><tr><th></th>`
+  html += `<div class="u-scroll-x"><table class="installTable"><thead><tr><th></th>`
     + couloirs.map(c => `<th>${planningText(c.name)}</th>`).join("") + `</tr></thead><tbody>`;
 
   for (let i = 0; i < PLANNING_ROWS; i++) {
@@ -1986,11 +1986,11 @@ function renderPlanningAnalysisPanel() {
       <div class="card" style="margin-top:${i === 0 ? 0 : 10}px">
         <div><strong>${planningText(libelleInstallationsConflit(p))}</strong></div>
         <div class="muted" style="font-size:11px">${planningText(libellePeriodesConflit(p))}</div>
-        <div class="muted" style="margin-top:4px">${planningSlotSummary(p.slotA)}</div>
+        <div class="muted u-mt-4">${planningSlotSummary(p.slotA)}</div>
         <div class="muted">${planningSlotSummary(p.slotB)}</div>
-        <div style="margin-top:10px">
-          <button class="secondary" data-fix="${i}" style="margin-top:0">à corriger</button>
-          <button data-validate="${i}" style="margin-top:0">Valider quand même</button>
+        <div class="u-mt-10">
+          <button class="secondary u-mt-0" data-fix="${i}">à corriger</button>
+          <button data-validate="${i}" class="u-mt-0">Valider quand même</button>
         </div>
       </div>`).join("");
   panel.style.display = "block";
@@ -2070,9 +2070,9 @@ function periodPlannerHtml(grade, plans, openStep, prefix) {
     const activityStep = 3 + (p - 1) * 2, installationStep = activityStep + 1;
     const plan = plans[p] || {};
     html += `<details ${openStep === activityStep ? "open" : ""}><summary><strong>Période ${p} · Activité</strong>${plan.activity ? ` — ${plan.activity}` : " — à définir"}</summary>
-      <div class="periodActivityChoices" data-period="${p}" style="margin-top:8px">${(PROGRAMMATION[grade] || []).map(a => `<button type="button" class="secondary durationChip" data-period-activity="${p}" data-activity="${a}" style="margin-top:0">${a}</button>`).join(" ")}</div></details>
+      <div class="periodActivityChoices u-mt-8" data-period="${p}">${(PROGRAMMATION[grade] || []).map(a => `<button type="button" class="secondary durationChip u-mt-0" data-period-activity="${p}" data-activity="${a}">${a}</button>`).join(" ")}</div></details>
       <details ${openStep === installationStep ? "open" : ""}><summary><strong>Période ${p} · Installation</strong> — ${plan.installation || "Aucune"}</summary>
-      <div id="${prefix}Installation${p}" style="margin-top:8px">${installationChipsHtml(`${prefix}inst${p}`, plan.installation || null)}</div></details>`;
+      <div id="${prefix}Installation${p}" class="u-mt-8">${installationChipsHtml(`${prefix}inst${p}`, plan.installation || null)}</div></details>`;
   }
   return html;
 }
@@ -2112,20 +2112,20 @@ function openPlanningClassChoicePanel(day, minutes) {
     const regleCreneau = selectedGrade ? creneauxNommes(selectedGrade) : null;
     const numeroLabels = regleCreneau ? regleCreneau.choix : ["1","2","3","4","5","6","7","8","9"];
     panel.innerHTML = `
-      <h2>Nouveau créneau · <button type="button" class="secondary" id="planningStartTimeBtn" style="margin-top:0">${planningMinutesLabel(selectedStartMinutes)}</button></h2>
+      <h2>Nouveau créneau · <button type="button" class="secondary u-mt-0" id="planningStartTimeBtn">${planningMinutesLabel(selectedStartMinutes)}</button></h2>
       ${planningTeacherOptions(selectedTeacherId)}
       ${showStartTimes ? `<div id="planningStartTimeList" style="max-height:260px; overflow-y:auto">${Array.from({length:PLANNING_ROWS}, (_,i) => PLANNING_START_HOUR * 60 + i * PLANNING_SLOT_MIN).map(value => `<button type="button" class="secondary planningStartOption" data-start="${value}" style="display:block;width:100%;text-align:left;margin-top:4px">${planningMinutesLabel(value)}</button>`).join("")}</div>` : ""}
       <details id="planningGradeStep" ${openStep === 0 ? "open" : ""}><summary><strong>Niveau</strong>${selectedGrade ? ` — ${GRADE_LABELS[selectedGrade]}` : ""}</summary>
-      <div id="planningGradeChips" style="margin-top:8px">${Object.keys(GRADE_LABELS).map(g =>
+      <div id="planningGradeChips" class="u-mt-8">${Object.keys(GRADE_LABELS).map(g =>
         `<button type="button" class="secondary durationChip" data-grade="${g}" style="margin-top:0; ${g === selectedGrade ? "background:var(--accent-container); border-color:var(--accent-container);" : ""}">${GRADE_LABELS[g]}</button>`
       ).join(" ")}</div></details>
       ${selectedGrade ? `
         <details id="planningNumberStep" ${openStep === 1 ? "open" : ""}><summary><strong>${regleCreneau ? regleCreneau.intitule : "Numéro de classe"}</strong>${selectedNumber ? ` — ${numeroLabels[selectedNumber - 1]}` : ""}</summary>
-        <div id="planningNumberChips" style="margin-top:8px">${numeroLabels.map((label, index) =>
+        <div id="planningNumberChips" class="u-mt-8">${numeroLabels.map((label, index) =>
           `<button type="button" class="secondary durationChip" data-num="${index + 1}" style="margin-top:0; ${index + 1 === selectedNumber ? "background:var(--accent-container); border-color:var(--accent-container);" : ""}">${label}</button>`
         ).join(" ")}</div></details>` : ""}
       <details id="planningDurationStep" ${openStep === 2 ? "open" : ""}><summary><strong>Durée</strong> — ${PLANNING_DURATIONS.find(x => x[0] === selectedDuration)?.[1] || ""}</summary>
-      <div id="planningDurationChips" style="margin-top:8px">${durationChipsHtml("dur", selectedDuration)}</div></details>
+      <div id="planningDurationChips" class="u-mt-8">${durationChipsHtml("dur", selectedDuration)}</div></details>
       ${periodPlannerHtml(selectedGrade, periodPlans, openStep, "new")}
       <button id="planningConfirmBtn">Valider</button>
       <button class="secondary" id="planningCancelBtn">Annuler</button>
@@ -2239,7 +2239,7 @@ function openPlanningSecondSlotPanel(day, minutes) {
 function signalerPlanning(panel, erreur) {
   const message = String(erreur && erreur.message || erreur);
   panel.insertAdjacentHTML("beforeend",
-    `<div class="error" style="margin-top:10px">${planningText(message)}</div>`);
+    `<div class="error u-mt-10">${planningText(message)}</div>`);
 }
 
 async function openPlanningEditSlotPanel(slot) {
@@ -2324,10 +2324,10 @@ function openPlanningActivityPanel(slot) {
 
   panel.innerHTML = `
     <h2>${planningText(planningClassLabel(cl))} · Période ${planningPeriod}</h2>
-    ${hasLinkedSibling ? `<div class="muted" id="planningLinkNote" style="margin-bottom:8px">S'applique aux 2 créneaux de la semaine.</div>` : ""}
+    ${hasLinkedSibling ? `<div class="muted u-mb-8" id="planningLinkNote">S'applique aux 2 créneaux de la semaine.</div>` : ""}
     <label for="planningApsaSelect">Activité</label>
     <select id="planningApsaSelect">${optionsHtml()}</select>
-    ${hasLinkedSibling ? `<button type="button" class="secondary" id="planningOverrideBtn" style="margin-top:10px">Choisir une activité différente pour ce créneau</button>` : ""}
+    ${hasLinkedSibling ? `<button type="button" class="secondary u-mt-10" id="planningOverrideBtn">Choisir une activité différente pour ce créneau</button>` : ""}
     <button id="planningSaveActivityBtn">Enregistrer</button>
     <button class="secondary" id="planningCloseActivityBtn">Fermer</button>
     ${currentApsa ? `<button class="danger" id="planningClearActivityBtn">Effacer</button>` : ""}`;

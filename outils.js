@@ -145,7 +145,7 @@ function toolRosterHtml() {
       <option value="${FREE_USE}"${toolClassId === FREE_USE ? " selected" : ""}>Usage libre (sans classe)</option>
       ${toolClasses.map(c => `<option value="${c.id}"${c.id === toolClassId ? " selected" : ""}>${c.name}</option>`).join("")}
     </select>
-    <div class="muted" style="margin-top:6px" id="toolRosterInfo"></div>
+    <div class="muted u-mt-6" id="toolRosterInfo"></div>
   </div>`;
 }
 function runningHeaderRosterHtml(){
@@ -694,7 +694,7 @@ async function drawVmaTest() {
 
   toolPanel.innerHTML = toolHeader("Tests VMA", "VAMEVAL, Leger-Boucher, Cooper et demi-Cooper")
     + `<section id="vmaPreparation" ${vmaStarted?'hidden':''}>` + toolRosterHtml()
-    + `<label>Période<select id="vmaPeriod">${Array.from({length:planningPeriodCount(toolClasses.find(c=>c.id===toolClassId)?.grade)},(_,i)=>`<option value="${i+1}" ${i+1===epsTestPeriod?'selected':''}>P${i+1}</option>`).join('')}</select></label><div class="toolActions" style="margin-top:10px">${EpsTests.VMA_PROTOCOLS.map(p =>
+    + `<label>Période<select id="vmaPeriod">${Array.from({length:planningPeriodCount(toolClasses.find(c=>c.id===toolClassId)?.grade)},(_,i)=>`<option value="${i+1}" ${i+1===epsTestPeriod?'selected':''}>P${i+1}</option>`).join('')}</select></label><div class="toolActions u-mt-10">${EpsTests.VMA_PROTOCOLS.map(p =>
         `<button class="${p.key === vmaProtocol ? "" : "secondary"}" data-vma-proto="${p.key}">${p.label}</button>`).join("")}</div>
       <div class="card" style="background:#F2F8FF"><strong>${proto.label}</strong><div class="muted">${proto.hint}</div></div>
       <div class="field-tool-row">${socleSelecteurModeHtml(vmaMode,"vmaMode")}</div>
@@ -808,7 +808,7 @@ function drawSwimCertificate() {
         EpsTests.SWIM_STEPS.map((label,i)=>({titre:`${i+1}`,aide:label})),
         cible.map(s=>{const done=swimValidations[s.id]||[],score=done.length;return {eleve:s,
           sousTitre:score===10?"Attestation validée":`${score}/10 étapes`,
-          cellules:EpsTests.SWIM_STEPS.map((_,i)=>`<input type="checkbox" data-swim="${s.id}" data-step="${i}" ${done.includes(i)?"checked":""} style="width:auto">`),
+          cellules:EpsTests.SWIM_STEPS.map((_,i)=>`<input type="checkbox" data-swim="${s.id}" data-step="${i}" ${done.includes(i)?"checked":""} class="u-w-auto">`),
           total:`<span style="color:${score===10?"#2E8B57":"#E67E22"}">${score}/10</span>`}}),
         "Parcours")}</div>`
     + `<div class="running-save-actions"><button class="secondary" id="swimPrintBtn">Attestation (impression / PDF)</button><button class="danger" id="swimResetBtn">↺ Réinitialiser toutes les données</button></div>`;
@@ -915,12 +915,12 @@ function drawImpactMarker() {
     + `<div class="toolActions">${["Badminton", "Tennis", "Tennis de table"].map(s =>
         `<button class="${s === impactSport ? "" : "secondary"}" data-impact-sport="${s}">${s}</button>`).join("")}</div>
       <canvas id="impactCanvas" width="640" height="360" style="width:100%; margin-top:12px; border-radius:12px; cursor:crosshair; background:#EAF6E4"></canvas>
-      <div class="toolActions" style="margin-top:10px">
+      <div class="toolActions u-mt-10">
         <button class="${impactDeleteMode ? "" : "secondary"}" id="impactDelete">${impactDeleteMode ? "Fin suppression" : "Supprimer un point"}</button>
         <button class="secondary" id="impactUndo">Annuler</button>
         <button class="danger" id="impactClear">↺ Réinitialiser toutes les données</button>
       </div>
-      <div class="muted" id="impactCount" style="margin-top:8px"></div>`;
+      <div class="muted u-mt-8" id="impactCount"></div>`;
 
   bindToolClose();
   bindToolRoster(() => { impactEleveId = null; drawImpactMarker(); });
@@ -1036,7 +1036,7 @@ function drawSpeedTracker() {
       ${speedRunning ? `<div class="toolDisplay" id="speedClock">0.00 s</div>
         <div class="toolActions">${groupe.map(s => `<button data-speed-hit="${s.id}">${studentLabel(s)} · passage ${(speedTimes[s.id] || []).length + 1}</button>`).join("")}</div>
         <button class="secondary" id="speedStopBtn">Arrêter</button>` : ""}
-      <div id="speedResults" style="margin-top:12px"></div>
+      <div id="speedResults" class="u-mt-12"></div>
       <div class="running-save-actions"><button class="danger" id="speedResetBtn">↺ Réinitialiser toutes les données</button></div>`;
 
   bindToolClose();

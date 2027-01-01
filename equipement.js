@@ -115,7 +115,7 @@ function renderEquipment() {
 
   const low = equipmentList.filter(equipmentIsLow);
   const rows = equipmentList.length === 0
-    ? '<div class="muted" style="margin-top:12px">Aucun matériel enregistré.</div>'
+    ? '<div class="muted u-mt-12">Aucun matériel enregistré.</div>'
     : equipmentList.map(item => {
         const cat = (EQUIPMENT_CATEGORIES.find(c => c[0] === item.category) || ["", item.category])[1];
         return `<div class="top" style="padding:8px 0; border-bottom:1px solid var(--border)">
@@ -125,8 +125,8 @@ function renderEquipment() {
             <div class="muted">${equipmentText(item.quantity_current)} en service · ${equipmentText(item.quantity_lost)} perdus · ${equipmentText(item.quantity_out_of_service)} hors service${item.location ? " · " + equipmentText(item.location) : ""}</div>
           </div>
           <div style="display:flex; gap:6px">
-            <button class="secondary" data-open-equip="${equipmentText(item.id)}" style="margin-top:0">Ouvrir</button>
-            <button class="danger" data-del-equip="${equipmentText(item.id)}" style="margin-top:0">Supprimer</button>
+            <button class="secondary u-mt-0" data-open-equip="${equipmentText(item.id)}">Ouvrir</button>
+            <button class="danger u-mt-0" data-del-equip="${equipmentText(item.id)}">Supprimer</button>
           </div>
         </div>`;
       }).join("");
@@ -134,10 +134,10 @@ function renderEquipment() {
   wrap.innerHTML = `<div class="card">
     <div class="top">
       <div>
-        <h2 style="margin:0">Matériel EPS</h2>
+        <h2 class="u-m-0">Matériel EPS</h2>
         <div class="muted">Stock initial, en service, perdu et hors service, avec un seuil d'alerte.</div>
       </div>
-      <button id="addEquipBtn" style="margin-top:0">+ Matériel</button>
+      <button id="addEquipBtn" class="u-mt-0">+ Matériel</button>
     </div>
     ${low.length ? `<div class="pendingHint" style="display:block; margin-top:10px">${low.length} materiel(s) sous le seuil d'alerte : ${low.map(i => equipmentText(i.name)).join(", ")}.</div>` : ""}
     ${rows}
@@ -160,8 +160,8 @@ function renderEquipmentDetail() {
 
   wrap.innerHTML = `<div class="card">
     <div class="top">
-      <h2 style="margin:0">${equipmentText(item.name)}</h2>
-      <button class="secondary" id="backEquipBtn" style="margin-top:0">Retour</button>
+      <h2 class="u-m-0">${equipmentText(item.name)}</h2>
+      <button class="secondary u-mt-0" id="backEquipBtn">Retour</button>
     </div>
     <div class="row">
       ${text("name", "Nom")}
@@ -319,7 +319,7 @@ function renderEpi() {
   const visible = epiList.filter(item => !epiSearch || [item.internal_id, item.category, item.manufacturer, item.model, item.location]
     .some(value => String(value || "").toLowerCase().includes(epiSearch.toLowerCase())));
   const rows = visible.length === 0
-    ? '<div class="muted" style="margin-top:12px">Aucun EPI enregistré.</div>'
+    ? '<div class="muted u-mt-12">Aucun EPI enregistré.</div>'
     : visible.map(item => {
         const cat = (EPI_CATEGORIES.find(c => c[0] === item.category) || ["", item.category])[1];
         const st = EPI_STATUSES.find(s => s[0] === item.status) || EPI_STATUSES[0];
@@ -331,20 +331,20 @@ function renderEpi() {
             ${alert ? `<span class="badge" style="background:#FDEEED; color:var(--danger)">${alert}</span>` : ""}
             <div class="muted">${equipmentText([item.manufacturer, item.model].filter(Boolean).join(" ") || "Modèle non renseigné")} · prochain contrôle ${epiDate(item.next_inspection_date_epoch_millis)}</div>
           </div>
-          <button class="secondary" data-open-epi="${equipmentText(item.id)}" style="margin-top:0">Fiche de vie</button>
+          <button class="secondary u-mt-0" data-open-epi="${equipmentText(item.id)}">Fiche de vie</button>
         </div>`;
       }).join("");
 
   wrap.innerHTML = `<div class="card">
     <div class="top">
       <div>
-        <h2 style="margin:0">EPI escalade</h2>
+        <h2 class="u-m-0">EPI escalade</h2>
         <div class="muted">Fiche de vie de chaque équipement de protection : identification, dates, statut et registre des contrôles.</div>
       </div>
-      <button id="addEpiBtn" style="margin-top:0">+ EPI</button>
+      <button id="addEpiBtn" class="u-mt-0">+ EPI</button>
     </div>
     ${alerts.length ? `<div class="pendingHint" style="display:block; margin-top:10px">${alerts.length} EPI à traiter : ${alerts.map(([i, a]) => `${equipmentText(i.internal_id)} (${equipmentText(a)})`).join(", ")}.</div>` : ""}
-    <div class="row" style="margin-top:12px"><div><label for="epiSearchInput">Rechercher</label><input id="epiSearchInput" value="${equipmentText(epiSearch)}" placeholder="Numéro, catégorie, modèle ou rangement"></div></div>
+    <div class="row u-mt-12"><div><label for="epiSearchInput">Rechercher</label><input id="epiSearchInput" value="${equipmentText(epiSearch)}" placeholder="Numéro, catégorie, modèle ou rangement"></div></div>
     ${rows}
   </div>`;
 
@@ -387,8 +387,8 @@ async function renderEpiDetail(options = {}) {
 
   wrap.innerHTML = `<div class="card">
     <div class="top">
-      <h2 style="margin:0">${equipmentText(item.internal_id || "EPI")}</h2>
-      <button class="secondary" id="backEpiBtn" style="margin-top:0">Retour</button>
+      <h2 class="u-m-0">${equipmentText(item.internal_id || "EPI")}</h2>
+      <button class="secondary u-mt-0" id="backEpiBtn">Retour</button>
     </div>
     <div class="card" style="text-align:center;background:#f5faff">
       <div id="epiQrCanvas" style="display:flex;justify-content:center;margin:8px"></div>
@@ -417,7 +417,7 @@ async function renderEpiDetail(options = {}) {
     <div class="ok" id="epiOk"></div>
 
     <h2 style="margin:20px 0 6px; font-size:15px">Registre des contrôles</h2>
-    <div class="muted" style="margin-bottom:8px">Les contrôles ne sont jamais supprimés : ils constituent le registre de vie de l'équipement.</div>
+    <div class="muted u-mb-8">Les contrôles ne sont jamais supprimés : ils constituent le registre de vie de l'équipement.</div>
     ${history}
 
     <h2 style="margin:18px 0 0; font-size:15px">Nouveau contrôle</h2>
@@ -466,7 +466,7 @@ async function openEquipmentSearchResult(kind, id, options = {}) {
 
 async function addEpiItem() {
   const wrap = document.getElementById("equipTab-epi");
-  wrap.innerHTML = `<div class="card" style="max-width:680px;margin:auto"><div class="top"><div><h2 style="margin:0">Nouvel EPI</h2><div class="muted">La référence et le QR code seront liés à la même fiche.</div></div><button class="secondary" id="cancelNewEpi">Annuler</button></div><div class="row"><div><label>Catégorie</label><select id="newEpiCategory">${EPI_CATEGORIES.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div><div><label>Référence unique</label><input id="newEpiReference"></div></div><button id="confirmNewEpi">Créer la fiche et le QR code</button></div>`;
+  wrap.innerHTML = `<div class="card" style="max-width:680px;margin:auto"><div class="top"><div><h2 class="u-m-0">Nouvel EPI</h2><div class="muted">La référence et le QR code seront liés à la même fiche.</div></div><button class="secondary" id="cancelNewEpi">Annuler</button></div><div class="row"><div><label>Catégorie</label><select id="newEpiCategory">${EPI_CATEGORIES.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div><div><label>Référence unique</label><input id="newEpiReference"></div></div><button id="confirmNewEpi">Créer la fiche et le QR code</button></div>`;
   const category=document.getElementById("newEpiCategory"),reference=document.getElementById("newEpiReference");
   const suggest=()=>reference.value=nextEpiReference(category.value);suggest();category.onchange=suggest;
   document.getElementById("cancelNewEpi").onclick=renderEpi;

@@ -231,8 +231,8 @@
       const overlay = document.createElement('div');
       overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
       overlay.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff;color:#1e293b;border-radius:12px;max-width:760px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:18px;gap:12px">
-        <h2 style="margin:0">Programmation Excel : ce qui va être fait</h2>
-        <p style="margin:0">Rien n'est encore écrit. Vérifiez la liste, puis importez ou annulez.</p>
+        <h2 class="u-m-0">Programmation Excel : ce qui va être fait</h2>
+        <p class="u-m-0">Rien n'est encore écrit. Vérifiez la liste, puis importez ou annulez.</p>
         <pre id="annualImportPreview" style="overflow:auto;white-space:pre-wrap;background:#f1f5f9;padding:12px;border-radius:8px;margin:0;font-size:13px"></pre>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button class="secondary" id="annualImportCancel">Annuler</button>

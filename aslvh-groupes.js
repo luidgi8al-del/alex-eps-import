@@ -6,13 +6,13 @@
 
 function renderUnssGroupsTab() {
   const wrap = document.getElementById("unssList");
-  let html = `<div style="display:flex; justify-content:flex-end; margin-bottom:10px"><button id="unssNewGroupBtn" style="margin-top:0">Nouveau groupe</button></div>`;
+  let html = `<div style="display:flex; justify-content:flex-end; margin-bottom:10px"><button id="unssNewGroupBtn" class="u-mt-0">Nouveau groupe</button></div>`;
   if (unssGroups.length === 0) {
     html += `<div class="muted">Aucun groupe UNSS. Touchez "Nouveau groupe" pour en créer un (ex : Escalade, mercredi 13h-15h).</div>`;
   } else {
     unssGroups.forEach(g => {
       const schedule = [g.day_of_week, g.start_time, g.end_time].filter(Boolean).join(" · ");
-      html += `<div class="card unssPick" data-group="${g.id}" style="margin-top:8px">
+      html += `<div class="card unssPick u-mt-8" data-group="${g.id}">
         <strong>${g.activity_name}</strong>
         <div class="muted">${schedule}${g.responsible_teacher ? " · Responsable : " + g.responsible_teacher : ""}</div>
       </div>`;
@@ -93,10 +93,10 @@ async function openUnssGroupDetailPanel(group) {
     <div class="muted">${schedule}${group.responsible_teacher ? " · Responsable : " + group.responsible_teacher : ""}</div>
     <h2 style="margin-top:16px; font-size:15px">Membres (${members.length})</h2>
     <div id="unssMembersList"></div>
-    <button class="secondary" id="unssAddMemberBtn" style="margin-top:8px">+ Ajouter un membre</button>
+    <button class="secondary u-mt-8" id="unssAddMemberBtn">+ Ajouter un membre</button>
     <h2 style="margin-top:16px; font-size:15px">Historique des séances (${sessions.length})</h2>
     <div class="muted">${sessions.length === 0 ? "Aucune séance." : sessions.map(s => new Date(s.date_epoch_millis).toLocaleDateString("fr-FR") + (s.label ? " — " + s.label : "")).join("<br>")}</div>
-    <button id="unssGroupEditBtn" style="margin-top:14px">Modifier</button>
+    <button id="unssGroupEditBtn" class="u-mt-14">Modifier</button>
     <button class="secondary" id="unssGroupCloseBtn">Fermer</button>
     <button class="danger" id="unssGroupDeleteBtn">Supprimer le groupe</button>`;
 
@@ -106,8 +106,8 @@ async function openUnssGroupDetailPanel(group) {
     : members.map(s => `<div class="unssCard" style="padding:6px 0">
         <div>${s.last_name.toUpperCase()} ${s.first_name}</div>
         <div style="display:flex; gap:6px">
-          <button class="secondary" data-member-stats="${s.id}" style="margin-top:0">Statistiques</button>
-          <button class="danger" data-remove-member="${s.id}" style="margin-top:0">Retirer</button>
+          <button class="secondary u-mt-0" data-member-stats="${s.id}">Statistiques</button>
+          <button class="danger u-mt-0" data-remove-member="${s.id}">Retirer</button>
         </div>
       </div>`).join("");
   membersListEl.querySelectorAll("[data-member-stats]").forEach(btn => {
@@ -197,17 +197,17 @@ async function openUnssAddMemberPanel(group, excludeIds) {
     (candidates.length === 0
       ? `<div class="muted">Aucun élève disponible dans Élèves LVH / Licenciés AS. Ajoutez les élèves au répertoire AS.</div>`
       : `${licencies.length === 0
-            ? `<div class="muted" style="margin-bottom:8px">Aucun licencié AS pour l'instant : licenciez un élève depuis
+            ? `<div class="muted u-mb-8">Aucun licencié AS pour l'instant : licenciez un élève depuis
                  <strong>Licenciés AS</strong>, ou cherchez ci-dessous dans tout le répertoire.</div>`
             : `<label style="display:flex; align-items:center; gap:8px; margin-bottom:8px">
-                 <input type="checkbox" id="unssMemberTous" style="width:auto">
+                 <input type="checkbox" id="unssMemberTous" class="u-w-auto">
                  <span>Chercher dans tout le répertoire (${candidates.length} élèves), pas seulement les ${licencies.length} licencié(s)</span>
                </label>`}
-         <input type="search" id="unssMemberSearch" placeholder="Rechercher un nom ou un prénom" autocomplete="off" style="width:100%">
+         <input type="search" id="unssMemberSearch" placeholder="Rechercher un nom ou un prénom" autocomplete="off" class="u-w-full">
          <div class="muted" id="unssMemberCount" style="margin:6px 0"></div>
          <div id="unssMemberResults"></div>`
     ) +
-    `<button class="secondary" id="unssAddMemberCancel" style="margin-top:14px">Fermer</button>`;
+    `<button class="secondary u-mt-14" id="unssAddMemberCancel">Fermer</button>`;
 
   const zoneMembres = document.getElementById("unssMemberResults");
   if (zoneMembres) {
@@ -230,7 +230,7 @@ async function openUnssAddMemberPanel(group, excludeIds) {
         ? "Aucun élève ne correspond."
         : `${trouves.length} eleve(s)${trouves.length > affiches.length ? ` — ${affiches.length} premiers affichés` : ""}`;
       zoneMembres.innerHTML = affiches.map(s =>
-        `<div class="card unssPick" data-add-member="${s.id}" style="margin-top:6px">${s.last_name.toUpperCase()} ${s.first_name}</div>`
+        `<div class="card unssPick u-mt-6" data-add-member="${s.id}">${s.last_name.toUpperCase()} ${s.first_name}</div>`
       ).join("");
       zoneMembres.querySelectorAll("[data-add-member]").forEach(el => {
         el.addEventListener("click", async () => {
@@ -354,7 +354,7 @@ function sectionVoeuHtml(rang, eleves) {
   return `<div class="muted" style="font-weight:600;margin:12px 0 4px">Ont classé cette activité en vœu ${rang} (${eleves.length})</div>
     ${eleves.map(e => `<div class="unssCard" style="padding:6px 0">
          ${identiteEleveCreneauHtml(e, [rang])}
-         <button data-ajouter-voeu="${e.id}" style="margin-top:0">Ajouter</button>
+         <button data-ajouter-voeu="${e.id}" class="u-mt-0">Ajouter</button>
        </div>`).join("")}`;
 }
 
@@ -456,7 +456,7 @@ async function ouvrirListeInscritsCreneau(slot, fermerDepuisAppel = null) {
   panel.closest(".searchSheet")?.classList.add("ui-modal-wide");
   panel.innerHTML = `<div class="as-panel-title ui-modal-head"><button class="ui-modal-close" id="unssListeInscritsCloseBtn" aria-label="${fermerDepuisAppel ? "Fermer" : "Retour"}">${fermerDepuisAppel ? "×" : "←"}</button><div><h2>Élèves inscrits</h2><small>${unssText(slot.activity_name)} · ${unssText(unssSlotLabel(slot))}</small></div><button class="as-panel-export" id="unssListeInscritsExportBtn">⇩ Télécharger</button></div>
     ${eleves.length === 0
-      ? `<div class="muted" style="margin-top:10px">Aucun élève inscrit.</div>`
+      ? `<div class="muted u-mt-10">Aucun élève inscrit.</div>`
       : `<div style="overflow-x:auto; margin-top:10px"><table class="eleveTable"><thead><tr><th>Nom</th><th>Prénom</th><th>Classe</th><th>Catégorie</th><th>Vœu</th><th title="Date d’inscription">D.I</th></tr></thead><tbody>${
           eleves.map(e => `<tr><td>${unssText(String(e.last_name || "").toUpperCase())}</td><td>${unssText(e.first_name || "")}</td><td>${unssText(e.division || "")}</td><td>${unssText(unssCategoryLabel(e.category, e.sex))}</td><td><span class="as-slot-student-badge wish">${rangsVoeuxCreneau(e, slot.id).map(r => `Vœu ${r}`).join(" · ") || "Hors vœux"}</span></td><td><span class="as-slot-enrollment-date">${dateInscriptionCreneauCourte(e.id, slot.id)}</span></td></tr>`).join("")
         }</tbody></table></div>`
@@ -480,16 +480,16 @@ async function ouvrirElevesCreneau(slot) {
   panel.closest(".searchSheet")?.classList.add("ui-modal-wide");
   panel.innerHTML = `<div class="as-panel-title ui-modal-head"><button class="ui-modal-close" id="unssCreneauCloseBtn">←</button><div><h2>Élèves inscrits</h2><small>${unssText(slot.activity_name)} · ${unssText(unssSlotLabel(slot))}</small></div><button class="as-panel-export" id="unssCreneauExportBtn">⇩ Télécharger</button></div>
     <div class="muted">${unssText(unssSlotLabel(slot))}</div>
-    <div id="unssCreneauEleves" style="margin-top:10px">${
+    <div id="unssCreneauEleves" class="u-mt-10">${
       eleves.length === 0
         ? `<div class="muted">Aucun élève inscrit. Ajoutez-en un.</div>`
         : eleves.map(e => `<div class="unssCard" style="padding:6px 0">
              ${identiteEleveCreneauHtml(e, rangsVoeuxCreneau(e, slot.id))}
-             <button class="danger" data-retirer="${e.id}" style="margin-top:0">Retirer</button>
+             <button class="danger u-mt-0" data-retirer="${e.id}">Retirer</button>
            </div>`).join("")
     }</div>
     <div id="unssCreneauVoeux">${sectionVoeuHtml(1, voeu1)}${sectionVoeuHtml(2, voeu2)}${sectionVoeuHtml(3, voeu3)}</div>
-    <button class="secondary" id="unssCreneauAddBtn" style="margin-top:12px">Chercher un autre élève</button>
+    <button class="secondary u-mt-12" id="unssCreneauAddBtn">Chercher un autre élève</button>
     `;
   panel.querySelectorAll("[data-retirer]").forEach(btn => btn.addEventListener("click", () => {
     const inscription = unssInscriptions.find(i => i.slot_id === slot.id && i.student_id === btn.dataset.retirer);
@@ -527,16 +527,16 @@ function ouvrirAjoutElevesCreneau(slot) {
     (candidats.length === 0
       ? `<div class="muted">Tous les élèves du répertoire sont déjà inscrits à ce créneau.</div>`
       : `${licencies.length === 0
-            ? `<div class="muted" style="margin-bottom:8px">Aucun licencié AS pour l'instant : licenciez un élève depuis
+            ? `<div class="muted u-mb-8">Aucun licencié AS pour l'instant : licenciez un élève depuis
                  <strong>Licenciés AS</strong>, ou cherchez ci-dessous dans tout le répertoire.</div>`
             : `<label style="display:flex; align-items:center; gap:8px; margin-bottom:8px">
-                 <input type="checkbox" id="creneauTous" style="width:auto">
+                 <input type="checkbox" id="creneauTous" class="u-w-auto">
                  <span>Chercher dans tout le répertoire (${candidats.length} élèves), pas seulement les ${licencies.length} licencié(s)</span>
                </label>`}
-         <input type="search" id="creneauRecherche" placeholder="Rechercher un nom ou un prénom" autocomplete="off" style="width:100%">
+         <input type="search" id="creneauRecherche" placeholder="Rechercher un nom ou un prénom" autocomplete="off" class="u-w-full">
          <div class="muted" id="creneauCompte" style="margin:6px 0"></div>
          <div id="creneauResultats"></div>`) +
-    `<button class="secondary" id="creneauRetour" style="margin-top:14px">Retour</button>`;
+    `<button class="secondary u-mt-14" id="creneauRetour">Retour</button>`;
 
   const inscrireEleves = async ids => {
     for (const id of ids) {
@@ -568,7 +568,7 @@ function ouvrirAjoutElevesCreneau(slot) {
       compteur.textContent = trouves.length === 0 ? "Aucun élève ne correspond."
         : `${trouves.length} eleve(s)${trouves.length > affiches.length ? ` — ${affiches.length} premiers affichés` : ""}`;
       zone.innerHTML = affiches.map(e =>
-        `<div class="card unssPick" data-inscrire="${e.id}" style="margin-top:6px">${identiteEleveCreneauHtml(e, rangsVoeuxCreneau(e, slot.id))}</div>`).join("");
+        `<div class="card unssPick u-mt-6" data-inscrire="${e.id}">${identiteEleveCreneauHtml(e, rangsVoeuxCreneau(e, slot.id))}</div>`).join("");
       zone.querySelectorAll("[data-inscrire]").forEach(el => el.addEventListener("click", async () => {
         if (await inscrireEleves([el.dataset.inscrire])) ouvrirElevesCreneau(slot);
       }));
@@ -609,7 +609,7 @@ async function ouvrirBilanCreneau(slot) {
   panel.innerHTML = `<div class="as-panel-title ui-modal-head"><button class="ui-modal-close" id="unssBilanClose">×</button><div><h2>Bilan de présence</h2><small>${unssText(slot.activity_name)} · ${unssText(unssSlotLabel(slot))}</small></div></div>
     <div class="as-bilan-metrics ui-indicator-grid"><article class="ui-indicator"><i>▣</i><span><b>${seances.length}</b><small>appels</small></span></article><article class="ui-indicator"><i>♟</i><span><b>${eleves.length}</b><small>élèves</small></span></article><article class="ui-indicator"><i>%</i><span><b>${totalPointe?Math.round(tauxGlobal*100/totalPointe):0} %</b><small>présence</small></span></article></div>
     ${eleves.length === 0
-      ? `<div class="muted" style="margin-top:10px">Aucun élève inscrit à ce créneau.</div>`
+      ? `<div class="muted u-mt-10">Aucun élève inscrit à ce créneau.</div>`
       : `<div class="as-bilan-table"><table class="eleveTable"><thead><tr>
            <th>Élève</th>${seances.map(s=>`<th>${dateSeanceCourte(s.date_epoch_millis)}</th>`).join('')}<th>%</th></tr></thead><tbody>${
            lignes.map(l => `<tr><td>${unssText(String(l.eleve.last_name || "").toUpperCase())} ${unssText(l.eleve.first_name || "")}</td>${seances.map(s=>{const p=unssPresences.find(x=>x.student_id===l.eleve.id&&x.session_id===s.id);return `<td><i class="as-presence-dot ${!p?'none':p.present?'yes':'no'}">${!p?'–':p.present?'P':'A'}</i></td>`}).join('')}<td><b>${l.notees?Math.round(l.presents*100/l.notees):0}%</b></td></tr>`).join("")

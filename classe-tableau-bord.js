@@ -593,7 +593,7 @@ function renderClassDashboard() {
   const creneauxDuGroupe = groupe ? groupe.creneaux : dashboardSlots;
   const cycle = cyclePourPeriode(activity, dashboardPeriod);
   // Un retour vers le menu : sinon on ne sort de Cours qu'en refermant la classe.
-  const retour = `<button class="secondary" id="retourMenuDepuisCours" style="margin-top:0">‹ ${planningText(label)}</button>`;
+  const retour = `<button class="secondary u-mt-0" id="retourMenuDepuisCours">‹ ${planningText(label)}</button>`;
   const chips = [];
   for (let p = 1; p <= periodCount; p++) {
     chips.push(`<button class="periodChip${p === dashboardPeriod ? " active" : ""}" data-dash-period="${p}">Période ${p}</button>`);
@@ -628,7 +628,7 @@ function renderClassDashboard() {
     <div class="top dashEntete">
       <div class="dashIdentite">
         <div>
-          <h2 style="margin:0">${planningText(label)}</h2>
+          <h2 class="u-m-0">${planningText(label)}</h2>
           <div class="muted">${planningText(row.school_year || "")}</div>
         </div>
       </div>
@@ -716,19 +716,19 @@ function seanceAffichee(cycle, creneaux) {
 function carteSeanceHtml(cycle, creneaux) {
   if (!cycle) {
     const activite = dashboardActivities.find(a => a.period_number === dashboardPeriod);
-    return `<div class="card dashSeance" style="margin-top:8px">
+    return `<div class="card dashSeance u-mt-8">
       <div class="dashTitre">Aucun cycle pour cette période</div>
       <div class="dashSous">${activite
         ? "Le cycle n'existe pas encore : créez-le ici, il apparaîtra aussi dans COURS."
         : "Renseignez d'abord l'activité de la période dans PROGRAMMATION."}</div>
-      ${activite ? `<button type="button" id="creerCycleBtn" style="margin-top:10px">Créer le cycle ${planningText(activite.apsa_name)}</button>` : ""}
+      ${activite ? `<button type="button" id="creerCycleBtn" class="u-mt-10">Créer le cycle ${planningText(activite.apsa_name)}</button>` : ""}
     </div>`;
   }
   const { total, numero, date, dates } = seanceAffichee(cycle, creneaux);
   const avancement = Math.round((numero / total) * 100);
   const quand = date ? dateSeanceLisible(date)
     : (dates.length ? "" : "Posez les créneaux de la classe pour dater les séances");
-  return `<div class="card dashSeance" style="margin-top:8px">
+  return `<div class="card dashSeance u-mt-8">
     <button type="button" id="ouvrirSeanceBtn" style="all:unset; cursor:pointer; display:block; width:100%">
       <div class="dashTitre">Séance ${numero}/${total}</div>
       <div class="dashSous">${planningText(cycle.apsa_name || "")}${quand ? " · " + planningText(quand) : ""}</div>
@@ -740,7 +740,7 @@ function carteSeanceHtml(cycle, creneaux) {
       <button type="button" class="dashRond" id="seancePlus" ${numero >= total ? "disabled" : ""}>+</button>
     </div>
     ${dashboardSeanceEnregistrable ? "" :
-      `<div class="muted" style="margin-top:8px">Compteur en lecture seule : appliquez schema_cycle_seance_en_cours.sql dans Supabase pour l'avancer depuis le site.</div>`}
+      `<div class="muted u-mt-8">Compteur en lecture seule : appliquez schema_cycle_seance_en_cours.sql dans Supabase pour l'avancer depuis le site.</div>`}
   </div>`;
 }
 
@@ -840,7 +840,7 @@ async function ouvrirFicheSeance(cycle) {
   const ecrite = ordonnees[numero - 1];
   if (!ecrite) {
     const detail = hoteDetail();
-    if (detail) detail.innerHTML = `<div class="muted" style="margin-top:10px">Aucune fiche rédigée pour la séance ${numero} en ${planningText(GRADE_LABELS[dashboardClass.row.grade] || dashboardClass.row.grade)} · ${planningText(cycle.apsa_name)}.</div>`;
+    if (detail) detail.innerHTML = `<div class="muted u-mt-10">Aucune fiche rédigée pour la séance ${numero} en ${planningText(GRADE_LABELS[dashboardClass.row.grade] || dashboardClass.row.grade)} · ${planningText(cycle.apsa_name)}.</div>`;
     ouvrirDetailClasse();
     return;
   }
@@ -856,11 +856,11 @@ async function ouvrirEvaluationDepuisClasse(cycle, type) {
   const detail = hoteDetail();
   if (!detail) return;
   if (!cycle) {
-    detail.innerHTML = `<div class="muted" style="margin-top:10px">Aucun cycle sur cette période : créez-le d'abord ci-dessus.</div>`;
+    detail.innerHTML = `<div class="muted u-mt-10">Aucun cycle sur cette période : créez-le d'abord ci-dessus.</div>`;
     ouvrirDetailClasse();
     return;
   }
-  detail.innerHTML = `<div class="muted" style="margin-top:10px">Chargement des grilles...</div>`;
+  detail.innerHTML = `<div class="muted u-mt-10">Chargement des grilles...</div>`;
   ouvrirDetailClasse();
 
   const [contenu, res] = await Promise.all([
@@ -876,23 +876,23 @@ async function ouvrirEvaluationDepuisClasse(cycle, type) {
   const libelle = type === "FINALE" ? "Évaluation finale" : "Évaluation ponctuelle";
 
   detail.innerHTML = `
-    <div class="card" style="margin-top:10px">
-      <div class="top"><h3 style="margin:0">${libelle} · ${planningText(cycle.apsa_name)}</h3>
-        <button class="secondary" id="fermerDetail" style="margin-top:0">Fermer</button></div>
-      ${existantes.length ? `<div style="margin-top:8px">
-        <div class="muted" style="margin-bottom:6px">${existantes.length} grille(s) déjà créée(s)</div>
+    <div class="card u-mt-10">
+      <div class="top"><h3 class="u-m-0">${libelle} · ${planningText(cycle.apsa_name)}</h3>
+        <button class="secondary u-mt-0" id="fermerDetail">Fermer</button></div>
+      ${existantes.length ? `<div class="u-mt-8">
+        <div class="muted u-mb-6">${existantes.length} grille(s) déjà créée(s)</div>
         ${existantes.map(e => `<button class="secondary" data-grille="${e.id}" style="margin-top:6px; width:100%; text-align:left">${
           planningText(e.label || "Grille")} <span class="muted">· ouvrir le tableau de notes</span></button>`).join("")}
       </div>` : ""}
       ${modeles.length ? modeles.map(m => `
-        <div class="card" style="margin-top:8px">
+        <div class="card u-mt-8">
           <strong>${planningText(m.titre)}</strong>
-          <div class="muted" style="font-size:12px">${planningText(m.source)}</div>
+          <div class="muted u-fs-12">${planningText(m.source)}</div>
           <ul class="tight" style="margin:8px 0 0; padding-left:18px">${
             m.criteres.map(c => `<li>${planningText(c.label)} <span class="muted">· ${c.max_points} pts</span></li>`).join("")}</ul>
-          <button class="secondary" data-modele="${m.id}" style="margin-top:8px">Utiliser cette grille</button>
+          <button class="secondary u-mt-8" data-modele="${m.id}">Utiliser cette grille</button>
         </div>`).join("")
-        : `<div class="muted" style="margin-top:8px">Aucune grille proposée pour ce niveau et cette activité. Créez-en une dans COURS.</div>`}
+        : `<div class="muted u-mt-8">Aucune grille proposée pour ce niveau et cette activité. Créez-en une dans COURS.</div>`}
     </div>`;
   ouvrirDetailClasse();
   document.getElementById("fermerDetail").onclick = () => fermerDetailClasse();
@@ -1051,14 +1051,14 @@ function afficherRecapPeriode(evaluations, tests) {
   const hote = hoteDetail();
   if (!hote) return;
   if (!evaluations.length && !tests.length) {
-    hote.innerHTML = `<div class="muted" style="margin-top:10px">Aucun test ni évaluation sur cette période.</div>`;
+    hote.innerHTML = `<div class="muted u-mt-10">Aucun test ni évaluation sur cette période.</div>`;
     ouvrirDetailClasse();
     return;
   }
   hote.innerHTML = `
-    <div class="card" style="margin-top:10px">
-      <div class="top"><h3 style="margin:0">Tests de la classe · Évaluations P${dashboardPeriod}</h3>
-        <button class="secondary" id="fermerDetail" style="margin-top:0">Fermer</button></div>
+    <div class="card u-mt-10">
+      <div class="top"><h3 class="u-m-0">Tests de la classe · Évaluations P${dashboardPeriod}</h3>
+        <button class="secondary u-mt-0" id="fermerDetail">Fermer</button></div>
       ${tests.length ? `<h4 style="margin:12px 0 4px">Tests</h4><div style="display:grid;gap:7px">${
         tests.map(t => `<button class="secondary" data-recap-test="${planningText(t.id)}" data-test-name="${planningText(t.test_name||'Test')}" data-test-period="${t.period_number || 1}" style="margin:0;text-align:left"><b>${planningText(t.test_name||'Test')}</b><span class="muted"> · P${t.period_number || 1} · ${new Date(t.created_at).toLocaleString("fr-FR")} · ouvrir, modifier ou supprimer</span></button>`).join("")}</div>` : ""}
       ${evaluations.length ? `<h4 style="margin:12px 0 4px">Évaluations</h4>${
@@ -1087,7 +1087,7 @@ function afficherDispenses(dispenses) {
   if (!hote) return;
   // Meme quand personne n'est dispense, on doit pouvoir en poser une : on est deja dans la
   // classe, avec ses eleves sous les yeux.
-  const boutonAjout = `<button id="ajoutDispense" style="margin-top:10px">Saisir une dispense</button>`;
+  const boutonAjout = `<button id="ajoutDispense" class="u-mt-10">Saisir une dispense</button>`;
   const brancherAjout = () => {
     const bouton = document.getElementById("ajoutDispense");
     if (!bouton) return;
@@ -1098,10 +1098,10 @@ function afficherDispenses(dispenses) {
     };
   };
   if (!dispenses.length) {
-    hote.innerHTML = `<div class="card" style="margin-top:10px">
-      <div class="top"><h3 style="margin:0">Dispenses</h3>
-        <button class="secondary" id="fermerDetail" style="margin-top:0">Fermer</button></div>
-      <div class="muted" style="margin-top:6px">Aucun élève dispensé aujourd'hui.</div>
+    hote.innerHTML = `<div class="card u-mt-10">
+      <div class="top"><h3 class="u-m-0">Dispenses</h3>
+        <button class="secondary u-mt-0" id="fermerDetail">Fermer</button></div>
+      <div class="muted u-mt-6">Aucun élève dispensé aujourd'hui.</div>
       ${boutonAjout}</div>`;
     ouvrirDetailClasse();
     document.getElementById("fermerDetail").onclick = () => fermerDetailClasse();
@@ -1117,10 +1117,10 @@ function afficherDispenses(dispenses) {
   // Chaque ligne s'ouvre : consulter sans pouvoir corriger obligeait a repasser par l'onglet
   // Sante pour changer une date ou supprimer une dispense.
   hote.innerHTML = `
-    <div class="card" style="margin-top:10px">
-      <div class="top"><h3 style="margin:0">Dispenses en cours</h3>
-        <button class="secondary" id="fermerDetail" style="margin-top:0">Fermer</button></div>
-      <div class="muted" style="margin-top:6px">Touchez une ligne pour modifier ou supprimer.</div>
+    <div class="card u-mt-10">
+      <div class="top"><h3 class="u-m-0">Dispenses en cours</h3>
+        <button class="secondary u-mt-0" id="fermerDetail">Fermer</button></div>
+      <div class="muted u-mt-6">Touchez une ligne pour modifier ou supprimer.</div>
       <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px">${
         dispenses.map(d => `<button class="secondary" data-dispense="${planningText(d.id)}"
           style="margin-top:0; text-align:left">${nom(d.student_id)}
@@ -1179,20 +1179,20 @@ function renderDashboardExercises(activity) {
     <summary style="cursor:pointer; font-weight:700; color:#102F4A; list-style:none">
       Fiches Exercices / Jeux <span class="muted" style="font-weight:400">— ${planningText(activity.apsa_name)}</span>
     </summary>
-    <div class="subtabbar" style="margin-top:10px">
+    <div class="subtabbar u-mt-10">
       <button class="subtabbtn${dashboardExerciseType === "WARMUP" ? " active" : ""}" data-ex-type="WARMUP">Échauffement</button>
       <button class="subtabbtn${dashboardExerciseType === "GAME" ? " active" : ""}" data-ex-type="GAME">Exercice / Jeu</button>
     </div>
     ${list.map((e, i) => `
-      <details class="card" style="margin-top:8px">
+      <details class="card u-mt-8">
         <summary style="cursor:pointer"><strong>${e.title}</strong> <span class="muted">· ${e.durationMinutes} min</span></summary>
-        <div class="muted" style="margin-top:6px">${e.material}</div>
+        <div class="muted u-mt-6">${e.material}</div>
         <canvas data-diagram="${e.diagramKind}" width="520" height="240" style="width:100%; max-width:520px; margin-top:10px; border:1px solid var(--border); border-radius:10px; background:#fff"></canvas>
-        <div style="margin-top:10px">${e.organization}</div>
-        <div style="margin-top:8px"><strong>Consignes</strong><div>${e.instructions}</div></div>
-        ${e.steps && e.steps.length ? `<div style="margin-top:8px"><strong>Déroulement</strong><ul class="tight" style="margin:2px 0 0; padding-left:18px">${e.steps.map(s => `<li>${s}</li>`).join("")}</ul></div>` : ""}
-        <div style="margin-top:8px"><strong>Réussite</strong><div>${e.successCriteria}</div></div>
-        <div class="muted" style="margin-top:8px">Plus facile — ${e.easier}</div>
+        <div class="u-mt-10">${e.organization}</div>
+        <div class="u-mt-8"><strong>Consignes</strong><div>${e.instructions}</div></div>
+        ${e.steps && e.steps.length ? `<div class="u-mt-8"><strong>Déroulement</strong><ul class="tight" style="margin:2px 0 0; padding-left:18px">${e.steps.map(s => `<li>${s}</li>`).join("")}</ul></div>` : ""}
+        <div class="u-mt-8"><strong>Réussite</strong><div>${e.successCriteria}</div></div>
+        <div class="muted u-mt-8">Plus facile — ${e.easier}</div>
         <div class="muted">Plus difficile — ${e.harder}</div>
         ${e.safety ? `<div style="margin-top:8px; padding:8px 10px; border-left:3px solid var(--danger); background:#FDEEED; border-radius:0 4px 4px 0"><strong style="color:var(--danger)">Sécurité</strong><div>${e.safety}</div></div>` : ""}
       </details>`).join("")}
@@ -1253,19 +1253,19 @@ async function renderClassSchedule() {
         const detail = [s.start_time, `${s.duration_minutes} min`, s.installation_name].filter(Boolean).join(" · ");
         return `<div class="top" style="padding:9px 0; border-bottom:1px solid var(--border)">
           <div><strong>${dayLabel}</strong><div class="muted">${detail}</div></div>
-          <button class="danger" data-remove-slot="${s.id}" style="margin-top:0">Supprimer</button>
+          <button class="danger u-mt-0" data-remove-slot="${s.id}">Supprimer</button>
         </div>`;
       }).join("");
 
   panel.innerHTML = `
     <div class="top">
       <div>
-        <h2 style="margin:0">Emploi du temps · ${label}</h2>
+        <h2 class="u-m-0">Emploi du temps · ${label}</h2>
         <div class="muted">Jours où la classe a EPS chaque semaine. Sert à calculer la durée et les dates d'un cycle.</div>
       </div>
-      <button class="secondary" id="closeScheduleBtn" style="margin-top:0">Fermer</button>
+      <button class="secondary u-mt-0" id="closeScheduleBtn">Fermer</button>
     </div>
-    <div style="margin-top:12px">${rows}</div>
+    <div class="u-mt-12">${rows}</div>
     <h2 style="margin:18px 0 0; font-size:15px">Nouveau créneau EPS</h2>
     <div class="row">
       <div>
@@ -1471,13 +1471,13 @@ function renderCreatedCourses() {
         <div class="top">
           <div><strong>${classLabel}</strong> · ${r.apsa_name} · ${r.session_count} séances</div>
           <div>
-            <button data-action="open" style="margin-top:0">Ouvrir</button>
-            <button class="secondary" data-action="evaluations" style="margin-top:0" ${r.class_id ? "" : "disabled title='Aucune classe rattachee'"}>Évaluations</button>
+            <button data-action="open" class="u-mt-0">Ouvrir</button>
+            <button class="secondary u-mt-0" data-action="evaluations" ${r.class_id ? "" : "disabled title='Aucune classe rattachee'"}>Évaluations</button>
           </div>
         </div>
         <div class="cycle-carte-pied">
           <div class="muted">${programmeFor(r.grade, r.school_year)}</div>
-          <button class="danger cycle-carte-supprimer" data-action="delete" style="margin-top:0">Supprimer</button>
+          <button class="danger cycle-carte-supprimer u-mt-0" data-action="delete">Supprimer</button>
         </div>`;
       div.querySelector('[data-action="open"]').addEventListener("click", () => openCreatedCourse(r, classLabel));
       // Audit du 12/12/2026 : un seul toucher effacait le cycle, sans question, et le bouton
@@ -1511,7 +1511,7 @@ async function openCreatedCourse(course, classLabel, {isCurrent = () => true} = 
     const title = saved.find(s=>s.orderIndex===i-1)?.title || written?.theme || content?.plannedTitles?.[i - 1] || `Séance ${i}`;
     sessionsHtml += `<button class="secondary createdSessionBtn" data-session="${i}" style="display:block;width:100%;text-align:left">S${i} · ${title}</button>`;
   }
-  panel.innerHTML = `<div class="top"><div><h2 style="margin:0">${classLabel} · ${course.apsa_name}</h2><div class="muted">Période ${selectedCoursPeriod} · ${course.session_count} séances</div></div><button class="secondary" id="closeCreatedCourse" style="margin-top:0">Fermer</button></div>${sessionsHtml}`;
+  panel.innerHTML = `<div class="top"><div><h2 class="u-m-0">${classLabel} · ${course.apsa_name}</h2><div class="muted">Période ${selectedCoursPeriod} · ${course.session_count} séances</div></div><button class="secondary u-mt-0" id="closeCreatedCourse">Fermer</button></div>${sessionsHtml}`;
   document.getElementById("closeCreatedCourse").onclick = () => { panel.style.display = "none"; };
   panel.querySelectorAll("[data-session]").forEach(button => button.onclick = () => {
     const savedLesson=saved.find(s=>s.orderIndex===Number(button.dataset.session)-1);
@@ -1524,9 +1524,9 @@ async function openCreatedCourse(course, classLabel, {isCurrent = () => true} = 
     // Le clic ne faisait alors rien : mieux vaut le dire que de laisser croire a une panne.
     const sheet = document.getElementById("sessionSheet");
     sheet.style.display = "block";
-    sheet.innerHTML = `<div class="top"><h2 style="margin:0">S${n}</h2>
-      <button class="secondary" id="closeSheetBtn" style="margin-top:0">Fermer</button></div>
-      <div class="muted" style="margin-top:8px">Aucune fiche rédigée pour cette séance en
+    sheet.innerHTML = `<div class="top"><h2 class="u-m-0">S${n}</h2>
+      <button class="secondary u-mt-0" id="closeSheetBtn">Fermer</button></div>
+      <div class="muted u-mt-8">Aucune fiche rédigée pour cette séance en
       ${planningText(GRADE_LABELS[course.grade] || course.grade)} · ${planningText(course.apsa_name)}.</div>`;
     document.getElementById("closeSheetBtn").onclick = () => { sheet.style.display = "none"; };
     sheet.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1849,10 +1849,10 @@ function ouvrirDocumentClasse(documentId) {
   if (!hote) return;
   const rendu = eleveId => rendusClasse.find(r => r.document_id === documentId && r.student_id === eleveId && r.returned);
   hote.innerHTML = `
-    <div class="card" style="margin-top:10px">
-      <div class="top"><h3 style="margin:0">${planningText(doc.title)}</h3>
-        <button class="secondary" id="fermerDetail" style="margin-top:0">Fermer</button></div>
-      <div class="muted" style="margin-top:6px">Cliquez un élève pour marquer qu'il a rendu.</div>
+    <div class="card u-mt-10">
+      <div class="top"><h3 class="u-m-0">${planningText(doc.title)}</h3>
+        <button class="secondary u-mt-0" id="fermerDetail">Fermer</button></div>
+      <div class="muted u-mt-6">Cliquez un élève pour marquer qu'il a rendu.</div>
       <div style="display:flex; flex-direction:column; gap:4px; margin-top:8px">${
         dashboardStudents.map(e => `<button type="button" class="secondary" data-rendu="${planningText(e.id)}"
           style="margin-top:0; text-align:left">${rendu(e.id) ? "☑" : "☐"}

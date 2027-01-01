@@ -403,7 +403,7 @@ async function ouvrirChoixClassePourEleves() {
     corps.innerHTML = `<div class="muted">Aucune classe. Créez-en une d'abord dans Création classe.</div>`;
     return;
   }
-  corps.innerHTML = `<div class="muted" style="margin-bottom:8px">Cliquez la classe qui doit les recevoir.</div>`
+  corps.innerHTML = `<div class="muted u-mb-8">Cliquez la classe qui doit les recevoir.</div>`
     + `<div style="display:flex; flex-direction:column; gap:6px">`
     + classes.map(c => `<button class="secondary" data-classe="${planningText(c.id)}"
         style="margin-top:0; text-align:left">${planningText(c.name)}</button>`).join("")
@@ -519,7 +519,7 @@ async function verserDansClasse(classe, corps) {
     try { await modeHorsConnexion?.rattraper(); } catch { /* la prochaine ouverture reessaiera */ }
     corps.innerHTML = `<div class="muted">Ces ${ignores} élève(s) sont déjà dans `
       + `${planningText(classe.name)}. La copie locale vient d'être actualisée.</div>`
-      + `<button id="classPickFini" style="margin-top:10px">Fermer</button>`;
+      + `<button id="classPickFini" class="u-mt-10">Fermer</button>`;
     corps.querySelector("#classPickFini").addEventListener("click", () => fermerFenetreChoixClasse());
     return;
   }
@@ -553,7 +553,7 @@ async function verserDansClasse(classe, corps) {
   corps.innerHTML = `<div><strong>${aVerser.length} élève(s) ajouté(s) à `
     + `${planningText(classe.name)}.</strong></div>`
     + (ignores > 0 ? `<div class="muted">${ignores} déjà présent(s), laissé(s) de côté.</div>` : "")
-    + `<button id="classPickFini" style="margin-top:10px">Fermer</button>`;
+    + `<button id="classPickFini" class="u-mt-10">Fermer</button>`;
   corps.querySelector("#classPickFini").addEventListener("click", () => fermerFenetreChoixClasse());
 }
 /**
@@ -622,7 +622,7 @@ function trierEleves(eleves) {
 }
 
 function tableauElevesHtml(eleves) {
-  let html = `<div style="overflow-x:auto"><table class="eleveTable"><thead><tr>`;
+  let html = `<div class="u-scroll-x"><table class="eleveTable"><thead><tr>`;
   html += `<th class="eleveCoche"><input type="checkbox" id="cocheToutesPages" aria-label="Sélectionner ou désélectionner tous les élèves de cette page"${eleves.length&&eleves.every(e=>selectionEleves.has(e.id))?' checked':''}></th>`;
   COLONNES_ELEVE.forEach(c => {
     const actif = triEleve.cle === c.cle;
@@ -897,7 +897,7 @@ function ouvrirDocumentsManquants() {
       : concernes.map(s => `<button type="button" class="as-list-modal-row" data-fiche="${s.id}">
            <div>
              <div><strong>${unssText(String(s.last_name || "").toUpperCase())} ${unssText(s.first_name || "")}</strong></div>
-             <small class="missing">${[s.payment_missing ? "⚠ Paiement manquant" : "", s.medical_certificate_missing ? "⚠ Certificat manquant" : ""].filter(Boolean).join(" · ")}</small>
+             <span class="ui-pills">${[s.payment_missing ? "Paiement manquant" : "", s.medical_certificate_missing ? "Certificat manquant" : ""].filter(Boolean).map(t => `<span class="ui-pill ui-pill-urgent">${t}</span>`).join("")}</span>
            </div>
            <b>›</b></button>`).join("")
     }</div>`;
@@ -975,12 +975,12 @@ function renderUnssTab() {
           + `${planningText(d.nom)} (${d.effectif})</option>`).join("")}
       </select>`;
     if (divisionFiltre) {
-      html += `<button class="secondary" id="cocherDivision" style="margin-top:0">`
+      html += `<button class="secondary u-mt-0" id="cocherDivision">`
         + `${tousChoisis ? "Décocher" : "Cocher"} toute la division ${planningText(divisionFiltre)}`
         + ` (${rows.length})</button>`;
     }
     if (selectionEleves.size) {
-      html += `<button class="secondary" id="viderSelection" style="margin-top:0">`
+      html += `<button class="secondary u-mt-0" id="viderSelection">`
         + `Vider la sélection (${selectionEleves.size})</button>`;
     }
     html += `</div>`;
@@ -997,7 +997,7 @@ function renderUnssTab() {
   // Un import CSV cree ou complete des fiches du repertoire general : il n'a pas sa place sur
   // Licencies AS, qui n'en est qu'un sous-ensemble filtre.
   if ((unssAdmin || unssCibleRendu === "studentsDirectoryList") && unssMode !== "licensed") {
-    html += `<button class="secondary" id="unssImportBtn" style="margin-top:0">Importer CSV</button>`;
+    html += `<button class="secondary u-mt-0" id="unssImportBtn">Importer CSV</button>`;
   }
   // La suppression porte exclusivement sur les coches, même si elles couvrent plusieurs pages/divisions.
   if (unssAdmin && unssMode !== "licensed" && enTableau) {
@@ -1005,30 +1005,30 @@ function renderUnssTab() {
   }
   // Licencier un eleve ne cree personne : cela coche un eleve deja present, et reste ouvert.
   if (unssAdmin || unssMode === "licensed" || unssCibleRendu === "studentsDirectoryList") {
-    html += `<button id="unssAddBtn" style="margin-top:0">${unssMode === "licensed" ? "Licencier un élève" : "Ajouter un élève"}</button>`;
+    html += `<button id="unssAddBtn" class="u-mt-0">${unssMode === "licensed" ? "Licencier un élève" : "Ajouter un élève"}</button>`;
   }
   // Retrouver d'un coup ceux dont le dossier n'est pas complet (paiement ou certificat manquant),
   // sans avoir a rouvrir chaque fiche pour le voir.
   if (unssMode === "licensed" && rows.some(s => s.payment_missing || s.medical_certificate_missing)) {
-    html += `<button class="secondary" id="unssDocsManquantsBtn" style="margin-top:0">Document manquant</button>`;
+    html += `<button class="secondary u-mt-0" id="unssDocsManquantsBtn">Document manquant</button>`;
   }
   // Retrouver d'un coup les familles qui ont propose d'heberger, pour un deplacement a organiser.
   if (unssMode === "licensed" && rows.some(s => s.host_available)) {
-    html += `<button class="secondary" id="unssHebergementBtn" style="margin-top:0">Hébergement</button>`;
+    html += `<button class="secondary u-mt-0" id="unssHebergementBtn">Hébergement</button>`;
   }
   // L'administrateur confirme toutes les affectations en une seule opération : le serveur
   // regroupe les créneaux par élève et envoie un message distinct à chaque destinataire.
   if (unssMode === "licensed" && unssAdmin && rows.length > 0) {
-    html += `<button class="secondary" id="unssGlobalEmailBtn" style="margin-top:0">E-mail</button>`;
+    html += `<button class="secondary u-mt-0" id="unssGlobalEmailBtn">E-mail</button>`;
   }
   // Telecharger la liste des inscrits : nom, prenom, classe/division, taille de maillot -
   // ce qu'on redonne au secretariat ou au club en fin d'annee.
   if (unssMode === "licensed" && rows.length > 0) {
-    html += `<button class="secondary" id="unssExportBtn" style="margin-top:0">Télécharger</button>`;
+    html += `<button class="secondary u-mt-0" id="unssExportBtn">Télécharger</button>`;
   }
   // Verser une selection dans une classe : c'est le geste que le tableau doit rendre facile.
   if (enTableau) {
-    html += `<button id="eleveVersClasseBtn" style="margin-top:0" ${selectionEleves.size ? "" : "disabled"}>`
+    html += `<button id="eleveVersClasseBtn" class="u-mt-0" ${selectionEleves.size ? "" : "disabled"}>`
       + `Ajouter dans une classe${selectionEleves.size ? ` (${selectionEleves.size})` : ""}</button>`;
   }
   html += `</div>`;
@@ -1036,7 +1036,7 @@ function renderUnssTab() {
   if (rows.length === 0) {
     html += `<div class="muted">${unssMode === "licensed" ? "Aucun licencié AS. Cliquez sur \"Licencier un élève\" pour cocher un élève de Classe > Liste élève." : "Aucun élève dans le répertoire. Ajoutez-en un ou importez un CSV (nom, prénom, date de naissance)."}</div>`;
   } else {
-    html += `<div class="muted" style="margin-bottom:8px">`
+    html += `<div class="muted u-mb-8">`
       + `${debutPage + 1}\u2013${debutPage + rowsPage.length} sur ${rows.length} élève(s)`
       + (enTableau && selectionEleves.size ? ` \u00b7 ${selectionEleves.size} selectionne(s)` : "")
       + `</div>`;
@@ -1049,12 +1049,12 @@ function renderUnssTab() {
         <div>
           <div><strong>${s.last_name} ${s.first_name}</strong></div>
           <div class="muted">${[unssCategoryLabel(s.category, s.sex), formatFrDate(s.birth_date_epoch_millis)].filter(Boolean).join(" · ")}${s.licensed && unssMode === "all" ? " · Licencié AS" : ""}</div>
-          ${wishes ? `<div class="muted" style="font-size:12px">Voeux : ${wishes}</div>` : ""}
-          ${unssMode === "licensed" && s.jersey_size ? `<div class="muted" style="font-size:12px">Taille maillot : ${s.jersey_size}</div>` : ""}
-          ${unssMode === "licensed" && s.host_available ? `<div class="muted" style="font-size:12px">🏠 Peut héberger${s.host_capacity ? ` (${s.host_capacity})` : ""}${s.host_age_min || s.host_age_max ? ` · ${s.host_age_min || "?"}-${s.host_age_max || "?"} ans` : ""}${s.host_sex_pref ? ` · ${s.host_sex_pref === "F" ? "filles" : "garçons"}` : ""}</div>` : ""}
-          ${unssMode === "licensed" && (s.payment_missing || s.medical_certificate_missing) ? `<div style="font-size:12px; color:#B3261E; font-weight:600">${[s.payment_missing ? "⚠ Paiement manquant" : "", s.medical_certificate_missing ? "⚠ Certificat manquant" : ""].filter(Boolean).join(" · ")}</div>` : ""}
+          ${wishes ? `<div class="muted u-fs-12">Voeux : ${wishes}</div>` : ""}
+          ${unssMode === "licensed" && s.jersey_size ? `<div class="muted u-fs-12">Taille maillot : ${s.jersey_size}</div>` : ""}
+          ${unssMode === "licensed" && s.host_available ? `<div class="muted u-fs-12">🏠 Peut héberger${s.host_capacity ? ` (${s.host_capacity})` : ""}${s.host_age_min || s.host_age_max ? ` · ${s.host_age_min || "?"}-${s.host_age_max || "?"} ans` : ""}${s.host_sex_pref ? ` · ${s.host_sex_pref === "F" ? "filles" : "garçons"}` : ""}</div>` : ""}
+          ${unssMode === "licensed" && (s.payment_missing || s.medical_certificate_missing) ? `<span class="ui-pills">${[s.payment_missing ? "Paiement manquant" : "", s.medical_certificate_missing ? "Certificat manquant" : ""].filter(Boolean).map(t => `<span class="ui-pill ui-pill-urgent">${t}</span>`).join("")}</span>` : ""}
         </div>
-        ${unssAdmin ? `<button class="danger" data-delete="${s.id}" style="margin-top:0">Supprimer</button>` : ""}
+        ${unssAdmin ? `<button class="danger u-mt-0" data-delete="${s.id}">Supprimer</button>` : ""}
       </div>`;
     });
     html += paginationHtml(unssPage, totalPages, "unss");

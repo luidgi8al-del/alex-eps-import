@@ -93,7 +93,7 @@
           <button type="button" id="gymCellNext" ${index>=state.numFigures-1?"disabled":""}>Suivante ›</button>
         </div>
         ${contenuChoix()}
-        <button class="export-cancel" data-gym-cell-close style="margin-top:14px">Fermer</button>
+        <button class="export-cancel u-mt-14" data-gym-cell-close>Fermer</button>
       </main></section>`;
       overlay.querySelectorAll("[data-gym-cell-close]").forEach(b=>b.onclick=()=>{overlay.remove();drawGrid()});
       document.getElementById("gymCellPrev").onclick=()=>{if(index>0){index--;construire()}};

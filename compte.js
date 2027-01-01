@@ -328,7 +328,7 @@ function renderInstitutionCard() {
     const isAdministrator=currentInstitution.created_by && currentInstitution.created_by===session?.user_id;
     statusEl.innerHTML = `Rattaché à <strong>${currentInstitution.name}</strong> (code ${currentInstitution.code}).${isAdministrator
       ? ` <span class="muted">Compte administrateur de l’établissement.</span>`
-      : ` <button class="secondary" id="institutionLeaveBtn" style="margin-top:10px">Quitter cet établissement</button>`}`;
+      : ` <button class="secondary u-mt-10" id="institutionLeaveBtn">Quitter cet établissement</button>`}`;
     if(!isAdministrator) document.getElementById("institutionLeaveBtn").addEventListener("click", async () => {
       if(!(await EpsDialog.confirm("Quitter cet établissement retirera l’accès au Planning et aux données partagées. Continuer ?")))return;
       await apiFetch(`${SUPABASE_URL}/rest/v1/rpc/leave_institution`, { method: "POST", body: JSON.stringify({}) });
@@ -338,11 +338,11 @@ function renderInstitutionCard() {
   } else if (rattachementIncertain) {
     statusEl.innerHTML = `Impossible de vérifier le rattachement à l'établissement pour l'instant.
       Rien n'est perdu : réessayez dans un moment.
-      <button id="institutionRetryBtn" style="margin-top:10px">Réessayer</button>`;
+      <button id="institutionRetryBtn" class="u-mt-10">Réessayer</button>`;
     document.getElementById("institutionRetryBtn").addEventListener("click", () => loadInstitution());
   } else {
     statusEl.innerHTML = `Non rattaché. Le Planning et la Programmation annuelle ne se partagent qu'entre collègues du même établissement.
-      <button id="institutionLinkBtn" style="margin-top:10px">Se rattacher à un établissement</button>`;
+      <button id="institutionLinkBtn" class="u-mt-10">Se rattacher à un établissement</button>`;
     document.getElementById("institutionLinkBtn").addEventListener("click", openInstitutionChooser);
   }
 }

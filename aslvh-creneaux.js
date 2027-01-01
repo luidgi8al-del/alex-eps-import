@@ -7,8 +7,8 @@
 function renderUnssSlotsTab() {
   const wrap = document.getElementById("unssList");
   let html = `<div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:10px">
-    <button id="unssSlotsDownloadBtn" class="secondary" style="margin-top:0" ${unssSlots.length ? "" : "disabled"}>Téléchargement</button>
-    <button id="unssSlotAddBtn" style="margin-top:0">Ajouter un créneau</button></div>`;
+    <button id="unssSlotsDownloadBtn" class="secondary u-mt-0" ${unssSlots.length ? "" : "disabled"}>Téléchargement</button>
+    <button id="unssSlotAddBtn" class="u-mt-0">Ajouter un créneau</button></div>`;
 
   if (unssSlots.length === 0) {
     html += `<div class="muted">Aucun créneau AS. Créez-en un : c'est parmi ces créneaux que
@@ -1311,11 +1311,11 @@ function openUnssPickPanel() {
   panel.innerHTML = `<h2>Choisir un élève à licencier</h2>` +
     (candidates.length === 0
       ? `<div class="muted">Tous les élèves du répertoire sont déjà licenciés, ou le répertoire Élève LVH est vide. Importez-le d'abord dans cet onglet.</div>`
-      : `<input type="search" id="unssPickSearch" placeholder="Rechercher un nom ou un prénom" autocomplete="off" style="width:100%">
+      : `<input type="search" id="unssPickSearch" placeholder="Rechercher un nom ou un prénom" autocomplete="off" class="u-w-full">
          <div class="muted" id="unssPickCount" style="margin:8px 0"></div>
          <div id="unssPickResults"></div>`
     ) +
-    `<button class="secondary" id="unssPickCancel" style="margin-top:14px">Annuler</button>`;
+    `<button class="secondary u-mt-14" id="unssPickCancel">Annuler</button>`;
   ouvrirFenetreUnss();
 
   const resultats = document.getElementById("unssPickResults");

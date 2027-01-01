@@ -6,7 +6,7 @@
 <title>EPS — Espace enseignant</title>
 <script>try{if(localStorage.getItem("eps-theme")==="light")document.documentElement.classList.add("eps-force-light")}catch(e){}</script>
 <link rel="stylesheet" href="styles/site.css?v=20261207-conflicts-front-1">
-<link rel="stylesheet" href="styles/ui-system.css?v=20260927-3">
+<link rel="stylesheet" href="styles/ui-system.css?v=20270101-pastilles-1">
 <link rel="stylesheet" href="styles/eps-dialogs.css?v=20270101-dialogs-1">
   <link rel="stylesheet" href="home-navigation.css?v=20261210-cartes-2">
 <link rel="stylesheet" href="styles/tools-workspace.css?v=20261209-common-launch-1">
@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="styles/mobile-navigation.css?v=20261112-mobile-2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/eps-lvh-192.svg">
+<link rel="stylesheet" href="styles/utilities.css?v=20270101-utilitaires-1">
 <link rel="stylesheet" href="styles/dark-mode.css?v=20270101-sombre-1">
 </head>
 <body>
@@ -64,7 +65,7 @@
       <h2 style="margin:0 0 4px">Application verrouillée</h2>
       <div class="muted">Saisissez votre code pour continuer.</div>
       <input type="password" id="lockInput" inputmode="numeric" style="margin-top:12px; text-align:center; font-size:22px; letter-spacing:6px">
-      <button id="lockSubmit" style="width:100%">Déverrouiller</button>
+      <button id="lockSubmit" class="u-w-full">Déverrouiller</button>
       <div class="error" id="lockError"></div>
     </div>
   </div>
@@ -73,7 +74,7 @@
   <div class="searchOverlay ui-modal-overlay" id="settingsOverlay">
     <div class="searchSheet ui-modal">
       <div class="top ui-modal-head">
-        <h2 style="margin:0">Réglages</h2>
+        <h2 class="u-m-0">Réglages</h2>
         <button class="ui-modal-close" id="settingsClose" aria-label="Fermer">×</button>
       </div>
       <div class="ui-modal-body" id="settingsBody"></div>
@@ -100,8 +101,8 @@
         <input type="email" id="email" autocomplete="email">
         <label for="password">Mot de passe</label>
         <input type="password" id="password" autocomplete="current-password">
-        <button id="authSubmitBtn" style="width:100%">Se connecter</button>
-        <button class="secondary" id="authRecoverBtn" style="width:100%">Recevoir un lien de mot de passe</button>
+        <button id="authSubmitBtn" class="u-w-full">Se connecter</button>
+        <button class="secondary u-w-full" id="authRecoverBtn">Recevoir un lien de mot de passe</button>
         <p class="muted">L’accès est réservé aux professeurs invités. Pour obtenir un compte, contactez l’administrateur de votre établissement.</p>
         <div class="error" id="authError"></div>
       </div>
@@ -179,7 +180,7 @@
         <div id="coursTab-cycles">
           <div class="card">
             <h2>Regarder un cycle</h2>
-            <div class="muted" style="margin-bottom:6px">
+            <div class="muted u-mb-6">
               Choisissez un niveau, une activité et un nombre de séances. Rien n'est enregistré.
             </div>
             <div class="row">
@@ -207,7 +208,7 @@
                 </select>
               </div>
             </div>
-            <div class="muted" id="cycleProgramme" style="margin-top:10px"></div>
+            <div class="muted u-mt-10" id="cycleProgramme"></div>
           </div>
           <div id="cyclePreview"></div>
         </div>
@@ -235,7 +236,7 @@
         <div id="coursTab-creer" style="display:none">
           <div class="card">
             <h2>Créer un cours</h2>
-            <div class="muted" style="margin-bottom:6px">
+            <div class="muted u-mb-6">
               Le cours est rattaché à une de vos classes : c'est elle qui fournit l'effectif.
             </div>
             <label for="coursClass">Classe</label>
@@ -288,7 +289,7 @@
         </div>
 
         <div id="planningFullscreenBar" style="display:flex; justify-content:flex-end; margin-bottom:6px">
-          <button class="secondary" id="planningFullscreenBtn" style="margin-top:0">Plein écran</button>
+          <button class="secondary u-mt-0" id="planningFullscreenBtn">Plein écran</button>
         </div>
         <div id="planningGrid"></div>
         <div id="planningPanel" class="card" style="display:none; margin-top:14px"></div>
@@ -355,10 +356,10 @@
                 <button id="addInstallationBtn">Ajouter</button>
               </div>
               <div class="error" id="installationError"></div>
-              <div id="installationsList" style="margin-top:16px"></div>
+              <div id="installationsList" class="u-mt-16"></div>
             </div>
             <!-- Reste vide tant qu'il n'y a rien a trancher : voir .conflitAucun. -->
-            <div id="conflictPanel" style="margin-top:16px"></div>
+            <div id="conflictPanel" class="u-mt-16"></div>
           </div>
         </div>
 
@@ -409,9 +410,9 @@
                classe vient d'etre supprimee). -->
           <div class="searchOverlay" id="classeSelecteurOverlay">
             <div class="searchSheet" role="dialog" aria-modal="true" aria-labelledby="classeSelecteurTitre">
-              <div class="top" style="margin-bottom:8px">
-                <h2 id="classeSelecteurTitre" style="margin:0">Mes classes</h2>
-                <button class="secondary" id="classeSelecteurFermer" style="margin-top:0">Fermer</button>
+              <div class="top u-mb-8">
+                <h2 id="classeSelecteurTitre" class="u-m-0">Mes classes</h2>
+                <button class="secondary u-mt-0" id="classeSelecteurFermer">Fermer</button>
               </div>
               <div id="importsList"></div>
             </div>
@@ -446,12 +447,12 @@
             <label for="editSchoolYear">Année scolaire</label>
             <input type="text" id="editSchoolYear">
             <div class="tableDefilante">
-              <table style="margin-top:16px">
+              <table class="u-mt-16">
                 <thead><tr><th>Nom</th><th>Prenom</th><th>Sexe</th><th>Niveau</th><th>Email eleve</th><th>Emails parents</th><th>Naissance</th><th>Téléphone parent</th><th></th></tr></thead>
                 <tbody id="editStudentsBody"></tbody>
               </table>
             </div>
-            <button type="button" class="secondary" id="addStudentBtn" style="margin-top:10px">Ajouter un élève</button>
+            <button type="button" class="secondary u-mt-10" id="addStudentBtn">Ajouter un élève</button>
             <button id="saveEditBtn">Enregistrer</button>
             <button class="secondary" id="closeEditBtn">Fermer</button>
             <div class="error" id="editError"></div>
@@ -460,7 +461,7 @@
 
         <div id="subtab-newimport" style="display:none">
           <div class="card">
-            <button type="button" class="secondary" id="backToClassesBtn" style="margin-top:0">‹ Retour aux classes</button>
+            <button type="button" class="secondary u-mt-0" id="backToClassesBtn">‹ Retour aux classes</button>
             <h2>Création classe</h2>
             <div class="row" style="margin-bottom:16px">
               <button type="button" id="manualClassMode">Création manuelle</button>
@@ -493,12 +494,12 @@
             <div id="assignedTeacherRow" style="display:none">
               <label for="assignedTeacher">Attribuer à un collègue (administrateur)</label>
               <select id="assignedTeacher"><option value="">Pour moi</option></select>
-              <div class="muted" style="font-size:12px">La classe et ses élèves apparaîtront chez le collègue, modifiables par lui. Il peut ne pas encore avoir créé son mot de passe.</div>
+              <div class="muted u-fs-12">La classe et ses élèves apparaîtront chez le collègue, modifiables par lui. Il peut ne pas encore avoir créé son mot de passe.</div>
             </div>
             <div id="fileImportFields" style="display:none">
               <label for="studentEmailDomain">Domaine des emails élèves (facultatif, ex : citescolairehugorenoir.org)</label>
               <input type="text" id="studentEmailDomain" placeholder="citescolairehugorenoir.org">
-              <label for="csvFile" style="margin-top:14px">Fichier CSV — les colonnes sont détectées automatiquement. "Nom Prénom" combiné est aussi accepté.</label>
+              <label for="csvFile" class="u-mt-14">Fichier CSV — les colonnes sont détectées automatiquement. "Nom Prénom" combiné est aussi accepté.</label>
               <input type="file" id="csvFile" accept=".csv,text/csv">
               <div class="error" id="parseError"></div>
             </div>
@@ -554,10 +555,10 @@
   <div class="liveTools" id="liveTools">
     <div class="liveToolsSheet">
       <div class="top">
-        <h2 style="margin:0">Outils</h2>
-        <button class="secondary" id="liveToolsClose" style="margin-top:0">Fermer</button>
+        <h2 class="u-m-0">Outils</h2>
+        <button class="secondary u-mt-0" id="liveToolsClose">Fermer</button>
       </div>
-      <div class="toolGrid" id="liveToolGrid" style="margin-top:12px"></div>
+      <div class="toolGrid u-mt-12" id="liveToolGrid"></div>
       <div id="liveToolPanel" class="card" style="display:none"></div>
     </div>
   </div>
@@ -571,77 +572,77 @@
   <script src="eps-tests.js"></script>
   <!-- Socle commun des outils : chargé avant eux, ils s'y branchent tous. -->
   <script src="outils-socle.js?v=20261104-accents-1"></script>
-  <script src="pronote-tools.js?v=20261019-pronote-close-1"></script>
-  <script src="tool-compact-context.js?v=20261209-common-launch-1"></script>
-  <script src="condition-fitness-web.js?v=20261209-common-launch-1"></script>
-  <script src="swim-observation-web.js?v=20261209-common-launch-1"></script>
-  <script src="gym-observation-web.js?v=20261209-common-launch-1"></script>
+  <script src="pronote-tools.js?v=20270101-ameliorations-1"></script>
+  <script src="tool-compact-context.js?v=20270101-ameliorations-1"></script>
+  <script src="condition-fitness-web.js?v=20270101-ameliorations-1"></script>
+  <script src="swim-observation-web.js?v=20270101-ameliorations-1"></script>
+  <script src="gym-observation-web.js?v=20270101-ameliorations-1"></script>
   <script src="planning-scroll.js"></script>
   <script src="sync-safety.js?v=20261020-offline-field-1"></script>
   <script src="school-levels.js"></script>
   <script src="period-settings.js"></script>
-  <script src="health-incident-pro.js?v=20261104-accents-1"></script>
-  <script src="health.js?v=20261214-justificatif-1"></script>
+  <script src="health-incident-pro.js?v=20270101-ameliorations-1"></script>
+  <script src="health.js?v=20270101-ameliorations-1"></script>
   <script src="student-fields.js"></script>
   <script src="import-eleves.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="gmail-drafts.js?v=20261208-multi-1"></script>
   <script src="lesson-recovery.js?v=20261026-search-1"></script>
-  <script src="portable-recovery.js?v=20261012-recovery-1"></script>
+  <script src="portable-recovery.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/tool-save-indicator.css?v=20261014-running-header-1">
-  <script src="tool-save-indicator.js?v=20261113-back-1"></script>
-  <script src="tool-resume.js?v=20261208-knot-1"></script>
+  <script src="tool-save-indicator.js?v=20270101-ameliorations-1"></script>
+  <script src="tool-resume.js?v=20270101-ameliorations-1"></script>
   <script src="settings-categories.js?v=20261210-2"></script>
-  <script src="teacher-settings.js?v=20261210-admin-4"></script>
+  <script src="teacher-settings.js?v=20270101-ameliorations-1"></script>
   <script src="home-weather.js?v=20260929-1"></script>
-  <script src="hors-connexion.js?v=20261207-conflicts-front-1"></script>
+  <script src="hors-connexion.js?v=20270101-ameliorations-1"></script>
   <script src="offline-preparation.js?v=20261020-offline-field-1"></script>
   <script src="offline-read.js"></script>
   <script src="home-alerts.js?v=20261209-rappels-1"></script>
-  <script src="accueil.js?v=20261210-rappel-vu-1"></script>
-  <script src="compte.js?v=20261211-carte-etab-1"></script>
-  <script src="classes.js?v=20261211-preparees-1"></script>
+  <script src="accueil.js?v=20270101-ameliorations-1"></script>
+  <script src="compte.js?v=20270101-ameliorations-1"></script>
+  <script src="classes.js?v=20270101-ameliorations-1"></script>
   <script src="calendar-lvh-20261204.js?v=20261207-calendar-1"></script>
-  <script src="planning.js?v=20261212-audit-1"></script>
+  <script src="planning.js?v=20270101-ameliorations-1"></script>
   <script src="annual-planning.js?v=20261212-audit-1"></script>
-  <script src="annual-programming-import.js?v=20261211-import-3"></script>
+  <script src="annual-programming-import.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/annual-planning.css?v=20261207-annual-1">
   <script src="bac-reference.js?v=20260924-1"></script>
   <script src="eppcs-store.js?v=20261026-search-1"></script>
   <script src="eppcs-lesson-model.js?v=20261025-seances-2"></script>
   <script src="eppcs-ui.js?v=20261026-search-1"></script>
-  <script src="eppcs.js?v=20261026-search-1"></script>
-  <script src="cours.js?v=20261104-accents-1"></script>
+  <script src="eppcs.js?v=20270101-ameliorations-1"></script>
+  <script src="cours.js?v=20270101-ameliorations-1"></script>
   <script src="student-results.js?v=20261010-1"></script>
   <script src="class-followup-rules.js?v=20261204-treatment-1"></script>
-  <script src="classe-tableau-bord.js?v=20261212-audit-1"></script>
-  <script src="assessment-status.js?v=20261120-status-1"></script>
-  <script src="classe-ecrans.js?v=20261211-suivi-continu-1"></script>
+  <script src="classe-tableau-bord.js?v=20270101-ameliorations-1"></script>
+  <script src="assessment-status.js?v=20270101-ameliorations-1"></script>
+  <script src="classe-ecrans.js?v=20270101-ameliorations-1"></script>
   <script src="classe-visuel.js?v=20261206-cards-1"></script>
-  <script src="classe-cartes.js?v=20261207-desktop-1"></script>
+  <script src="classe-cartes.js?v=20270101-pastilles-1"></script>
   <link rel="stylesheet" href="styles/classe-cartes.css?v=20261211-preparees-1">
   <script src="qrcode.min.js"></script>
   <script src="installation-photo.js?v=20261009-1"></script>
   <script src="installation-push.js?v=20261010-1"></script>
   <script src="epi-inventory-model.js?v=20261108-cordes-2"></script>
-  <script src="equipement.js?v=20261108-epi-1"></script>
-  <script src="epi-inventory.js?v=20261108-cordes-2"></script>
+  <script src="equipement.js?v=20270101-ameliorations-1"></script>
+  <script src="epi-inventory.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/epi-inventory.css?v=20261108-epi-1">
   <!-- Version explicite : un onglet ouvert avant une mise en ligne ne doit pas reutiliser
        l'ancien formulaire des creneaux AS depuis le cache HTTP du navigateur. -->
   <link rel="stylesheet" href="styles/as-downloads.css?v=20270101-bilan-1">
-  <script src="as-downloads.js?v=20261219-as-download-sexe-naissance-1"></script>
+  <script src="as-downloads.js?v=20270101-ameliorations-1"></script>
   <script src="as-bilan.js?v=20270101-bilan-1"></script>
   <!-- PDF et Word chargés seulement à l'export (lazy-scripts.js). -->
   <script src="lazy-scripts.js?v=20270101-lazy-1"></script>
-  <script src="as-administration-documents.js?v=20261208-admin-3"></script>
+  <script src="as-administration-documents.js?v=20270101-ameliorations-1"></script>
   <script src="as-administration-tracking.js?v=20261214-coche-1"></script>
-  <script src="as-administration.js?v=20261209-rappels-1"></script>
+  <script src="as-administration.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/as-administration.css?v=20261208-checks-1">
   <link rel="stylesheet" href="styles/email-attachments.css?v=20261208-multi-1">
   <script src="email-attachments.js?v=20261209-formats-1"></script>
-  <script src="email-background.js?v=20261210-rappel-vu-1"></script>
-  <script src="aslvh.js?v=20261218-absences-file-1"></script>
+  <script src="email-background.js?v=20270101-ameliorations-1"></script>
+  <script src="aslvh.js?v=20270101-ameliorations-1"></script>
   <script src="aslvh-import.js?v=20270101-decoupe-1"></script>
   <script src="aslvh-creneaux.js?v=20270101-decoupe-1"></script>
   <script src="aslvh-groupes.js?v=20270101-decoupe-1"></script>
@@ -649,23 +650,23 @@
   <script src="emails.js?v=20260929-2"></script>
   <link rel="stylesheet" href="styles/tool-action-menus.css?v=20261014-universal-1">
   <script src="tool-documents.js?v=20261014-1"></script>
-  <script src="tool-actions-universal.js?v=20261014-1"></script>
+  <script src="tool-actions-universal.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/running-bilan.css?v=20261121-save-1">
   <script src="running-bilan-model.js?v=20261120-bilan-1"></script>
   <script src="running-bilan.js?v=20261121-save-1"></script>
-  <script src="running-final.js?v=20261120-bilan-1"></script>
-  <script src="outils.js?v=20261208-knot-1"></script>
-  <script src="running-bac.js?v=20261120-bac-1"></script>
-  <script src="trois500-terrain.js?v=20261104-prep-1"></script>
+  <script src="running-final.js?v=20270101-ameliorations-1"></script>
+  <script src="outils.js?v=20270101-ameliorations-1"></script>
+  <script src="running-bac.js?v=20270101-ameliorations-1"></script>
+  <script src="trois500-terrain.js?v=20270101-ameliorations-1"></script>
   <script src="trois500-groupes.js?v=20261110-groupes-1"></script>
   <link rel="stylesheet" href="styles/trois500-terrain.css?v=20261104-prep-1">
-  <script src="teams-saved-web.js?v=20261210-layout-1"></script>
+  <script src="teams-saved-web.js?v=20270101-ameliorations-1"></script>
   <script src="tools-portable.js?v=20261204-team-sports-1"></script>
-  <script src="tools-workspace.js?v=20261209-common-launch-1"></script>
-  <script src="team-evaluation-editor.js?v=20261005-teams"></script>
-  <script src="class-group-library.js?v=20261010-1"></script>
+  <script src="tools-workspace.js?v=20270101-ameliorations-1"></script>
+  <script src="team-evaluation-editor.js?v=20270101-ameliorations-1"></script>
+  <script src="class-group-library.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/climb-test.css?v=20261208-knot-1">
-  <script src="tools-workflows.js?v=20261209-common-launch-1"></script>
+  <script src="tools-workflows.js?v=20270101-ameliorations-1"></script>
   <script src="team-sport-evaluation-model.js?v=20261204-1"></script>
   <script src="team-sport-evaluation.js?v=20261204-1"></script>
   <link rel="stylesheet" href="styles/team-sport-evaluation.css?v=20261204-1">
@@ -673,19 +674,19 @@
   <script src="bac-climb-model.js?v=20261015-1"></script>
   <script src="bac-rubrics.js?v=20261015-grids-1"></script>
   <script src="bac-grids-model.js?v=20261015-grids-1"></script>
-  <script src="bac-volley-table.js?v=20261209-common-launch-1"></script>
-  <script src="bac-grids.js?v=20261209-gym-launch-1"></script>
-  <script src="bac-eps.js?v=20261208-class-table-1"></script>
+  <script src="bac-volley-table.js?v=20270101-ameliorations-1"></script>
+  <script src="bac-grids.js?v=20270101-ameliorations-1"></script>
+  <script src="bac-eps.js?v=20270101-ameliorations-1"></script>
   <script src="running-observation-model.js?v=20261015-observation-score-2"></script>
-  <script src="running-observation.js?v=20261015-observation-score-2"></script>
+  <script src="running-observation.js?v=20270101-ameliorations-1"></script>
   <link rel="stylesheet" href="styles/running-observation.css?v=20261015-observation-score-2">
-  <script src="tool-group-editor.js?v=20261209-common-launch-1"></script>
+  <script src="tool-group-editor.js?v=20270101-ameliorations-1"></script>
   <script src="tool-input-navigation.js?v=20261020-offline-field-1"></script>
-  <script src="tools-organizers.js?v=20261014-universal-1"></script>
-  <script src="tools-persistence.js?v=20261209-common-launch-1"></script>
-  <script src="tools-common-groups.js?v=20261209-common-launch-1"></script>
+  <script src="tools-organizers.js?v=20270101-ameliorations-1"></script>
+  <script src="tools-persistence.js?v=20270101-ameliorations-1"></script>
+  <script src="tools-common-groups.js?v=20270101-ameliorations-1"></script>
   <script src="tool-native-launch.js?v=20261209-common-launch-1"></script>
-  <script src="tools-simple-actions.js?v=20261014-portable-1"></script>
+  <script src="tools-simple-actions.js?v=20270101-ameliorations-1"></script>
   <script src="aide.js?v=20261016-central-help-2"></script>
   <link rel="stylesheet" href="styles/audit-ecrans.css?v=20261214-justificatif-1">
 

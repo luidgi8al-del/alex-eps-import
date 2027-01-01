@@ -1,0 +1,8 @@
+/* Classes utilitaires (chantier du 01/01/2027) : elles remplacent les style="…" les plus répétés.
+ * !important reproduit la priorité d'un style en ligne, pour que rien ne bouge à l'écran. */
+.u-mt-0{margin-top:0!important}.u-mt-4{margin-top:4px!important}.u-mt-6{margin-top:6px!important}
+.u-mt-8{margin-top:8px!important}.u-mt-10{margin-top:10px!important}.u-mt-12{margin-top:12px!important}
+.u-mt-14{margin-top:14px!important}.u-mt-16{margin-top:16px!important}.u-mt-18{margin-top:18px!important}
+.u-m-0{margin:0!important}.u-mb-6{margin-bottom:6px!important}.u-mb-8{margin-bottom:8px!important}
+.u-fs-12{font-size:12px!important}.u-w-full{width:100%!important}.u-w-auto{width:auto!important}
+.u-scroll-x{overflow-x:auto!important}.u-ta-left{text-align:left!important}

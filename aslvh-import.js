@@ -78,8 +78,8 @@ function renderRapportImport() {
   const chiffres = r.resume;
 
   let html = `<div class="card">
-    <div class="top"><h2 style="margin:0">Import : ce qui va être fait</h2>
-      <button class="secondary" id="importAnnuler" style="margin-top:0">Annuler</button></div>
+    <div class="top"><h2 class="u-m-0">Import : ce qui va être fait</h2>
+      <button class="secondary u-mt-0" id="importAnnuler">Annuler</button></div>
     <ul class="tight" style="margin:10px 0 0; padding-left:18px">
       <li><strong>${chiffres.reconnus}</strong> élève(s) reconnu(s)</li>
       <li><strong>${chiffres.completes}</strong> fiche(s) completee(s)</li>
@@ -88,11 +88,11 @@ function renderRapportImport() {
       <li><strong>${chiffres.ambigus}</strong> cas ambigu(s) à trancher</li>
       <li><strong>0</strong> doublon créé</li>
     </ul>
-    <div class="muted" style="margin-top:8px">${r.absentsDuFichier.length} élève(s) du répertoire
+    <div class="muted u-mt-8">${r.absentsDuFichier.length} élève(s) du répertoire
       ne figurent pas dans ce fichier : ils ne sont pas touches.</div>`;
 
   if (r.contexte.ignorees || r.contexte.entetesRepetees) {
-    html += `<div class="muted" style="margin-top:6px">${r.contexte.ignorees} ligne(s) sans nom ni
+    html += `<div class="muted u-mt-6">${r.contexte.ignorees} ligne(s) sans nom ni
       prénom et ${r.contexte.entetesRepetees} ligne(s) d'en-tête ignorées dans le fichier.</div>`;
   }
   html += `</div>`;
@@ -102,15 +102,15 @@ function renderRapportImport() {
     .map((reconnu, index) => ({ reconnu, index }))
     .filter(x => x.reconnu.divergences.length > 0);
   if (avecDesaccord.length) {
-    html += `<div class="card" style="margin-top:12px">
+    html += `<div class="card u-mt-12">
       <h3 style="margin:0 0 4px">Divergences</h3>
       <div class="muted">Sans choix de votre part, l'ancienne valeur est conservée.</div>`;
     avecDesaccord.forEach(({ reconnu, index }) => {
-      html += `<div class="card" style="margin-top:8px"><strong>${planningText(nomComplet(reconnu.existant))}</strong>`;
+      html += `<div class="card u-mt-8"><strong>${planningText(nomComplet(reconnu.existant))}</strong>`;
       reconnu.divergences.forEach(d => {
         const cle = `${index}|${d.champ}`;
-        html += `<div style="margin-top:6px">
-          <div class="muted" style="font-size:12px">${planningText(ImportEleves.LIBELLES[d.champ] || d.champ)}</div>
+        html += `<div class="u-mt-6">
+          <div class="muted u-fs-12">${planningText(ImportEleves.LIBELLES[d.champ] || d.champ)}</div>
           <label style="margin-right:14px"><input type="radio" name="div-${cle}" value="ancienne"
             data-divergence="${cle}" ${choixDivergences[cle] === "nouvelle" ? "" : "checked"}>
             ${planningText(valeurLisible(d.champ, d.ancienne))} <span class="muted">(actuelle)</span></label>
@@ -125,13 +125,13 @@ function renderRapportImport() {
   }
 
   if (r.affectations?.length) {
-    html += `<div class="card" style="margin-top:12px">
+    html += `<div class="card u-mt-12">
       <h3 style="margin:0 0 4px">Affectation dans vos classes EPS</h3>
       <div class="muted">Ces actions ne seront appliquées que si vous retenez la nouvelle division du fichier.</div>`;
     r.affectations.forEach(a => {
       const choix = choixAffectations[a.index] || "conserver";
       const actuelle = a.classesActuelles.length ? a.classesActuelles.join(", ") : "aucune classe EPS";
-      html += `<div class="card" style="margin-top:8px">
+      html += `<div class="card u-mt-8">
         <strong>${planningText(nomComplet(a.eleve))}</strong>
         <div class="muted">Division ${planningText(a.ancienne || "inconnue")} → ${planningText(a.nouvelle)} · Classe actuelle : ${planningText(actuelle)}</div>
         <label style="display:block;margin-top:7px"><input type="radio" name="aff-${a.index}" value="conserver" data-affectation="${a.index}" ${choix === "conserver" ? "checked" : ""}> Conserver l’affectation actuelle</label>`;
@@ -141,8 +141,8 @@ function renderRapportImport() {
         html += `<label style="display:block"><input type="radio" name="aff-${a.index}" value="ajouter" data-affectation="${a.index}" ${choix === "ajouter" ? "checked" : ""}> Ajouter à ${planningText(a.destination.name)}</label>`;
       }
       if (a.fiches.length) html += `<label style="display:block"><input type="radio" name="aff-${a.index}" value="retirer" data-affectation="${a.index}" ${choix === "retirer" ? "checked" : ""}> Retirer de ${planningText(actuelle)}</label>`;
-      if (!a.destination && !a.destinationAmbigue) html += `<div class="muted" style="margin-top:6px">Aucune classe EPS ${planningText(a.nouvelle)} n’existe actuellement.</div>`;
-      if (a.destinationAmbigue) html += `<div class="error" style="margin-top:6px">Plusieurs classes correspondent à ${planningText(a.nouvelle)} : affectation conservée.</div>`;
+      if (!a.destination && !a.destinationAmbigue) html += `<div class="muted u-mt-6">Aucune classe EPS ${planningText(a.nouvelle)} n’existe actuellement.</div>`;
+      if (a.destinationAmbigue) html += `<div class="error u-mt-6">Plusieurs classes correspondent à ${planningText(a.nouvelle)} : affectation conservée.</div>`;
       html += `</div>`;
     });
     html += `</div>`;
@@ -150,15 +150,15 @@ function renderRapportImport() {
 
   // --- Les cas ambigus : on ne devine pas, on demande ---
   if (r.ambigus.length) {
-    html += `<div class="card" style="margin-top:12px">
+    html += `<div class="card u-mt-12">
       <h3 style="margin:0 0 4px">Cas ambigus</h3>
       <div class="muted">Sans choix de votre part, ces lignes sont ignorées : mieux vaut les
         reprendre plus tard qu'écrire dans la mauvaise fiche.</div>`;
     r.ambigus.forEach((cas, index) => {
-      html += `<div class="card" style="margin-top:8px">
+      html += `<div class="card u-mt-8">
         <strong>${planningText(nomComplet(cas.importe))}</strong>
-        <div class="muted" style="font-size:12px">${planningText(cas.raison)}</div>
-        <div style="margin-top:6px">
+        <div class="muted u-fs-12">${planningText(cas.raison)}</div>
+        <div class="u-mt-6">
           <label style="display:block"><input type="radio" name="amb-${index}" value=""
             data-ambigu="${index}" ${choixAmbigus[index] ? "" : "checked"}> Ignorer cette ligne</label>
           ${cas.candidats.map(c => `<label style="display:block"><input type="radio" name="amb-${index}"
@@ -175,7 +175,7 @@ function renderRapportImport() {
     html += `</div>`;
   }
 
-  html += `<div class="card" style="margin-top:12px">
+  html += `<div class="card u-mt-12">
     <button id="importValider">Valider l'import</button>
     <button class="secondary" id="importAnnuler2">Annuler</button>
     <div class="error" id="importErreur"></div>

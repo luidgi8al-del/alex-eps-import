@@ -44,8 +44,8 @@ async function openUnssStudentStats(group, student, sessions) {
 
   panel.innerHTML = `
     <div class="top">
-      <h2 style="margin:0">${student.last_name.toUpperCase()} ${student.first_name}</h2>
-      <button class="secondary" id="closeStudentStats" style="margin-top:0">Fermer</button>
+      <h2 class="u-m-0">${student.last_name.toUpperCase()} ${student.first_name}</h2>
+      <button class="secondary u-mt-0" id="closeStudentStats">Fermer</button>
     </div>
     <div class="muted">${group.activity_name}</div>
     <div class="card" style="display:flex; gap:10px">
