@@ -41,7 +41,7 @@
     const response=await fetch('assets/as-administration/'+path);if(!response.ok)throw Error('Le modèle administratif n’est pas encore disponible. Actualisez le site ou préparez la copie hors connexion.');return response.arrayBuffer();
   }
   async function docx(m) {
-    if(!globalThis.JSZip)throw Error('Le module Word n’est pas chargé. Actualisez la page.');
+    const JSZip=await EpsLazyScripts.ensure('JSZip','assets/vendor/jszip-3.10.1.min.js','Le module Word n’a pas pu être chargé. Vérifiez la connexion ou préparez la copie hors connexion.');
     const zip=await JSZip.loadAsync(await template('formulaire-sortie.docx'));
     const xml=new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'),'application/xml');
     if(xml.getElementsByTagName('parsererror').length)throw Error('Modèle Word illisible.');
@@ -74,7 +74,7 @@
     }return lines;
   }
   async function pdf(m) {
-    if(!globalThis.PDFLib)throw Error('Le module PDF n’est pas chargé. Actualisez la page.');
+    const PDFLib=await EpsLazyScripts.ensure('PDFLib','assets/vendor/pdf-lib-1.17.1.min.js','Le module PDF n’a pas pu être chargé. Vérifiez la connexion ou préparez la copie hors connexion.');
     const {PDFDocument,StandardFonts,rgb}=PDFLib,doc=m.content==='participants'?await PDFDocument.create():await PDFDocument.load(await template('formulaire-sortie.pdf'));
     const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),page=m.content==='participants'?null:doc.getPage(0),overflow=[];
     const boxes=[[99.02,129.14],[149.18,179.18],[199.22,229.34],[248.42,278.57],[298.61,328.61],[348.65,371.5],[418.85,454.27],[474.31,526.87],[546.91,576.91],[596.95,632.38]];

@@ -3,7 +3,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const css = fs.readFileSync(path.join(root, 'styles', 'ui-system.css'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const as = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const as = require('./aslvh-source.cjs');
 const classes = fs.readFileSync(path.join(root, 'classe-tableau-bord.js'), 'utf8');
 const health = fs.readFileSync(path.join(root, 'health.js'), 'utf8');
 

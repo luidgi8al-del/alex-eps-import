@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const code = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const code = require('./aslvh-source.cjs');
 const css = fs.readFileSync(path.join(root, 'styles', 'site.css'), 'utf8');
 
 [

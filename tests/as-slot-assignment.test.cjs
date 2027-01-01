@@ -3,7 +3,7 @@ const path = require("path");
 const assert = require("assert");
 
 const root = path.join(__dirname, "..");
-const aslvh = fs.readFileSync(path.join(root, "aslvh.js"), "utf8");
+const aslvh = require('./aslvh-source.cjs');
 const sql = fs.readFileSync(path.join(root, "schema_as_slot_assignments.sql"), "utf8");
 
 assert(aslvh.includes("slot?.assigned_teacher_id === session?.user_id"),

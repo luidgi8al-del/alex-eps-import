@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const source = require('./aslvh-source.cjs');
 assert.ok(source.includes('<th>Vœu</th><th title="Date d’inscription">D.I</th>'), 'les colonnes compactes Vœu et D.I doivent apparaître ensemble');
 assert.ok(source.includes('dateInscriptionCreneauCourte(e.id, slot.id)'), 'chaque ligne doit employer la date de son inscription au créneau');
 

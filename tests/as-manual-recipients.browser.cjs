@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), vm = require('node:vm');
 const { stripTypeScriptTypes } = require('node:module');
 const { chromium } = require('C:/Users/Hp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const source = require('./aslvh-source.cjs');
 const dialog = source.slice(source.indexOf('async function ouvrirEmailGlobalLicencies(rows)'), source.indexOf('async function ouvrirEmailCreneau(slot)'));
 const edge = fs.readFileSync(path.join(root, 'supabase/functions/eps-as-slot-email/index.ts'), 'utf8');
 const validation = edge.slice(edge.indexOf('    const selectedStudentIds:'), edge.indexOf('    const enrolledSince ='));

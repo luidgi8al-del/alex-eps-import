@@ -3,7 +3,7 @@ const path = require("path");
 const assert = require("assert");
 
 const root = path.join(__dirname, "..");
-const aslvh = fs.readFileSync(path.join(root, "aslvh.js"), "utf8");
+const aslvh = require('./aslvh-source.cjs');
 
 assert(aslvh.includes("function normaliserHeureCreneau(valeur)"),
   "les horaires venant du serveur doivent être normalisés");

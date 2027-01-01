@@ -3,7 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const code = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const code = require('./aslvh-source.cjs');
 const start = code.indexOf('function classeTableurAs');
 const end = code.indexOf('\nfunction exportLicenciesCsv', start);
 if (start < 0 || end < 0) throw new Error('Fonctions d’export ASLVH introuvables.');

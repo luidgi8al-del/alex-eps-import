@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const code = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const code = require('./aslvh-source.cjs');
 const edge = fs.readFileSync(path.join(root, 'supabase', 'functions', 'eps-as-absence-email', 'index.ts'), 'utf8');
 const schema = fs.readFileSync(path.join(root, 'schema_as_absence_emails.sql'), 'utf8');
 

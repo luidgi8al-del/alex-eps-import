@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync(path.join(__dirname,'..','aslvh.js'),'utf8');
+const source=require('./aslvh-source.cjs');
 const code=source.slice(source.indexOf('async function verifierAppelAvantEmails('),source.indexOf('let fermerMenuActionsAppelActif'));
 function fixture(){
  const local=[{id:'a1',student_id:'s1',session_id:'call',user_id:'prof',present:true},{id:'a2',student_id:'s2',session_id:'call',user_id:'prof',present:false}];

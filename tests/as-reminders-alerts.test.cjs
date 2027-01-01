@@ -2,7 +2,7 @@
 // fenêtre « Rappel envoyé » annoncée une fois. Données inventées, rien n'est envoyé.
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const aslvh = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8').replace(/\r\n/g, '\n');
+const aslvh = require('./aslvh-source.cjs').replace(/\r\n/g, '\n');
 const complete = aslvh.slice(aslvh.indexOf('function dateAsComplete('), aslvh.indexOf('\n}\n', aslvh.indexOf('function dateAsComplete(')) + 2);
 assert.match(complete, /^function dateAsComplete\(details\) \{[\s\S]+\}$/, 'règle de complétude introuvable dans aslvh.js');
 

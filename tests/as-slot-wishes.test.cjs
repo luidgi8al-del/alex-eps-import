@@ -3,7 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const code = fs.readFileSync(path.join(__dirname, '..', 'aslvh.js'), 'utf8');
+const code = require('./aslvh-source.cjs');
 
 [
   'const voeu1 = unssStudents.filter',

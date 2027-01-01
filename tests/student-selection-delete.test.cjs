@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../aslvh.js'),'utf8');
+const source=require('./aslvh-source.cjs');
 const start=source.indexOf('let suppressionSelectionEnCours = false;'),end=source.indexOf('/** Meme principe que le CSV Planning',start);
 const code=source.slice(start,end);
 const students=[1,2,3,4].map(id=>({id:String(id),last_name:'Exemple '+id,first_name:'Fictif',division:id<3?'3-06':'3-07',licensed:false}));

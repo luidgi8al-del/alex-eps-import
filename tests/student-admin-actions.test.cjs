@@ -4,7 +4,7 @@ const assert = require("assert");
 
 const root = path.join(__dirname, "..");
 const classes = fs.readFileSync(path.join(root, "classes.js"), "utf8");
-const aslvh = fs.readFileSync(path.join(root, "aslvh.js"), "utf8");
+const aslvh = require('./aslvh-source.cjs');
 
 assert(classes.includes("async function estAdministrateur(force = false)"),
   "le contrôle administrateur doit pouvoir être relu");

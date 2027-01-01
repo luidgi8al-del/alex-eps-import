@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(path.join(root, "aslvh.js"), "utf8");
+const source = require('./aslvh-source.cjs');
 const init = source.slice(source.indexOf("async function initUnssTab()"), source.indexOf("async function showUnssTab("));
 
 assert(init.includes('unssMode = "licensed";'), "l'entree ASLVH doit forcer la liste des licencies");

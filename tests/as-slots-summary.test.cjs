@@ -1,5 +1,5 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
-const code = fs.readFileSync(require('node:path').join(__dirname, '../aslvh.js'), 'utf8');
+const code = require('./aslvh-source.cjs');
 function declaration(name) {
   const start = code.indexOf(`function ${name}(`);
   const next = code.indexOf('\nfunction ', start + 1);

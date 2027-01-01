@@ -3,7 +3,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
-const aslvh = fs.readFileSync(path.join(root, 'aslvh.js'), 'utf8');
+const aslvh = require('./aslvh-source.cjs');
 const accueil = fs.readFileSync(path.join(root, 'accueil.js'), 'utf8');
 const planning = fs.readFileSync(path.join(root, 'planning.js'), 'utf8');
 

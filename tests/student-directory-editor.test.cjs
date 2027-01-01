@@ -3,7 +3,7 @@ const path = require("path");
 const assert = require("assert");
 
 const root = path.join(__dirname, "..");
-const aslvh = fs.readFileSync(path.join(root, "aslvh.js"), "utf8");
+const aslvh = require('./aslvh-source.cjs');
 const css = fs.readFileSync(path.join(root, "styles", "site.css"), "utf8");
 
 assert(aslvh.includes('data-directory-edit="${e.id}"'), "le repertoire doit proposer Modifier sur chaque ligne");
