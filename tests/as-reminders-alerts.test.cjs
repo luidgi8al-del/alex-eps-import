@@ -57,15 +57,15 @@ const le = iso => new Date(iso + 'T09:00:00');
   assert.equal(t.reminders([c], le('2027-03-13')).length, 0);
   console.log('PASS fiche complète et documents transmis : aucune alerte');
 
-  // Professeur accompagnant : il voit la ligne, mais jamais la fenêtre urgente.
+  // Professeur accompagnant : il voit la ligne et la fenêtre urgente, comme le créateur.
   // Un collègue sans lien avec la sortie ne voit rien.
   ctx.session.user_id = 'elodie'; rows = []; await t.load(true);
   r = t.reminders([sortie('d', '2027-03-20', { ...fiche, participantStudentIds: [] })], le('2027-03-13'));
-  assert.equal(r.length, 1); assert.equal(r[0].urgent, false, 'urgent seulement pour le créateur');
+  assert.equal(r.length, 1); assert.equal(r[0].urgent, true, 'urgent aussi pour le professeur accompagnant');
   ctx.session.user_id = 'paul'; await t.load(true);
   assert.equal(t.reminders([sortie('d', '2027-03-20', fiche)], le('2027-03-13')).length, 0);
   ctx.session.user_id = 'createur';
-  console.log('PASS urgence réservée au créateur ; accompagnant : simple ligne ; collègue : rien');
+  console.log('PASS urgence pour le créateur et les accompagnants ; collègue : rien');
 
   // Fenêtre « Rappel envoyé » : seulement les rappels automatiques, 14 jours au plus,
   // une fois fermée elle ne revient plus (reçu enregistré sur le compte).
