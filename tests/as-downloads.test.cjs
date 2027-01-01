@@ -84,3 +84,9 @@ test('AS optional sex and birth date columns sit between class and category',()=
   assert.deepEqual(all.rows[1].slice(3,6),['Fille','05/03/2012','Minime Fille']);assert.deepEqual(all.rows[0].slice(3,5),['Garçon','']);assert.equal(all.rows[2][3],'');
   const act=report(s,'activity','volley',{birthDate:true});assert.equal(act.headers[4],'Date de naissance');assert.equal(act.rows[0][4],'05/03/2012');
 });
+test('AS incomplete list as the dialog calls it: empty filters keep pupils without a slot',()=>{
+  const data=fixture();data.students=[{...data.students[2],payment_missing:true}];
+  const s=createSnapshot(data),empty={activities:[],slots:[],categories:[]};
+  assert.equal(report(s,'missing',empty,{}).rows.length,1);
+  assert.equal(report(s,'missing',{...empty,activities:['volley']},{}).rows.length,0);
+});

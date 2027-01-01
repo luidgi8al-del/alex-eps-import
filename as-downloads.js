@@ -53,7 +53,9 @@
       const activitySet = new Set((filters.activities || []).map(String)), slotSet = new Set((filters.slots || []).map(String)), categorySet = new Set((filters.categories || []).map(String));
       if (categorySet.size && !categorySet.has(String(student.category || student.sex || ''))) continue;
       const matching = actual.filter(e => (!activitySet.size || activitySet.has(e.activity.key)) && (!slotSet.size || slotSet.has(e.slotKey)));
-      if (kind !== 'all' && selected && !matching.length) continue;
+      // Seul un vrai filtre (activité ou créneau coché) écarte un élève sans inscription correspondante :
+      // la fenêtre envoie toujours un objet, même vide, et un dossier incomplet sans créneau doit rester listé.
+      if (kind !== 'all' && (activitySet.size || slotSet.size) && !matching.length) continue;
       const identity = [String(student.last_name || '').toLocaleUpperCase('fr'),student.first_name || '',student.division || student.school_class_label || student.class_label || ''];
       if (includeDetails?.sex) identity.push(sexLabel(student));
       if (includeDetails?.birthDate) identity.push(birthDate(student));
