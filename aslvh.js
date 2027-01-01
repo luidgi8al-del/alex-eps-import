@@ -117,7 +117,15 @@ async function initUnssTab() {
   unssMode = "licensed";
   unssCibleRendu = "unssList";
   viderAutreRendu("unssList");
-  const asSchema = await apiFetch(`${SUPABASE_URL}/rest/v1/rpc/eps_as_roster_version`);
+  // Plus d'écran blanc pendant le chargement (environ 2 s auparavant) : un message tout de suite,
+  // et la vérification de version lancée en même temps que les trois lectures, qui sont
+  // indépendantes et se faisaient jusqu'ici l'une après l'autre.
+  const liste = document.getElementById("unssList");
+  if (liste && !liste.children.length) liste.innerHTML = `<div class="muted">Chargement des licenciés AS…</div>`;
+  const [asSchema, ...lectures] = await Promise.all([
+    apiFetch(`${SUPABASE_URL}/rest/v1/rpc/eps_as_roster_version`),
+    ...[loadUnssStudents, loadUnssGroups, loadUnssSlots].map(lire => lire().then(() => null, erreur => erreur || Error("Lecture AS impossible")))
+  ]);
   if (!asSchema.ok || await asSchema.json() !== 2) {
     document.getElementById("unssList").textContent="Mise à jour AS nécessaire : exécutez schema_as_roster.sql dans Supabase avant de gérer les groupes et appels.";
     return;
@@ -129,9 +137,8 @@ async function initUnssTab() {
     });
     unssTabReady = true;
   }
-  await loadUnssStudents();
-  await loadUnssGroups();
-  await loadUnssSlots();
+  const echec = lectures.find(Boolean);
+  if (echec) throw echec;
   document.querySelectorAll("#unssSubtabs .subtabbtn").forEach(b =>
     b.classList.toggle("active", b.dataset.unsstab === "licensed")
   );
